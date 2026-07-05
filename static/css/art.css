@@ -1,7 +1,7 @@
 :root {
   --art-charcoal: #111111;
   --art-ink: #000000;
-  --art-orange: #ffa931;
+  --art-uranium: #e0ff9a;
   --art-pink: #ff4fb3;
   --art-purple: #7b6cf6;
   --art-overlay: rgba(17, 17, 17, 0.78);
@@ -211,7 +211,7 @@ body.art-page footer {
 
 .overlay-title {
   margin: 0 0 1rem;
-  color: var(--art-orange);
+  color: var(--art-uranium);
   font-family: picnic, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
   font-size: clamp(2.25rem, 4.8vw, 4rem);
   line-height: 0.92;
@@ -249,7 +249,7 @@ body.art-page footer {
 
 .overlay-close:hover,
 .overlay-close:focus-visible {
-  color: var(--art-orange);
+  color: var(--art-uranium);
   outline: none;
 }
 
@@ -268,7 +268,7 @@ body.art-page footer {
     top: var(--site-header-h) !important;
     left: 0 !important;
     right: 0 !important;
-    bottom: calc(var(--footer-collapsed-h, 28px) + 12px) !important;
+    bottom: calc(var(--footer-bar-h, 48px) + 12px) !important;
     height: auto !important;
     overflow: visible !important;
   }
@@ -288,7 +288,7 @@ body.art-page footer {
     left: 50% !important;
     transform: translateX(-50%) !important;
     top: auto !important;
-    bottom: calc(var(--footer-collapsed-h, 28px) + 10px) !important;
+    bottom: calc(var(--footer-bar-h, 48px) + 10px) !important;
     z-index: 20 !important;
     gap: 14px !important;
     pointer-events: auto !important;
@@ -301,7 +301,7 @@ body.art-page footer {
     padding: 0 2px;
     border: 0;
     background: transparent;
-    color: var(--art-orange);
+    color: var(--art-uranium);
     -webkit-text-stroke: 0.9px var(--art-pink);
     text-shadow:
       0 0 6px rgba(123, 108, 246, 0.55),
@@ -317,7 +317,7 @@ body.art-page footer {
   .nav-arrows button:active {
     transform: scale(1.12);
     color: var(--art-pink) !important;
-    -webkit-text-stroke-color: var(--art-orange);
+    -webkit-text-stroke-color: var(--art-uranium);
     text-shadow:
       0 0 7px rgba(255, 79, 179, 0.5),
       0 0 16px rgba(255, 169, 49, 0.35);
@@ -390,7 +390,7 @@ body.art-page footer {
     padding: 0 2px;
     border: 0;
     background: transparent;
-    color: var(--art-orange);
+    color: var(--art-uranium);
     border-radius: 0;
     box-shadow: none;
     text-shadow: none;
@@ -409,7 +409,7 @@ body.art-page footer {
     top: var(--site-header-h) !important;
     left: 0 !important;
     right: 0 !important;
-    bottom: calc(var(--footer-collapsed-h, 28px) + 12px) !important;
+    bottom: calc(var(--footer-bar-h, 48px) + 12px) !important;
     height: auto !important;
     overflow: visible !important;
   }
@@ -452,7 +452,7 @@ body.art-page footer {
     left: 50% !important;
     transform: translateX(-50%) !important;
     top: auto !important;
-    bottom: calc(var(--footer-collapsed-h, 28px) + 10px) !important;
+    bottom: calc(var(--footer-bar-h, 48px) + 10px) !important;
     z-index: 20 !important;
     display: flex !important;
     gap: 14px !important;
