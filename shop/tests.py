@@ -1,3 +1,7 @@
+import hashlib
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
@@ -44,6 +48,36 @@ class SeedShopCommandTests(TestCase):
         self.assertGreaterEqual(ProductImage.objects.count(), 24)
         self.assertEqual(Category.objects.count(), 5)
 
+    def test_seed_command_does_not_duplicate_media_files(self):
+        media_root = Path(settings.MEDIA_ROOT)
+
+        def media_snapshot():
+            return {
+                str(path.relative_to(media_root)):
+                    hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in media_root.rglob("*")
+                if path.is_file()
+            }
+
+        call_command("seed_shop")
+
+        first_files = media_snapshot()
+
+        self.assertTrue(
+            first_files,
+            "The first seed run should produce media files.",
+        )
+
+        call_command("seed_shop")
+
+        second_files = media_snapshot()
+
+        self.assertEqual(
+            first_files,
+            second_files,
+            "Repeated seeding must not create, remove or modify media files.",
+        )
+
     def test_seed_command_deletes_retired_products(self):
         call_command("seed_shop")
 
@@ -59,7 +93,9 @@ class SeedShopCommandTests(TestCase):
             "dragon-postcard",
             "tantra-mandala-sticker",
         ]
-        self.assertFalse(Product.objects.filter(slug__in=retired_slugs).exists())
+        self.assertFalse(
+            Product.objects.filter(slug__in=retired_slugs).exists()
+        )
 
     def test_seed_command_replaces_existing_placeholder_images(self):
         product = Product.objects.get(slug="try-and-stop-me-t-shirt")
@@ -75,25 +111,45 @@ class SeedShopCommandTests(TestCase):
 
         self.assertEqual(product.description, "")
         self.assertTrue(product.images.exists())
-        self.assertFalse(product.images.filter(image__icontains="placeholder-product").exists())
+        self.assertFalse(
+            product.images.filter(
+                image__icontains="placeholder-product"
+            ).exists()
+        )
 
     def test_seed_command_populates_gallery_images_for_real_products(self):
         call_command("seed_shop")
 
-        for slug in ["nature-vs-machine-diptych", "tune-in-hoodie", "try-and-stop-me-t-shirt"]:
+        for slug in [
+            "nature-vs-machine-diptych",
+            "tune-in-hoodie",
+            "try-and-stop-me-t-shirt",
+        ]:
             product = Product.objects.get(slug=slug)
             self.assertGreaterEqual(product.images.count(), 4)
-            self.assertFalse(product.images.filter(image__icontains="placeholder-product").exists())
+            self.assertFalse(
+                product.images.filter(
+                    image__icontains="placeholder-product"
+                ).exists()
+            )
 
     def test_seed_command_prefers_webp_gallery_files_over_png_duplicates(self):
         call_command("seed_shop")
 
         product = Product.objects.get(slug="try-and-stop-me-t-shirt")
-        images = list(product.images.order_by("position").values_list("image", flat=True))
+        images = list(
+            product.images.order_by("position").values_list(
+                "image", flat=True
+            )
+        )
 
         self.assertTrue(images)
-        self.assertTrue(all(".webp" in image.lower() for image in images))
-        self.assertFalse(any(".png" in image.lower() for image in images))
+        self.assertTrue(
+            all(".webp" in image.lower() for image in images)
+        )
+        self.assertFalse(
+            any(".png" in image.lower() for image in images)
+        )
 
     def test_shop_pages_render_with_local_placeholder_media(self):
         call_command("seed_shop")
@@ -130,7 +186,9 @@ class SeedShopCommandTests(TestCase):
             is_staff=True,
         )
         self.client.force_login(staff_user)
-        management_response = self.client.get(reverse("shop:manage_products"))
+        management_response = self.client.get(
+            reverse("shop:manage_products")
+        )
         self.assertEqual(management_response.status_code, 200)
         self.assertContains(management_response, "Products")
 
@@ -148,12 +206,16 @@ class StripeCheckoutConfigurationTests(TestCase):
         session.save()
 
         with self.settings(STRIPE_SECRET_KEY=None):
-            response = self.client.post(reverse("shop:create_checkout_session"))
+            response = self.client.post(
+                reverse("shop:create_checkout_session")
+            )
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse("shop:cart"))
         messages = list(response.wsgi_request._messages)
-        self.assertTrue(any("Stripe" in str(message) for message in messages))
+        self.assertTrue(
+            any("Stripe" in str(message) for message in messages)
+        )
 
 
 class ContactMessageTests(TestCase):
@@ -177,4 +239,6 @@ class ContactMessageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "contact-success-banner")
-        self.assertContains(response, "Thanks — your message has been sent.")
+        self.assertContains(
+            response, "Thanks — your message has been sent."
+        )
