@@ -22,6 +22,7 @@ export function createOrbitController({ stage, overlay, routes, wordsLayer }) {
     art: 14,
     digital: -6,
     community: 8,
+    shop: -8,
   };
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -67,6 +68,8 @@ export function createOrbitController({ stage, overlay, routes, wordsLayer }) {
         ? routes?.digital
         : key === "community"
         ? routes?.community
+        : key === "shop"
+        ? routes?.shop
         : null;
 
     if (href) window.location.assign(href);
@@ -104,7 +107,13 @@ export function createOrbitController({ stage, overlay, routes, wordsLayer }) {
     el.addEventListener("mouseleave", () => pauseAll(false));
     el.addEventListener("focus", () => pauseAll(true));
     el.addEventListener("blur", () => pauseAll(false));
-    el.addEventListener("click", () => onClick(el.dataset.key));
+    el.addEventListener("click", (event) => {
+      if (el.dataset.key === "shop") {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+      }
+      onClick(el.dataset.key);
+    });
   });
 
   function tick(now) {

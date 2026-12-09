@@ -68,6 +68,8 @@ export function createMobileStaticController({ overlay, routes, wordsLayer }) {
         ? routes?.digital
         : key === "community"
         ? routes?.community
+        : key === "shop"
+        ? routes?.shop
         : null;
 
     if (href) window.location.assign(href);
@@ -91,8 +93,12 @@ export function createMobileStaticController({ overlay, routes, wordsLayer }) {
       });
 
       // Click behaviour
-      el.addEventListener("click", () => {
+      el.addEventListener("click", (event) => {
         const key = el.dataset.key;
+        if (key === "shop") {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+        }
         if (key === "bio") openBio();
         else navigateTo(key);
       });

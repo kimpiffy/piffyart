@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
     art: stage.dataset.urlArt,
     digital: stage.dataset.urlDigital,
     community: stage.dataset.urlCommunity,
+    shop: stage.dataset.urlShop,
     contact: stage.dataset.urlContact,
     cv: stage.dataset.urlCv,
   };

@@ -279,6 +279,7 @@ body.about-page .about-word{
   letter-spacing: 0.02em;
   line-height: 1;
   text-transform: lowercase;
+  text-decoration: none;
 
   color: var(--uranium);
   -webkit-text-stroke: 1.2px #ff4bb3;
@@ -340,7 +341,9 @@ body.about-page .about-word[data-key="digital"]:focus{
 }
 
 body.about-page .about-word[data-key="community"]:hover,
-body.about-page .about-word[data-key="community"]:focus{
+body.about-page .about-word[data-key="community"]:focus,
+body.about-page .about-word[data-key="shop"]:hover,
+body.about-page .about-word[data-key="shop"]:focus{
   color: #ff4bb3;
   color: #ff4bb3;
   -webkit-text-stroke-color: var(--uranium);
@@ -729,7 +732,8 @@ body.about-page .about-word.is-wobbling .wobble-span{
   body.about-page .orbit .about-word[data-key="bio"],
   body.about-page .orbit .about-word[data-key="digital"],
   body.about-page .orbit .about-word[data-key="community"],
-  body.about-page .orbit .about-word[data-key="art"]{
+  body.about-page .orbit .about-word[data-key="art"],
+  body.about-page .orbit .about-word[data-key="shop"]{
     animation-delay: 0s;
   }
 
@@ -748,6 +752,11 @@ body.about-page .about-word.is-wobbling .wobble-span{
   body.about-page .orbit .about-word[data-key="digital"]{
     top: 20%;
     right: 10%;
+  }
+
+  body.about-page .orbit .about-word[data-key="shop"]{
+    top: 18%;
+    left: 8%;
   }
 
   /* Lower + a bit to the right (staggered) */

@@ -638,10 +638,10 @@ ART_PROJECT_DETAILS = {
         "hero_image": "/static/img/art/portals/portals1-turbulence.webp",
         # Grid blob cover uses portals6-reflections.
         "cover": "/static/img/art/portals/portals6-reflections.webp",
-        # Cancel the renderer's 1.26x base overscan so the blob image renders at 1x.
-        "grid_image_scale": 1 / 1.26,
-        # Nudge the cover image within the blob (not the blob itself): down 130px.
-        "grid_image_offset_y": 130,
+        # Account for the renderer's 1.26x base overscan to render at 1.2x.
+        "grid_image_scale": 1.2 / 1.26,
+        # Nudge the cover image within the blob (not the blob itself).
+        "grid_image_offset_y": 35,
         "description": mark_safe(
             "A series of small-scale collages housed within circular frames, "
             "each approximately 20cm in diameter. Conceived as small apertures "
