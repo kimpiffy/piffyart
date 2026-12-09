@@ -968,22 +968,6 @@ def digital(request):
             "github": "",
         },
         {
-            "id": "webdevination",
-            "title": "WebDevination",
-            "tagline": "Web-based tarot game + digital divination tool",
-            "blurb": (
-                "A browser-based tarot reading experience with a "
-                "retro-futuristic terminal style design, playful "
-                "interactions and an AI-powered oracle. "
-                "Built with JavaScript and API integrations to "
-                "generate entertaining insights."
-            ),
-            "stack": ["JavaScript", "APIs", "HTML", "CSS"],
-            "cover": "/static/img/digital/wd.png",
-            "url": "https://webdevination.onrender.com",
-            "github": "",
-        },
-        {
             "id": "the-english-studio",
             "title": "The English Studio",
             "tagline": (
@@ -1034,6 +1018,35 @@ def digital(request):
             "github": "",
         },
         {
+            "id": "rendell-woodwork",
+            "title": "Rendell Woodwork",
+            "tagline": "Website for a bespoke woodworking business",
+            "blurb": (
+                "A website for a woodworking business, presenting handcrafted work with clear, simple layout and imagery."
+            ),
+            "stack": ["HTML", "CSS", "JavaScript"],
+            "cover": "/static/img/digital/rendell.png",
+            "cover_zoom": 1.05,
+            "url": "https://kimpiffy.github.io/rendellwoodwork/",
+            "github": "",
+        },
+        {
+            "id": "webdevination",
+            "title": "WebDevination",
+            "tagline": "Web-based tarot game + digital divination tool",
+            "blurb": (
+                "A browser-based tarot reading experience with a "
+                "retro-futuristic terminal style design, playful "
+                "interactions and an AI-powered oracle. "
+                "Built with JavaScript and API integrations to "
+                "generate entertaining insights."
+            ),
+            "stack": ["JavaScript", "APIs", "HTML", "CSS"],
+            "cover": "/static/img/digital/wd.png",
+            "url": "https://webdevination.onrender.com",
+            "github": "",
+        },
+        {
             "id": "finding-myself",
             "title": "Finding Myself",
             "tagline": (
@@ -1048,6 +1061,43 @@ def digital(request):
             "stack": ["JavaScript", "Creative Coding", "HTML", "CSS"],
             "cover": "/static/img/digital/findmyself.jpeg",
             "url": "https://kimpiffy.github.io/grimiore/",
+            "github": "",
+        },
+        {
+            "id": "inheritance",
+            "title": "Inheritance",
+            "tagline": "Creative-coded web artwork",
+            "blurb": (
+                "An experimental web artwork exploring inheritance through interactive, coded visuals."
+            ),
+            "stack": ["JavaScript", "Creative Coding", "HTML", "CSS"],
+            "cover": "/static/img/digital/inheritance.png",
+            "url": "https://kimpiffy.github.io/inheritance/",
+            "github": "",
+        },
+        {
+            "id": "lightspace",
+            "title": "Lightspace",
+            "tagline": "Creative-coded web artwork",
+            "blurb": (
+                "An experimental web artwork exploring light and space through interactive, coded visuals."
+            ),
+            "stack": ["JavaScript", "Creative Coding", "HTML", "CSS"],
+            "cover": "/static/img/digital/lightspace.png",
+            "cover_zoom": 1.2,
+            "url": "https://kimpiffy.github.io/lightspace/",
+            "github": "",
+        },
+        {
+            "id": "concrete",
+            "title": "Concrete",
+            "tagline": "Creative-coded web artwork",
+            "blurb": (
+                "An experimental web artwork exploring texture and material through interactive, coded visuals."
+            ),
+            "stack": ["JavaScript", "Creative Coding", "HTML", "CSS"],
+            "cover": "/static/img/digital/concrete.png",
+            "url": "https://kimpiffy.github.io/concrete/",
             "github": "",
         },
     ]

@@ -69,7 +69,7 @@ export function renderMobileOne({ blobLayer, projects, index, dir, onProjectClic
         "
         aria-label="${escapeHtml(p.title)}"
       >
-        ${makeWarpSVG({ uid, cover, title: p.title, initialD, focusY })}
+        ${makeWarpSVG({ uid, cover, title: p.title, initialD, focusY, coverZoom: p.cover_zoom })}
       </button>
     </div>
   `;

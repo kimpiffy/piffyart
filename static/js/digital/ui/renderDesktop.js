@@ -13,11 +13,9 @@ function getSet(projects, setIndex) {
   const n = perSet(projects.length);
   if (projects.length <= n) return projects;
 
-  const start = (setIndex * n) % projects.length;
-  const end = start + n;
-  const slice = projects.slice(start, end);
-  if (slice.length < n) return slice.concat(projects.slice(0, n - slice.length));
-  return slice;
+  const pages = Math.ceil(projects.length / n);
+  const page = ((setIndex % pages) + pages) % pages;
+  return projects.slice(page * n, page * n + n);
 }
 
 export function renderDesktopBlobs({ blobLayer, projects, setIndex, onProjectClick, blobScale = 1 }) {
@@ -35,7 +33,7 @@ export function renderDesktopBlobs({ blobLayer, projects, setIndex, onProjectCli
       <button class="blob" type="button" data-id="${escapeHtml(p.id)}" aria-label="${escapeHtml(p.title)}"
         style="width:${uniform}px;height:${uniform}px;left:0;top:0;"
       >
-        ${makeWarpSVG({ uid, cover, title: p.title, initialD })}
+        ${makeWarpSVG({ uid, cover, title: p.title, initialD, coverZoom: p.cover_zoom })}
       </button>
     `;
   }).join("");

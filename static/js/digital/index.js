@@ -10,6 +10,8 @@ import { renderDesktopBlobs } from "./ui/renderDesktop.js";
 import { renderMobileOne } from "./ui/renderMobile.js";
 import { bindControls } from "./ui/controls.js";
 
+const TABLET_SHRINK = 2 / 3;
+
 document.addEventListener("DOMContentLoaded", () => {
   const dataEl = $("projects-data");
   const blobLayer = $("blobLayer");
@@ -70,7 +72,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isMobile()) {
       return projects[mobileIndex % projects.length];
     }
-    return projects[setIndex % projects.length];
+    return projects[mod(setIndex, projects.length)];
   }
 
   function updateTitleChip() {
@@ -92,10 +94,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (width >= 768 && width < 992) {
       const base = Math.min(width * 0.39, height * 0.43);
       const clamped = Math.min(Math.max(base, 300), 390);
-      return clamped / 520;
+      return (clamped / 520) * TABLET_SHRINK;
     }
 
-    if (width >= 992 && width < 1200) return 0.75;
+    if (width >= 992 && width < 1200) return 0.75 * (width <= 1024 ? TABLET_SHRINK : 1);
     return 1;
   }
 
@@ -148,7 +150,7 @@ document.addEventListener("DOMContentLoaded", () => {
         mobileIndex = mod(mobileIndex - 1, projects.length);
         render(-1);
       } else {
-        setIndex = Math.max(0, setIndex - 1);
+        setIndex -= 1;
         render(0);
       }
     },
