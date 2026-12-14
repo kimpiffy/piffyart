@@ -3,6 +3,7 @@ import importlib
 import io
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -58,7 +59,7 @@ class SeedShopCommandTests(TestCase):
         call_command("seed_shop")
 
         self.assertEqual(Product.objects.count(), first_count)
-        self.assertEqual(Product.objects.count(), 13)
+        self.assertEqual(Product.objects.count(), 12)
         self.assertEqual(ProductImage.objects.count(), first_image_count)
         self.assertGreaterEqual(ProductImage.objects.count(), 24)
         self.assertEqual(Category.objects.count(), 5)
@@ -111,6 +112,22 @@ class SeedShopCommandTests(TestCase):
         self.assertFalse(
             Product.objects.filter(slug__in=retired_slugs).exists()
         )
+
+    def test_seed_removes_mudra_postcard_and_does_not_recreate_it(self):
+        slug = "mudra-mandala-square-postcard"
+        Product.objects.get_or_create(
+            slug=slug,
+            defaults={
+                "title": "Mudra Mandala Square Postcard",
+                "category": Category.objects.get(slug="postcards"),
+                "price": "2.00",
+            },
+        )
+
+        call_command("seed_shop")
+        self.assertFalse(Product.objects.filter(slug=slug).exists())
+        call_command("seed_shop")
+        self.assertFalse(Product.objects.filter(slug=slug).exists())
 
     def test_seed_command_replaces_existing_placeholder_images(self):
         product = Product.objects.get(slug="try-and-stop-me-t-shirt")
@@ -165,6 +182,35 @@ class SeedShopCommandTests(TestCase):
         self.assertFalse(
             any(".png" in image.lower() for image in images)
         )
+
+    def test_absolute_creatures_swaps_only_shop_card_images(self):
+        product = Product.objects.get(slug="absolute-creatures-sticker-pack")
+        first, second = list(product.images.all()[:2])
+        other = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        other_first, other_second = list(other.images.all()[:2])
+
+        response = self.client.get(reverse("shop:shop_index"))
+        html = response.content.decode()
+        card = html.split(f'data-product-slug="{product.slug}"', 1)[1].split("</article>", 1)[0]
+        other_card = html.split(f'data-product-slug="{other.slug}"', 1)[1].split("</article>", 1)[0]
+        self.assertRegex(card, rf'class="product-main-image"\s+src="{re.escape(second.image.url)}"')
+        self.assertRegex(card, rf'class="product-alt-image"\s+src="{re.escape(first.image.url)}"')
+        self.assertRegex(other_card, rf'class="product-main-image"\s+src="{re.escape(other_first.image.url)}"')
+        self.assertRegex(other_card, rf'class="product-alt-image"\s+src="{re.escape(other_second.image.url)}"')
+
+        detail = self.client.get(reverse("shop:product_detail", args=[product.slug]))
+        self.assertEqual(detail.context["images"][0].pk, first.pk)
+
+    def test_absolute_creatures_single_image_remains_visible(self):
+        product = Product.objects.get(slug="absolute-creatures-sticker-pack")
+        first = product.images.first()
+        product.images.exclude(pk=first.pk).delete()
+
+        response = self.client.get(reverse("shop:shop_index"))
+        html = response.content.decode()
+        card = html.split(f'data-product-slug="{product.slug}"', 1)[1].split("</article>", 1)[0]
+        self.assertRegex(card, rf'class="product-main-image"\s+src="{re.escape(first.image.url)}"')
+        self.assertNotIn('class="product-alt-image"', card)
 
     def test_shop_pages_render_with_local_placeholder_media(self):
         call_command("seed_shop")
