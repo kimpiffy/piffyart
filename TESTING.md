@@ -287,6 +287,24 @@ The final isolated Python 3.12.3 / SQLite suite passed **79/79** tests in 41.316
 
 Coverage was **1,144/1,638 statements (69.8%)**, **367/605 branches (60.7%)**, and **67.4% combined**. Migrations and subprocesses are excluded from the coverage measurement. No production database, orders, Cloudinary assets or deployment were changed. Previously lost order items cannot be reconstructed by this fix; existing order items do not store immutable purchase-time title or price snapshots.
 
+### Task 004: product form validation (2026-12-14)
+
+The isolated Python 3.12.3 / SQLite baseline passed **79/79** tests in 38.516 s. The test-first commit [`2cb18dc`](https://github.com/kimpiffy/piffyart/commit/2cb18dc) produced **16 failing subcases and one error**: invalid edits redirected instead of showing errors, negative prices were accepted, invalid or duplicate generated URLs caused invalid saves or a uniqueness exception, and a long title produced an overlong slug. Valid editing passed. Additional test-first checks in [`19b3857`](https://github.com/kimpiffy/piffyart/commit/19b3857) reproduced the duplicate-slug exception, including a simulated stale uniqueness check.
+
+The implementation [`66deb96`](https://github.com/kimpiffy/piffyart/commit/66deb96) rejects negative prices and unusable or duplicate generated slugs, limits generated slugs to the model's length, and preserves bound forms and gallery context on invalid edits. Zero price and stock remain allowed. Existing product slugs are not changed when editing titles. A database uniqueness conflict during save is reported on the title field; unrelated integrity errors are re-raised.
+
+The focused form, management and seed suite passed **33/33** tests. The complete isolated suite passed **84/84** in 42.528 s. The new tests cover required/whitespace fields, invalid category, negative and malformed numbers, price precision and length limits, slug conflicts, retained values and rendered errors, unchanged database records and images, and valid creation and editing while preserving retired status and order references. The simulated conflict does not establish real concurrent PostgreSQL behavior. `makemigrations --check --dry-run` found no changes; no production database or deployment was accessed.
+
+Coverage was **1,184/1,667 statements (71.0%)**, **387/621 branches (62.3%)** and **68.7% combined**. Migrations and subprocesses are excluded. Browser-based visual/accessibility testing, PostgreSQL staging verification, broader CRUD and variant workflows remain outstanding. Render Blueprint schema errors are recorded in Task 003C above for final deployment review.
+
+| Assessment area | Evidence from this task | Remaining limitation |
+|---|---|---|
+| CRUD functionality | Automated valid product create/edit and unchanged-record checks. | Does not establish complete CRUD coverage across all models. |
+| Validation | Server-side field, price, stock and generated-slug regression cases. | Other forms and cart inputs require separate coverage. |
+| Defensive programming | Invalid requests leave product and gallery records unchanged; slug uniqueness conflicts are handled. | Real concurrent PostgreSQL behavior was not tested. |
+| Usability | Invalid edits retain values and render field errors without redirecting. | Manual browser and accessibility checks remain outstanding. |
+| Test-driven development | Failing tests were committed before the implementation, then focused and full suites passed. | This is evidence for Task 004 only, not the entire project. |
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
