@@ -174,12 +174,12 @@ Django will not rerun modified historical migrations already recorded as applied
 
 `seed_shop` now preserves existing non-placeholder galleries locally as well as on Render, and no longer deletes suffixed storage files. It still updates catalogue data and retains its pre-existing retired-product behavior. To change an existing gallery, use the management interface rather than assuming a seed refresh will replace it. The fixed migration manifest contains the canonical catalogue known at this revision; subsequent catalogue additions belong in the seed workflow rather than automatic migration-time media discovery.
 
-#### Phase 3 cleanup proposal — approval required
+#### Original phase 3 cleanup proposal
 
 1. Back up the relevant database and media storage; identify which database and storage backend are actually active.
 2. Produce a reviewable candidate list using the existing SHA-256 inventory and the observed repeated `_` plus alphanumeric suffix pattern **only as a discovery clue**. Do not treat an underscore as proof of duplication.
 3. For each candidate, verify byte-identical hashes, availability and integrity of the canonical file, Git tracking, all live database references, shared assets and any intentionally distinct numbered galleries or derivatives. Resolve missing or corrupt originals and ambiguous matches manually; exclude them from cleanup.
-4. Revalidate the inventory and references immediately before any operation, account for concurrent uploads, and obtain explicit approval of the exact list. Start with a dry run and reversible, backed-up steps; separately assess production/Cloudinary. No deletion is authorized by this phase.
+4. Revalidate the inventory and references immediately before any operation, account for concurrent uploads, and obtain explicit approval of the exact list. Start with a dry run and reversible, backed-up steps; separately assess production/Cloudinary. The original dry run did not authorize deletion.
 
 ### Task 003A phase 3: dry-run result (2026-12-14)
 
@@ -215,7 +215,31 @@ python manage.py audit_local_media --settings=config.test_settings \
   --output /path/outside/media/dry-run-manifest.json
 ```
 
-Applying a manifest is a separate operation requiring its exact SHA-256 and explicit backup and quiescence confirmations. Before considering it, independently verify the current database, other references, canonical assets, backups and the complete list; obtain explicit approval. The confirmations are operator attestations, not automated proof. The command rechecks the full plan and hashes, but cannot make filesystem deletion atomic or prevent concurrent writers; an I/O failure during an approved apply can leave a partial result. Stop writers and retain a tested backup. No apply was performed here.
+Applying a manifest is a separate operation requiring its exact SHA-256 and explicit backup and quiescence confirmations. Before considering it, independently verify the current database, other references, canonical assets, backups and the complete list; obtain explicit approval. The confirmations are operator attestations, not automated proof. The command rechecks the full plan and hashes, but cannot make filesystem deletion atomic or prevent concurrent writers; an I/O failure during an approved apply can leave a partial result. Stop writers and retain a tested backup. No apply had been performed at the time of this dry run.
+
+### Task 003A phase 3: approved local cleanup (2026-12-14)
+
+After explicit approval, the existing manifest was revalidated against current candidate hashes, tracked and decodable canonical images, the original inventory, the local SQLite database and application references. A case-insensitive binary/text scan of repository files outside Git metadata and media, including ignored files, found no candidate first-suffix prefixes. A SQLite magic-header scan of 11,067 regular repository files outside Git metadata and media found only the selected application database. Three SQLite coverage databases in this session were also checked; none contained candidate prefixes. These checks do not prove the absence of dynamically constructed references, references hidden in compressed data, databases elsewhere or external references.
+
+A content-addressed backup contains all 42,840 candidate paths and 65 verified content objects. The compressed archive is 38,702,550 bytes, SHA-256 `1dc36addef4465babe97835ae7360e1941766ae4d75323d2fb854e19553aba45`. All objects and the embedded manifest were verified; three distinct objects were restored in a temporary directory and checked for content, mode and modification time. The archive and `restore-local-media-backup.py` are session artifacts; a verified second archive copy is on the separate `/tmp` volume. Session storage and `/tmp` are not durable backups: copy the archive and restore script to durable independent storage before either expires. Restore into a new empty directory and review before copying any file back into media.
+
+The approved command then deleted **42,840** files. Post-cleanup enumeration found **6,532** remaining files, occupying **1,159,280,896 logical bytes**, a reduction of **9,213,643,321 bytes (8.581 GiB)**. All 80 protected and 6,452 manual-review files were present with their original inventory device, inode, size and modification time; all Git-tracked media paths remained present. All 55 local Django `FileField` references resolved to existing files. No database records, Cloudinary assets or production data were changed.
+
+After cleanup, `.venv/bin/python manage.py test --settings=config.test_settings --noinput` passed **70/70 tests** in 51.871 s; Django system checks passed. The previous branch-coverage result above was not remeasured for this cleanup.
+
+#### Additional approved suffix cleanup
+
+The user subsequently approved removing the remaining suffix-pattern duplicates. The original manual-review list was narrowed to files with a tracked canonical image, identical current SHA-256 content and unchanged inventory identity; ignored project files and four available SQLite databases were searched again for candidate references. A 2,134,489-byte content-addressed backup contains all 6,451 paths and 10 verified content objects, with SHA-256 `6d3e6339e5d8132b68a25bc826fa91c72226180d32ca078db8ec973f23fb000c`. A sample of every object was restored and checked. Both the session backup and restore script should be copied to durable independent storage; the second `/tmp` backup is temporary.
+
+After revalidation, **6,451** files totaling **1,111,666,702 logical bytes** were removed. All 80 protected files and the one previously invalid image remained; all 55 local `FileField` references resolved. The full isolated suite passed **70/70 tests** in 49.820 s. The user then reported deleting the one remaining invalid image manually. A subsequent inventory found **80 files**, all protected and Git-tracked, totaling **47,548,658 bytes**. The local database identity was unchanged.
+
+#### Final duplicate-prevention verification (2026-12-14)
+
+The local media directory contained **80 files / 47,548,658 bytes** before and after the full isolated test suite and the practical checks below. Filenames, sizes and SHA-256 hashes were unchanged. The complete suite passed **70/70 tests** in 39.095 s; Django system checks passed.
+
+A fresh temporary SQLite database and separate temporary filesystem media root started with zero files. Fresh migrations produced **55 files / 35,842,991 bytes**, matching canonical sources and 55 unique referenced image paths, with no missing or unreferenced files. Repeating migrations and running `seed_shop` three times each left exactly the same filenames and hashes.
+
+In that same isolated database, three cycles across all 13 products performed 39 direct product saves, 165 existing image-record saves and 39 CSRF-protected product edit POSTs, without uploading images. Every edit was confirmed saved; image references and the 55-file media snapshot remained unchanged after each cycle. This verifies local filesystem behavior only; production and Cloudinary were not accessed.
 
 ### Dedicated isolated test configuration
 
