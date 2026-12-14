@@ -1058,7 +1058,10 @@ class ProductFormValidationTests(TestCase):
                             self.assertContains(response, "products/existing.png")
 
     def test_new_product_requires_usable_unique_generated_slug(self):
-        for title in ("!!!", "Existing artwork"):
+        for title, error in (
+            ("!!!", "Enter a title containing letters or numbers."),
+            ("Existing artwork", "A product with this URL already exists."),
+        ):
             with self.subTest(title=title):
                 with transaction.atomic():
                     before = Product.objects.count()
@@ -1066,9 +1069,22 @@ class ProductFormValidationTests(TestCase):
                     response = self.client.post(reverse("shop:add_product"), data)
                     self.assertEqual(response.status_code, 200)
                     self.assertIn("title", response.context["form"].errors)
+                    self.assertContains(response, error)
                     self.assertContains(response, "Keep this description")
                     self.assertEqual(response.context["form"]["title"].value(), title)
                     self.assertEqual(Product.objects.count(), before)
+
+    def test_slug_conflict_at_save_is_reported_without_losing_form(self):
+        data = {**self.form_data(), "title": self.product.title}
+        original_filter = Product.objects.filter
+        matching = original_filter(slug=self.product.slug)
+        with patch("shop.forms.Product.objects.filter") as filter_products:
+            filter_products.side_effect = [Product.objects.none(), matching]
+            response = self.client.post(reverse("shop:add_product"), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "A product with this URL already exists.")
+        self.assertContains(response, "Keep this description")
+        self.assertEqual(Product.objects.filter(slug=self.product.slug).count(), 1)
 
     def test_valid_create_accepts_zero_and_long_title_with_valid_slug(self):
         title = "A" * 80
