@@ -670,6 +670,28 @@ class LocalMediaCleanupTests(TestCase):
             self.apply_report()
         self.assertTrue((self.products / "portrait1_Ab12345.png").exists())
 
+    def test_apply_aborts_if_candidate_gains_a_source_reference(self):
+        self.run_report()
+        (self.repo / "reference.py").write_text(
+            'image = "products/portrait1_Ab12345.png"\n'
+        )
+        with self.assertRaises(CommandError):
+            self.apply_report()
+        self.assertTrue((self.products / "portrait1_Ab12345.png").exists())
+        self.assertTrue((self.products / "portrait1_Ab12345_Zy98765.png").exists())
+
+    def test_report_does_not_write_through_symlink_into_media(self):
+        link = self.repo / "reports"
+        link.symlink_to(self.media, target_is_directory=True)
+        with self.assertRaises(CommandError):
+            call_command(
+                "audit_local_media",
+                project_root=str(self.repo), media_root=str(self.media),
+                database_path=str(self.db), output=str(link / "report.json"),
+                stdout=io.StringIO(),
+            )
+        self.assertFalse((self.media / "report.json").exists())
+
     def test_apply_aborts_if_candidate_becomes_a_symlink(self):
         self.run_report()
         path = self.products / "portrait1_Ab12345.png"
