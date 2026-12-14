@@ -376,6 +376,44 @@ class MigrationMediaRegressionTests(TestCase):
         self.assertEqual(image.image.name, "products/tryandstopme1")
         self.assertTrue(storage.exists(image.image.name))
 
+    def test_cloudinary_backend_reuses_objects_and_records_public_id(self):
+        script = """
+import sys
+from pathlib import Path
+from unittest.mock import patch
+import django
+django.setup()
+from django.conf import settings
+settings.CLOUDINARY_STORAGE = {
+    "CLOUD_NAME": "test-cloud", "API_KEY": "test-key", "API_SECRET": "test-secret"
+}
+from shop.storage import OverwritingMediaCloudinaryStorage
+from shop.management.commands.seed_shop import Command
+from shop.models import ProductImage
+storage = OverwritingMediaCloudinaryStorage()
+field = ProductImage._meta.get_field("image")
+with patch.object(field, "storage", storage), \\
+     patch("cloudinary_storage.storage.requests.head") as head, \\
+     patch("cloudinary.uploader.upload", return_value={"public_id": "products/tryandstopme1"}) as upload:
+    head.return_value.status_code = 404
+    image = ProductImage()
+    Command.save_canonical_image(image, Path(sys.argv[1]))
+    assert image.image.name == "products/tryandstopme1", image.image.name
+    assert upload.call_args.kwargs["public_id"] == "products/tryandstopme1"
+    assert upload.call_args.kwargs["unique_filename"] is False
+    head.return_value.status_code = 200
+    second = ProductImage()
+    Command.save_canonical_image(second, Path(sys.argv[1]))
+    assert second.image.name == "products/tryandstopme1.webp", second.image.name
+    assert upload.call_count == 1
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script, str(self.media / "tryandstopme1.webp")],
+            capture_output=True, text=True,
+            env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.test_settings"},
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_fresh_database_and_repeated_seeding_do_not_create_copies(self):
         before = self.snapshot()
         script = """
