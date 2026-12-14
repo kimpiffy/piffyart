@@ -40,6 +40,7 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=9, decimal_places=2)
     stock = models.PositiveIntegerField(default=10)
     featured = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -176,7 +177,7 @@ class OrderItem(models.Model):
         related_name='items',
         on_delete=models.CASCADE
     )
-    product = models.ForeignKey('shop.Product', on_delete=models.CASCADE)
+    product = models.ForeignKey('shop.Product', on_delete=models.PROTECT)
     quantity = models.PositiveIntegerField()
 
     def __str__(self):

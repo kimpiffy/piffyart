@@ -170,6 +170,57 @@ class SeedShopCommandTests(TestCase):
         self.assertEqual((item.order_id, item.product_id, item.quantity),
                          (order.pk, product.pk, 1))
 
+    def test_upgrade_from_before_lineup_migration_preserves_order(self):
+        script = """
+import sys
+from pathlib import Path
+from django.conf import settings
+settings.DATABASES["default"]["NAME"] = str(Path(sys.argv[1]) / "upgrade.sqlite3")
+settings.MEDIA_ROOT = Path(sys.argv[1]) / "media"
+import django
+django.setup()
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+
+executor = MigrationExecutor(connection)
+before = [("shop", "0007_product_category")]
+executor.migrate(before)
+apps = executor.loader.project_state(before).apps
+User = apps.get_model("auth", "User")
+Category = apps.get_model("shop", "Category")
+Product = apps.get_model("shop", "Product")
+Order = apps.get_model("shop", "Order")
+OrderItem = apps.get_model("shop", "OrderItem")
+user = User.objects.create(username="migration-user")
+category = Category.objects.create(name="Historical", slug="historical")
+product = Product.objects.create(
+    title="Historical purchase", slug="harbour-light-study",
+    category=category, price="2.00",
+)
+unsold = Product.objects.create(
+    title="Unsold placeholder", slug="moss-window",
+    category=category, price="2.00",
+)
+order = Order.objects.create(user=user, total_price="4.00")
+item = OrderItem.objects.create(order=order, product=product, quantity=2)
+executor = MigrationExecutor(connection)
+after = [("shop", "0022_product_is_active_alter_orderitem_product")]
+executor.migrate(after)
+apps = executor.loader.project_state(after).apps
+product = apps.get_model("shop", "Product").objects.get(pk=product.pk)
+item = apps.get_model("shop", "OrderItem").objects.get(pk=item.pk)
+assert not product.is_active
+assert not apps.get_model("shop", "Product").objects.filter(pk=unsold.pk).exists()
+assert (item.order_id, item.product_id, item.quantity) == (order.pk, product.pk, 2)
+"""
+        with tempfile.TemporaryDirectory() as root:
+            result = subprocess.run(
+                [sys.executable, "-c", script, root],
+                capture_output=True, text=True,
+                env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.test_settings"},
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_retired_products_already_in_carts_cannot_be_checked_out(self):
         product = Product.objects.create(
             slug="mudra-mandala-square-postcard", title="Purchased postcard",
@@ -193,9 +244,9 @@ class SeedShopCommandTests(TestCase):
             for user in (None, customer):
                 if user:
                     self.client.force_login(user)
-                response = self.client.post(reverse("shop:create_checkout_session"))
-                self.assertRedirects(response, reverse("shop:cart"), fetch_redirect_response=False)
-                self.assertIn("no longer available", " ".join(str(m) for m in response.wsgi_request._messages))
+                response = self.client.post(reverse("shop:create_checkout_session"), follow=True)
+                self.assertRedirects(response, reverse("shop:cart"))
+                self.assertContains(response, "no longer available")
             create_session.assert_not_called()
 
     def test_seed_command_replaces_existing_placeholder_images(self):
@@ -854,6 +905,32 @@ class LocalMediaCleanupTests(TestCase):
 
 
 class StripeCheckoutConfigurationTests(TestCase):
+    def test_active_products_can_still_reach_checkout(self):
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        customer = get_user_model().objects.create_user(username="checkout-customer")
+        cart = Cart.objects.create(user=customer)
+        CartItem.objects.create(cart=cart, product=product, quantity=1)
+        session = self.client.session
+        session["cart"] = {
+            str(product.pk): {
+                "title": product.title, "price": str(product.price), "quantity": 1
+            }
+        }
+        session.save()
+
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create_session:
+            create_session.return_value.url = "https://checkout.example.test/"
+            for user in (None, customer):
+                if user:
+                    self.client.force_login(user)
+                response = self.client.post(reverse("shop:create_checkout_session"))
+                self.assertRedirects(
+                    response, "https://checkout.example.test/",
+                    fetch_redirect_response=False,
+                )
+            self.assertEqual(create_session.call_count, 2)
+
     def test_checkout_redirects_cleanly_when_stripe_is_unconfigured(self):
         session = self.client.session
         session["cart"] = {
@@ -1038,22 +1115,26 @@ class ManagementMutationSecurityTests(TestCase):
 
     def test_purchased_product_deletion_is_blocked_in_all_management_paths(self):
         item = OrderItem.objects.create(order=self.order, product=self.product, quantity=2)
+        unsold = Product.objects.create(
+            title="Unsold artwork", category=self.category, price="5.00"
+        )
         with self.assertRaises(ProtectedError):
             Product.objects.filter(pk=self.product.pk).delete()
 
         for name, args, data in (
             ("shop:delete_product", [self.product.pk], {}),
-            ("shop:bulk_delete", [], {"selected_products[]": [self.product.pk]}),
+            ("shop:bulk_delete", [], {"selected_products[]": [self.product.pk, unsold.pk]}),
             ("shop:delete_category", [self.category.pk], {}),
         ):
             with self.subTest(endpoint=name):
-                response = self.client.post(reverse(name, args=args), data)
-                self.assertEqual(response.status_code, 302)
-                self.assertIn("order", " ".join(str(m) for m in response.wsgi_request._messages).lower())
+                response = self.client.post(reverse(name, args=args), data, follow=True)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "referenced by orders cannot be deleted")
                 item.refresh_from_db()
                 self.assertEqual((item.order_id, item.product_id, item.quantity),
                                  (self.order.pk, self.product.pk, 2))
                 self.assertTrue(Category.objects.filter(pk=self.category.pk).exists())
+                self.assertTrue(Product.objects.filter(pk=unsold.pk).exists())
 
     def test_image_order_accepts_existing_javascript_payload(self):
         second = ProductImage.objects.create(

@@ -80,8 +80,10 @@ def load_lineup(apps, schema_editor):
     if not seed_file.exists():
         return
 
-    # Remove the retired dummy/placeholder catalogue.
-    Product.objects.filter(slug__in=OLD_PLACEHOLDER_SLUGS).delete()
+    # Preserve products referenced by orders until the retirement migration runs.
+    Product.objects.filter(
+        slug__in=OLD_PLACEHOLDER_SLUGS, orderitem__isnull=True
+    ).delete()
 
     with seed_file.open("r", encoding="utf-8") as fh:
         items = json.load(fh)

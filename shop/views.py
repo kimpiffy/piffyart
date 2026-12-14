@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+from django.db.models.deletion import ProtectedError
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
 import stripe
@@ -50,7 +51,7 @@ def get_session_cart(request):
 # ===========================================================
 
 def product_list(request):
-    products = Product.objects.all().order_by('-created_at')
+    products = Product.objects.filter(is_active=True).order_by('-created_at')
     title = "Shop Artwork and Editions | Kim Piffy"
     description = (
         "Browse artworks, editions and available pieces by Kim Piffy."
@@ -74,7 +75,7 @@ def product_list(request):
 
 
 def product_detail(request, slug):
-    product = get_object_or_404(Product, slug=slug)
+    product = get_object_or_404(Product, slug=slug, is_active=True)
     images = product.images.all()
     variants = product.variants.all()
 
@@ -106,7 +107,7 @@ def product_detail(request, slug):
 # ===========================================================
 
 def add_to_cart(request, product_id):
-    product = get_object_or_404(Product, id=product_id)
+    product = get_object_or_404(Product, id=product_id, is_active=True)
 
     # LOGGED-IN USER
     if request.user.is_authenticated:
@@ -350,6 +351,16 @@ def create_checkout_session(request):
         messages.error(request, "Your cart is empty.")
         return redirect("shop:cart")
 
+    if request.user.is_authenticated:
+        unavailable = cart_items.filter(product__is_active=False).exists()
+    else:
+        unavailable = Product.objects.filter(
+            pk__in=cart_items, is_active=True
+        ).count() != len(cart_items)
+    if unavailable:
+        messages.error(request, "An item in your cart is no longer available. Please remove it before checkout.")
+        return redirect("shop:cart")
+
     # BUILD LINE ITEMS
     line_items = []
 
@@ -455,7 +466,11 @@ def edit_product(request, pk):
 @require_POST
 def delete_product(request, pk):
     product = get_object_or_404(Product, pk=pk)
-    product.delete()
+    try:
+        product.delete()
+    except ProtectedError:
+        messages.error(request, "Products referenced by orders cannot be deleted.")
+        return redirect("shop:manage_products")
     messages.success(request, "Product deleted.")
     return redirect("shop:manage_products")
 
@@ -464,7 +479,11 @@ def delete_product(request, pk):
 @require_POST
 def bulk_delete(request):
     ids = request.POST.getlist("selected_products[]")
-    Product.objects.filter(id__in=ids).delete()
+    try:
+        Product.objects.filter(id__in=ids).delete()
+    except ProtectedError:
+        messages.error(request, "Products referenced by orders cannot be deleted.")
+        return redirect("shop:manage_products")
     messages.success(request, "Products deleted.")
     return redirect("shop:manage_products")
 
@@ -578,7 +597,11 @@ def edit_category(request, pk):
 @require_POST
 def delete_category(request, pk):
     category = get_object_or_404(Category, pk=pk)
-    category.delete()
+    try:
+        category.delete()
+    except ProtectedError:
+        messages.error(request, "Categories containing products referenced by orders cannot be deleted.")
+        return redirect("shop:manage_categories")
     messages.success(request, "Category deleted.")
     return redirect("shop:manage_categories")
 

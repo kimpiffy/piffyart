@@ -5,6 +5,8 @@
 
 <h1 class="mb-4">Products</h1>
 
+{% include "components/messages.html" %}
+
 <div class="d-flex justify-content-between mb-3">
 
     <a href="{% url 'shop:add_product' %}" class="btn btn-primary">
@@ -68,6 +70,7 @@
 
                 <div class="card-body">
                     <h5 class="card-title">{{ product.title }}</h5>
+                    {% if not product.is_active %}<p class="small text-muted">Retired</p>{% endif %}
 
                     <!-- PRICE -->
                     <p class="mb-1 text-muted">£{{ product.price }}</p>

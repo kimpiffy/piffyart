@@ -171,7 +171,9 @@ class Command(BaseCommand):
         with seed_file.open("r", encoding="utf-8") as fh:
             products = json.load(fh)
 
-        Product.objects.filter(slug__in=RETIRED_PRODUCT_SLUGS).delete()
+        retired = Product.objects.filter(slug__in=RETIRED_PRODUCT_SLUGS)
+        preserved = retired.filter(orderitem__isnull=False).update(is_active=False)
+        retired.filter(orderitem__isnull=True).delete()
 
         all_slugs = [(p.get("slug") or slugify(p["title"])).strip() for p in products]
 
@@ -198,6 +200,7 @@ class Command(BaseCommand):
                     "price": item["price"],
                     "stock": item.get("stock", 1),
                     "featured": bool(item.get("featured", False)),
+                    "is_active": True,
                 },
             )
             if created_flag:
@@ -256,6 +259,7 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seeded {created} new products. Refreshed {updated} existing products."
+                f"Seeded {created} new products. Refreshed {updated} existing products. "
+                f"Preserved {preserved} retired products with order history."
             )
         )

@@ -22,7 +22,7 @@ class ProductSitemap(Sitemap):
     priority = 0.6
 
     def items(self):
-        return Product.objects.order_by("-updated_at")
+        return Product.objects.filter(is_active=True).order_by("-updated_at")
 
     def lastmod(self, obj):
         return obj.updated_at
