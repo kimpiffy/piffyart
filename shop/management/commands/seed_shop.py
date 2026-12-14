@@ -19,6 +19,7 @@ RETIRED_PRODUCT_SLUGS = (
     "paroxysm",
     "goldberry-postcard",
     "mudra-mandala-sticker",
+    "mudra-mandala-square-postcard",
     "dragon-postcard",
     "tantra-mandala-sticker",
 )

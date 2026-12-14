@@ -18,7 +18,7 @@
         <a class="product-image-link" href="{% url 'shop:product_detail' slug=product.slug %}" aria-label="{{ product.title }}">
           {% if imgs|length >= 1 %}
             <img class="product-main-image"
-              src="{{ imgs.0.image.url }}"
+              src="{% if product.slug == 'absolute-creatures-sticker-pack' and imgs|length >= 2 %}{{ imgs.1.image.url }}{% else %}{{ imgs.0.image.url }}{% endif %}"
               alt="{{ product.title }}"
               loading="lazy"
             >
@@ -27,7 +27,7 @@
           {% endif %}
           {% if imgs|length >= 2 %}
             <img class="product-alt-image"
-              src="{{ imgs.1.image.url }}"
+              src="{% if product.slug == 'absolute-creatures-sticker-pack' %}{{ imgs.0.image.url }}{% else %}{{ imgs.1.image.url }}{% endif %}"
               alt="{{ product.title }} alternate view"
               loading="lazy"
             >
