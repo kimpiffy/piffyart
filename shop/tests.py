@@ -314,6 +314,38 @@ class MigrationMediaRegressionTests(TestCase):
         self.assertTrue((self.root / "media" / shared.image.name).exists())
         self.assertEqual(shared.image.name, duplicate)
 
+    def test_seed_preserves_existing_custom_gallery_references(self):
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        product.images.all().delete()
+        original = ProductImage.objects.create(
+            product=product, image="products/custom-existing.webp", position=0
+        )
+        import shop.management.commands.seed_shop as seed_module
+        seed_file = self.root / "shop" / "management" / "commands" / "seed_shop.py"
+        with patch.object(seed_module, "__file__", str(seed_file)):
+            call_command("seed_shop", verbosity=0)
+        self.assertEqual(
+            list(product.images.values_list("pk", "image")),
+            [(original.pk, "products/custom-existing.webp")],
+        )
+
+    def test_incremental_gallery_migrations_add_missing_numbered_images(self):
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        product.images.all().delete()
+        existing = ProductImage.objects.create(
+            product=product, image="products/tryandstopme1.webp", position=0
+        )
+        migration = importlib.import_module("shop.migrations.0019_add_try_and_stop_me_second_image")
+        migration_file = self.root / "shop" / "migrations" / "0019_add_try_and_stop_me_second_image.py"
+        with patch.object(migration, "__file__", str(migration_file)):
+            migration.add_second_image(apps, None)
+            migration.add_second_image(apps, None)
+        self.assertTrue(ProductImage.objects.filter(pk=existing.pk, image=existing.image.name).exists())
+        self.assertEqual(
+            list(product.images.order_by("position").values_list("image", flat=True)),
+            ["products/tryandstopme1.webp", "products/tryandstopme2.webp"],
+        )
+
     def test_existing_remote_objects_are_reused_without_suffixed_uploads(self):
         Product.objects.filter(slug="try-and-stop-me-t-shirt").delete()
         storage = InMemoryStorage()
