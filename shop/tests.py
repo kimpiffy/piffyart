@@ -346,6 +346,24 @@ class MigrationMediaRegressionTests(TestCase):
             ["products/tryandstopme1.webp", "products/tryandstopme2.webp"],
         )
 
+    def test_incremental_migration_recognizes_cloudinary_public_ids(self):
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        product.images.all().delete()
+        for number in range(1, 6):
+            ProductImage.objects.create(
+                product=product,
+                image=f"media/products/tryandstopme{number}",
+                position=number - 1,
+            )
+        migration = importlib.import_module("shop.migrations.0019_add_try_and_stop_me_second_image")
+        migration_file = self.root / "shop" / "migrations" / "0019_add_try_and_stop_me_second_image.py"
+        with patch.object(migration, "__file__", str(migration_file)):
+            migration.add_second_image(apps, None)
+        self.assertEqual(
+            list(product.images.order_by("position").values_list("image", flat=True)),
+            [f"media/products/tryandstopme{number}" for number in range(1, 6)],
+        )
+
     def test_existing_remote_objects_are_reused_without_suffixed_uploads(self):
         Product.objects.filter(slug="try-and-stop-me-t-shirt").delete()
         storage = InMemoryStorage()
@@ -394,12 +412,12 @@ storage = OverwritingMediaCloudinaryStorage()
 field = ProductImage._meta.get_field("image")
 with patch.object(field, "storage", storage), \\
      patch("cloudinary_storage.storage.requests.head") as head, \\
-     patch("cloudinary.uploader.upload", return_value={"public_id": "products/tryandstopme1"}) as upload:
+     patch("cloudinary.uploader.upload", return_value={"public_id": "media/products/tryandstopme1"}) as upload:
     head.return_value.status_code = 404
     image = ProductImage()
     Command.save_canonical_image(image, Path(sys.argv[1]))
-    assert image.image.name == "products/tryandstopme1", image.image.name
-    assert upload.call_args.kwargs["public_id"] == "products/tryandstopme1"
+    assert image.image.name == "media/products/tryandstopme1", image.image.name
+    assert upload.call_args.kwargs["public_id"] == "media/products/tryandstopme1"
     assert upload.call_args.kwargs["unique_filename"] is False
     head.return_value.status_code = 200
     second = ProductImage()
