@@ -1,13 +1,14 @@
 import hashlib
+import json
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
-from shop.models import Category, Product, ProductImage
+from shop.models import Category, Order, Product, ProductImage, ProductVariant
 
 
 class StaffAccessTests(TestCase):
@@ -242,3 +243,169 @@ class ContactMessageTests(TestCase):
         self.assertContains(
             response, "Thanks — your message has been sent."
         )
+
+
+class ManagementMutationSecurityTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user(username="manager", is_staff=True)
+        cls.customer = User.objects.create_user(username="customer")
+        cls.category = Category.objects.create(name="Security category")
+        cls.product = Product.objects.create(
+            title="Security artwork", category=cls.category, price="12.00"
+        )
+        cls.image = ProductImage.objects.create(
+            product=cls.product, image="products/security.png", position=4
+        )
+        cls.variant = ProductVariant.objects.create(
+            product=cls.product, name="Security variant"
+        )
+        cls.order = Order.objects.create(user=cls.customer, total_price="12.00")
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    def mutation_requests(self):
+        return [
+            ("shop:add_product", [], {"title": "New", "category": self.category.pk, "price": "5", "stock": "1"}),
+            ("shop:edit_product", [self.product.pk], {"title": "Changed", "category": self.category.pk, "price": "5", "stock": "1"}),
+            ("shop:delete_product", [self.product.pk], {}),
+            ("shop:bulk_delete", [], {"selected_products[]": [self.product.pk]}),
+            ("shop:duplicate_product", [self.product.pk], {}),
+            ("shop:upload_product_image", [self.product.pk], {}),
+            ("shop:delete_product_image", [self.image.pk], {}),
+            ("shop:update_image_order", [], {"order[]": [self.image.pk]}),
+            ("shop:add_category", [], {"name": "New category"}),
+            ("shop:edit_category", [self.category.pk], {"name": "Changed category"}),
+            ("shop:delete_category", [self.category.pk], {}),
+            ("shop:add_variant", [self.product.pk], {"name": "New variant", "stock": "1", "price_adjust": "0"}),
+            ("shop:edit_variant", [self.variant.pk], {"name": "Changed variant", "stock": "1", "price_adjust": "0"}),
+            ("shop:delete_variant", [self.variant.pk], {}),
+            ("shop:order_detail", [self.order.pk], {"status": "shipped"}),
+        ]
+
+    def database_snapshot(self):
+        return {
+            model.__name__: list(model.objects.order_by("pk").values())
+            for model in (Product, Category, ProductImage, ProductVariant, Order)
+        }
+
+    def test_get_cannot_delete_product(self):
+        response = self.client.get(reverse("shop:delete_product", args=[self.product.pk]))
+        self.assertTrue(Product.objects.filter(pk=self.product.pk).exists())
+        self.assertEqual(response.status_code, 405)
+
+    def test_get_cannot_duplicate_product(self):
+        before = self.database_snapshot()
+        response = self.client.get(reverse("shop:duplicate_product", args=[self.product.pk]))
+        self.assertEqual(self.database_snapshot(), before)
+        self.assertEqual(response.status_code, 405)
+
+    def test_get_cannot_delete_image(self):
+        response = self.client.get(reverse("shop:delete_product_image", args=[self.image.pk]))
+        self.assertTrue(ProductImage.objects.filter(pk=self.image.pk).exists())
+        self.assertEqual(response.status_code, 405)
+
+    def test_get_cannot_delete_category(self):
+        response = self.client.get(reverse("shop:delete_category", args=[self.category.pk]))
+        self.assertTrue(Category.objects.filter(pk=self.category.pk).exists())
+        self.assertTrue(Product.objects.filter(pk=self.product.pk).exists())
+        self.assertEqual(response.status_code, 405)
+
+    def test_get_cannot_delete_variant(self):
+        response = self.client.get(reverse("shop:delete_variant", args=[self.variant.pk]))
+        self.assertTrue(ProductVariant.objects.filter(pk=self.variant.pk).exists())
+        self.assertEqual(response.status_code, 405)
+
+    def test_bulk_delete_rejects_get(self):
+        response = self.client.get(reverse("shop:bulk_delete"))
+        self.assertTrue(Product.objects.filter(pk=self.product.pk).exists())
+        self.assertEqual(response.status_code, 405)
+
+    def test_image_order_rejects_get(self):
+        response = self.client.get(reverse("shop:update_image_order"))
+        self.image.refresh_from_db()
+        self.assertEqual(self.image.position, 4)
+        self.assertEqual(response.status_code, 405)
+
+    def test_anonymous_and_nonstaff_posts_cannot_modify_management_data(self):
+        for user in (None, self.customer):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            for name, args, data in self.mutation_requests():
+                with self.subTest(user=user, endpoint=name):
+                    before = self.database_snapshot()
+                    response = self.client.post(reverse(name, args=args), data)
+                    self.assertIn(response.status_code, (302, 403))
+                    self.assertEqual(self.database_snapshot(), before)
+
+    def test_management_posts_require_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        for name, args, data in self.mutation_requests():
+            with self.subTest(endpoint=name):
+                before = self.database_snapshot()
+                response = client.post(reverse(name, args=args), data)
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(self.database_snapshot(), before)
+
+    def test_staff_can_delete_and_duplicate_with_valid_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        client.get(reverse("shop:manage_products"))
+        token = client.cookies["csrftoken"].value
+        response = client.post(
+            reverse("shop:duplicate_product", args=[self.product.pk]),
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Product.objects.filter(slug=self.product.slug + "-copy").exists())
+        response = client.post(
+            reverse("shop:delete_product", args=[self.product.pk]),
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Product.objects.filter(pk=self.product.pk).exists())
+        self.assertIn("Product deleted.", [str(m) for m in response.wsgi_request._messages])
+
+    def test_bulk_delete_uses_selection_sent_by_form(self):
+        response = self.client.post(
+            reverse("shop:bulk_delete"), {"selected_products[]": [self.product.pk]}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Product.objects.filter(pk=self.product.pk).exists())
+
+    def test_image_order_accepts_existing_javascript_payload(self):
+        second = ProductImage.objects.create(
+            product=self.product, image="products/second.png", position=5
+        )
+        response = self.client.post(
+            reverse("shop:update_image_order"),
+            data=json.dumps({"order": [
+                {"id": str(second.pk), "position": 0},
+                {"id": str(self.image.pk), "position": 1},
+            ]}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.image.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((second.position, self.image.position), (0, 1))
+
+    def test_management_buttons_submit_post_forms(self):
+        products = self.client.get(reverse("shop:manage_products")).content.decode()
+        category = self.client.get(reverse("shop:manage_categories")).content.decode()
+        product = self.client.get(reverse("shop:edit_product", args=[self.product.pk])).content.decode()
+        for html, name, pk in (
+            (products, "shop:delete_product", self.product.pk),
+            (products, "shop:duplicate_product", self.product.pk),
+            (category, "shop:delete_category", self.category.pk),
+            (product, "shop:delete_product_image", self.image.pk),
+            (product, "shop:delete_variant", self.variant.pk),
+        ):
+            with self.subTest(endpoint=name):
+                url = reverse(name, args=[pk])
+                self.assertNotIn(f'href="{url}"', html)
+                self.assertIn(f'formaction="{url}"', html)

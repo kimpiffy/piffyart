@@ -1,6 +1,8 @@
-from django.test import TestCase
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase
 from django.urls import reverse
 
+from pages.models import ContactMessage, NewsletterSubscriber
 from .forms import LoginForm
 
 
@@ -18,3 +20,106 @@ class LoginFormRegressionTests(TestCase):
         html = response.content.decode()
         self.assertIn('autocapitalize="none"', html)
         self.assertIn('autocomplete="username"', html)
+
+
+class DashboardMutationSecurityTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user(username="dashboard-staff", is_staff=True)
+        cls.customer = User.objects.create_user(username="dashboard-customer")
+        cls.message = ContactMessage.objects.create(
+            full_name="Visitor", email="visitor@example.com",
+            query_related="art", message="Hello", admin_notes="Existing notes",
+        )
+        cls.subscriber = NewsletterSubscriber.objects.create(email="subscriber@example.com")
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    def test_get_message_detail_does_not_mark_read(self):
+        response = self.client.get(reverse("dashboard_message_detail", args=[self.message.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.message.refresh_from_db()
+        self.assertFalse(self.message.is_read)
+
+    def test_opening_message_via_post_marks_read_without_erasing_notes(self):
+        response = self.client.post(
+            reverse("dashboard_message_detail", args=[self.message.pk]), {"action": "open"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.message.refresh_from_db()
+        self.assertTrue(self.message.is_read)
+        self.assertEqual(self.message.admin_notes, "Existing notes")
+
+    def test_message_list_opens_with_post(self):
+        response = self.client.get(reverse("dashboard_messages"))
+        html = response.content.decode()
+        url = reverse("dashboard_message_detail", args=[self.message.pk])
+        self.assertNotIn(f'href="{url}"', html)
+        self.assertIn(f'action="{url}"', html)
+        self.assertContains(response, 'method="post"')
+
+    def test_get_delete_confirmations_do_not_delete(self):
+        for name, obj in (
+            ("dashboard_message_delete", self.message),
+            ("dashboard_newsletter_delete", self.subscriber),
+        ):
+            with self.subTest(endpoint=name):
+                response = self.client.get(reverse(name, args=[obj.pk]))
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(type(obj).objects.filter(pk=obj.pk).exists())
+
+    def test_unauthorized_posts_do_not_change_messages_or_subscribers(self):
+        for user in (None, self.customer):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            for name, obj, data in (
+                ("dashboard_message_detail", self.message, {"admin_notes": "Changed", "mark_replied": "1"}),
+                ("dashboard_message_detail", self.message, {"action": "open"}),
+                ("dashboard_message_delete", self.message, {}),
+                ("dashboard_newsletter_delete", self.subscriber, {}),
+            ):
+                with self.subTest(user=user, endpoint=name, data=data):
+                    response = self.client.post(reverse(name, args=[obj.pk]), data)
+                    self.assertIn(response.status_code, (302, 403))
+                    self.message.refresh_from_db()
+                    self.assertFalse(self.message.is_read)
+                    self.assertFalse(self.message.is_replied)
+                    self.assertEqual(self.message.admin_notes, "Existing notes")
+                    self.assertTrue(NewsletterSubscriber.objects.filter(pk=self.subscriber.pk).exists())
+
+    def test_dashboard_posts_require_csrf_and_allow_valid_tokens(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        for name, obj, data in (
+            ("dashboard_message_detail", self.message, {"action": "open"}),
+            ("dashboard_message_detail", self.message, {"admin_notes": "Changed"}),
+            ("dashboard_message_delete", self.message, {}),
+            ("dashboard_newsletter_delete", self.subscriber, {}),
+        ):
+            with self.subTest(endpoint=name, data=data):
+                response = client.post(reverse(name, args=[obj.pk]), data)
+                self.assertEqual(response.status_code, 403)
+        self.message.refresh_from_db()
+        self.assertFalse(self.message.is_read)
+        self.assertEqual(self.message.admin_notes, "Existing notes")
+        self.assertTrue(NewsletterSubscriber.objects.filter(pk=self.subscriber.pk).exists())
+
+        client.get(reverse("dashboard_messages"))
+        token = client.cookies["csrftoken"].value
+        response = client.post(
+            reverse("dashboard_message_detail", args=[self.message.pk]),
+            {"action": "open"}, HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.message.refresh_from_db()
+        self.assertTrue(self.message.is_read)
+        for name, obj in (
+            ("dashboard_message_delete", self.message),
+            ("dashboard_newsletter_delete", self.subscriber),
+        ):
+            response = client.post(reverse(name, args=[obj.pk]), HTTP_X_CSRFTOKEN=token)
+            self.assertEqual(response.status_code, 302)
+            self.assertFalse(type(obj).objects.filter(pk=obj.pk).exists())
