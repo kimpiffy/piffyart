@@ -1,3 +1,5 @@
+import json
+
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -450,6 +452,7 @@ def edit_product(request, pk):
 
 
 @staff_required
+@require_POST
 def delete_product(request, pk):
     product = get_object_or_404(Product, pk=pk)
     product.delete()
@@ -458,14 +461,16 @@ def delete_product(request, pk):
 
 
 @staff_required
+@require_POST
 def bulk_delete(request):
-    ids = request.POST.getlist("ids")
+    ids = request.POST.getlist("selected_products[]")
     Product.objects.filter(id__in=ids).delete()
     messages.success(request, "Products deleted.")
     return redirect("shop:manage_products")
 
 
 @staff_required
+@require_POST
 def duplicate_product(request, pk):
     product = get_object_or_404(Product, pk=pk)
     product.pk = None
@@ -480,6 +485,7 @@ def duplicate_product(request, pk):
 # ===========================================================
 
 @staff_required
+@require_POST
 def upload_product_image(request, product_id):
     product = get_object_or_404(Product, pk=product_id)
 
@@ -491,6 +497,7 @@ def upload_product_image(request, product_id):
 
 
 @staff_required
+@require_POST
 def delete_product_image(request, image_id):
     image = get_object_or_404(ProductImage, pk=image_id)
     product_id = image.product.id
@@ -500,12 +507,24 @@ def delete_product_image(request, image_id):
 
 
 @staff_required
+@require_POST
 def update_image_order(request):
-    if request.method == "POST":
+    if request.content_type == "application/json":
+        try:
+            data = json.loads(request.body)
+            items = data["order"]
+            if not isinstance(items, list):
+                raise ValueError
+            order = [int(item["id"]) for item in items]
+            if any(image_id <= 0 for image_id in order) or len(set(order)) != len(order):
+                raise ValueError
+        except (ValueError, KeyError, TypeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Invalid image order."}, status=400)
+    else:
         order = request.POST.getlist("order[]")
-        for idx, image_id in enumerate(order):
-            ProductImage.objects.filter(id=image_id).update(position=idx)
-        return JsonResponse({"status": "success"})
+    for idx, image_id in enumerate(order):
+        ProductImage.objects.filter(id=image_id).update(position=idx)
+    return JsonResponse({"status": "success"})
 
 
 # ===========================================================
@@ -556,6 +575,7 @@ def edit_category(request, pk):
 
 
 @staff_required
+@require_POST
 def delete_category(request, pk):
     category = get_object_or_404(Category, pk=pk)
     category.delete()
@@ -610,6 +630,7 @@ def edit_variant(request, variant_id):
 
 
 @staff_required
+@require_POST
 def delete_variant(request, variant_id):
     variant = get_object_or_404(ProductVariant, pk=variant_id)
     product_id = variant.product.id

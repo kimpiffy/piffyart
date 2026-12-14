@@ -86,16 +86,18 @@
                     <a href="{% url 'shop:edit_product' product.id %}"
                        class="btn btn-warning btn-sm">Edit</a>
 
-                    <a href="{% url 'shop:delete_product' product.id %}"
+                    <button type="submit"
+                       formaction="{% url 'shop:delete_product' product.id %}"
                        class="btn btn-danger btn-sm"
                        onclick="return confirm('Delete product?');">
                         Delete
-                    </a>
+                    </button>
 
-                    <a href="{% url 'shop:duplicate_product' product.id %}"
+                    <button type="submit"
+                       formaction="{% url 'shop:duplicate_product' product.id %}"
                        class="btn btn-secondary btn-sm">
                         Duplicate
-                    </a>
+                    </button>
 
                 </div>
 

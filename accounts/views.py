@@ -30,12 +30,14 @@ def dashboard_messages(request):
 def dashboard_message_detail(request, pk):
     msg = get_object_or_404(ContactMessage, pk=pk)
 
-    # Mark read on view
-    if not msg.is_read:
-        msg.is_read = True
-        msg.save(update_fields=["is_read"])
-
     if request.method == "POST":
+        if not msg.is_read:
+            msg.is_read = True
+            msg.save(update_fields=["is_read"])
+
+        if request.POST.get("action") == "open":
+            return redirect("dashboard_message_detail", pk=msg.pk)
+
         msg.admin_notes = request.POST.get("admin_notes", "")
 
         # checkbox returns "1" if checked

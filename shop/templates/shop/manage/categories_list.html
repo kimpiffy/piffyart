@@ -23,7 +23,10 @@
             <td>{{ category.description|default:"—" }}</td>
             <td>
                 <a href="{% url 'shop:edit_category' category.pk %}" class="btn btn-sm btn-warning">Edit</a>
-                <a href="{% url 'shop:delete_category' category.pk %}" class="btn btn-sm btn-danger">Delete</a>
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" formaction="{% url 'shop:delete_category' category.pk %}" class="btn btn-sm btn-danger">Delete</button>
+                </form>
             </td>
         </tr>
         {% endfor %}

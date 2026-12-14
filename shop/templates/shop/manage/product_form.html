@@ -84,10 +84,11 @@
                          style="object-fit: cover; height: 180px;">
 
                     <div class="card-body text-center">
-                        <a href="{% url 'shop:delete_product_image' image.id %}"
-                           class="btn btn-danger btn-sm">
-                            Delete
-                        </a>
+                        <form method="post">
+                            {% csrf_token %}
+                            <button type="submit" formaction="{% url 'shop:delete_product_image' image.id %}"
+                                    class="btn btn-danger btn-sm">Delete</button>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -130,8 +131,11 @@
                     <td>
                         <a href="{% url 'shop:edit_variant' variant.id %}"
                            class="btn btn-warning btn-sm">Edit</a>
-                        <a href="{% url 'shop:delete_variant' variant.id %}"
-                           class="btn btn-danger btn-sm">Delete</a>
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" formaction="{% url 'shop:delete_variant' variant.id %}"
+                                    class="btn btn-danger btn-sm">Delete</button>
+                        </form>
                     </td>
                 </tr>
                 {% empty %}

@@ -18,7 +18,12 @@
       <td>
         {% if m.is_replied %}Replied{% elif m.is_read %}Read{% else %}New{% endif %}
       </td>
-      <td><a href="{% url 'dashboard_message_detail' m.pk %}">Open</a></td>
+      <td>
+        <form method="post" action="{% url 'dashboard_message_detail' m.pk %}">
+          {% csrf_token %}
+          <button type="submit" name="action" value="open" class="btn btn-link p-0">Open</button>
+        </form>
+      </td>
     </tr>
     {% empty %}
     <tr><td colspan="6">No messages yet.</td></tr>
