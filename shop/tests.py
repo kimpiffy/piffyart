@@ -619,6 +619,34 @@ class LocalMediaCleanupTests(TestCase):
         self.assertTrue((self.products / "portrait1_Ab12345.png").exists())
         self.assertTrue((self.products / "portrait1_Ab12345_Zy98765.png").exists())
 
+    def test_extensionless_cloudinary_id_protects_local_file(self):
+        db = sqlite3.connect(self.db)
+        db.execute(
+            "INSERT INTO shop_productimage (image) VALUES (?)",
+            ("media/products/portrait1_Ab12345",),
+        )
+        db.commit()
+        db.close()
+        report = self.run_report()
+        self.assertIn(
+            "products/portrait1_Ab12345.png",
+            {entry["path"] for entry in report["protected"]},
+        )
+        self.assertNotIn(
+            "products/portrait1_Ab12345.png",
+            {entry["path"] for entry in report["candidates"]},
+        )
+
+    def test_extensionless_source_reference_protects_local_file(self):
+        (self.repo / "reference.py").write_text(
+            'image = "products/portrait1_Ab12345"\n'
+        )
+        report = self.run_report()
+        self.assertIn(
+            "products/portrait1_Ab12345.png",
+            {entry["path"] for entry in report["protected"]},
+        )
+
     def test_apply_aborts_if_canonical_file_changes(self):
         self.run_report()
         (self.products / "portrait1.png").write_bytes(self.image_bytes("yellow"))
