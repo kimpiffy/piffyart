@@ -276,6 +276,7 @@ class MigrationMediaRegressionTests(TestCase):
 
     def test_later_gallery_migration_reuses_existing_files(self):
         product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        product.images.all().delete()
         migration = importlib.import_module("shop.migrations.0020_rebuild_try_and_stop_me_gallery")
         migration_file = self.root / "shop" / "migrations" / "0020_rebuild_try_and_stop_me_gallery.py"
         before = self.snapshot()
@@ -286,6 +287,21 @@ class MigrationMediaRegressionTests(TestCase):
         self.assertEqual(
             list(product.images.order_by("position").values_list("image", flat=True)),
             [f"products/tryandstopme{number}.webp" for number in range(1, 6)],
+        )
+
+    def test_later_gallery_migration_preserves_existing_custom_references(self):
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        product.images.all().delete()
+        original = ProductImage.objects.create(
+            product=product, image="products/custom-existing.webp", position=0
+        )
+        migration = importlib.import_module("shop.migrations.0020_rebuild_try_and_stop_me_gallery")
+        migration_file = self.root / "shop" / "migrations" / "0020_rebuild_try_and_stop_me_gallery.py"
+        with patch.object(migration, "__file__", str(migration_file)):
+            migration.rebuild_gallery(apps, None)
+        self.assertEqual(
+            list(product.images.values_list("pk", "image")),
+            [(original.pk, "products/custom-existing.webp")],
         )
 
     def test_seed_does_not_delete_a_shared_suffixed_file(self):
@@ -313,6 +329,20 @@ class MigrationMediaRegressionTests(TestCase):
             names = list(product.images.order_by("position").values_list("image", flat=True))
         self.assertEqual(names, [f"products/tryandstopme{number}.webp" for number in range(1, 6)])
         self.assertEqual(len(storage.listdir("products")[1]), 5)
+
+    def test_seed_records_storage_returned_name_for_remote_upload(self):
+        class PublicIdStorage(InMemoryStorage):
+            def _save(self, name, content):
+                return super()._save(name.removesuffix(".webp"), content)
+
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        image = ProductImage(product=product)
+        storage = PublicIdStorage()
+        field = ProductImage._meta.get_field("image")
+        with patch.object(field, "storage", storage):
+            SeedShopCommand.save_canonical_image(image, self.media / "tryandstopme1.webp")
+        self.assertEqual(image.image.name, "products/tryandstopme1")
+        self.assertTrue(storage.exists(image.image.name))
 
     def test_fresh_database_and_repeated_seeding_do_not_create_copies(self):
         before = self.snapshot()
