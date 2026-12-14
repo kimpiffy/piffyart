@@ -3,10 +3,10 @@ import os
 import re
 from pathlib import Path
 
-from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.utils.text import slugify
 
+from shop.migration_media import set_canonical_image
 from shop.models import Category, Product, ProductImage
 
 
@@ -150,27 +150,7 @@ class Command(BaseCommand):
 
     @staticmethod
     def save_canonical_image(product_image, image_path):
-        target_name = image_path.name
-        target_relative = f"products/{target_name}"
-        current_name = product_image.image.name if product_image.image else ""
-
-        # Only clean up generated hash-suffix duplicates here (e.g. "foo_Ab12xYz.webp").
-        # A bare canonical filename (e.g. "manifestozine4.webp") may still be the real
-        # image for a different gallery position, so it must never be deleted just
-        # because this row is being reassigned to a different canonical file.
-        is_generated_duplicate = bool(re.search(r"_[A-Za-z0-9]{5,}(?:_[A-Za-z0-9]{5,})*\.[^.]+$", current_name))
-        storage = product_image.image.storage
-        if current_name and current_name != target_relative and is_generated_duplicate and storage.exists(current_name):
-            storage.delete(current_name)
-
-        # Locally, FileSystemStorage already has the file under MEDIA_ROOT, so pointing
-        # image.name at it is enough. Remote backends (e.g. Cloudinary in production)
-        # have no such file until it's actually uploaded, so upload it if missing.
-        if not storage.exists(target_relative):
-            with image_path.open("rb") as fh:
-                storage.save(target_relative, ContentFile(fh.read()))
-
-        product_image.image.name = target_relative
+        set_canonical_image(product_image, image_path)
         if product_image.pk:
             product_image.save(update_fields=["image"])
         return product_image
@@ -225,6 +205,9 @@ class Command(BaseCommand):
                 updated += 1
 
             if not created_flag and os.getenv("RENDER") is not None:
+                continue
+
+            if product.images.exclude(image__icontains="placeholder-product").exists():
                 continue
 
             product.images.filter(image__icontains="placeholder-product").delete()

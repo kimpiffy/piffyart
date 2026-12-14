@@ -1,9 +1,10 @@
 """Data migration: add the fourth Nature vs Machine Diptych image."""
 from pathlib import Path
 
-from django.core.files.base import ContentFile
 from django.db import migrations
+from django.db.models import Q
 
+from shop.migration_media import set_canonical_image
 
 def add_fourth_image(apps, schema_editor):
     Product = apps.get_model("shop", "Product")
@@ -13,15 +14,18 @@ def add_fourth_image(apps, schema_editor):
     image_path = Path(__file__).resolve().parents[2] / "media" / "products" / "naturevsmachine4.webp"
     if not product or not image_path.exists():
         return
+    if ProductImage.objects.filter(product=product, position=3).exists():
+        return
+    if ProductImage.objects.filter(
+        Q(image__endswith="/naturevsmachine4.webp")
+        | Q(image__endswith="/naturevsmachine4"),
+        product=product,
+    ).exists():
+        return
 
-    ProductImage.objects.filter(product=product, position=3).delete()
     product_image = ProductImage(product=product, position=3)
-    with image_path.open("rb") as image_file:
-        product_image.image.save(
-            "naturevsmachine4.webp",
-            ContentFile(image_file.read()),
-            save=True,
-        )
+    set_canonical_image(product_image, image_path)
+    product_image.save()
 
 
 class Migration(migrations.Migration):

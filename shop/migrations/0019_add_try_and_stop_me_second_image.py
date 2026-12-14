@@ -1,9 +1,10 @@
 """Data migration: add the second Try and Stop Me T-shirt image."""
 from pathlib import Path
 
-from django.core.files.base import ContentFile
 from django.db import migrations
+from django.db.models import Q
 
+from shop.migration_media import set_canonical_image
 
 def add_second_image(apps, schema_editor):
     Product = apps.get_model("shop", "Product")
@@ -18,8 +19,13 @@ def add_second_image(apps, schema_editor):
     )
     if not product or not image_path.exists():
         return
+    if ProductImage.objects.filter(
+        Q(image__endswith="/tryandstopme2.webp")
+        | Q(image__endswith="/tryandstopme2"),
+        product=product,
+    ).exists():
+        return
 
-    ProductImage.objects.filter(product=product, position=1).delete()
     for product_image in ProductImage.objects.filter(
         product=product, position__gte=1
     ).order_by("-position"):
@@ -27,12 +33,8 @@ def add_second_image(apps, schema_editor):
         product_image.save(update_fields=["position"])
 
     product_image = ProductImage(product=product, position=1)
-    with image_path.open("rb") as image_file:
-        product_image.image.save(
-            "tryandstopme2.webp",
-            ContentFile(image_file.read()),
-            save=True,
-        )
+    set_canonical_image(product_image, image_path)
+    product_image.save()
 
 
 class Migration(migrations.Migration):

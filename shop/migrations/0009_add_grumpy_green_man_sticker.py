@@ -6,10 +6,10 @@ with 2 product images (grumpygreenmansticker1.webp and grumpygreenmansticker2.we
 import json
 from pathlib import Path
 
-from django.core.files.base import ContentFile
 from django.db import migrations
 from django.utils.text import slugify
 
+from shop.migration_media import set_canonical_image
 
 def add_grumpy_green_man_sticker(apps, schema_editor):
     Category = apps.get_model("shop", "Category")
@@ -62,12 +62,8 @@ def add_grumpy_green_man_sticker(apps, schema_editor):
             image_path = repo_root / "media" / "products" / image_filename
             if image_path.exists():
                 product_image = ProductImage(product=product, position=position)
-                with image_path.open("rb") as fh:
-                    product_image.image.save(
-                        image_filename,
-                        ContentFile(fh.read()),
-                        save=True,
-                    )
+                set_canonical_image(product_image, image_path)
+                product_image.save()
 
 
 class Migration(migrations.Migration):

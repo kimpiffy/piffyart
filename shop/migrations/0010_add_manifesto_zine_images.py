@@ -4,9 +4,9 @@ Adds 5 product images for the manifesto-zine product, showing pages from the zin
 """
 from pathlib import Path
 
-from django.core.files.base import ContentFile
 from django.db import migrations
 
+from shop.migration_media import set_canonical_image
 
 def add_manifesto_zine_images(apps, schema_editor):
     Product = apps.get_model("shop", "Product")
@@ -17,11 +17,8 @@ def add_manifesto_zine_images(apps, schema_editor):
 
     # Find the manifesto-zine product
     product = Product.objects.filter(slug='manifesto-zine').first()
-    if not product:
+    if not product or ProductImage.objects.filter(product=product).exists():
         return
-
-    # Clear any existing images first
-    ProductImage.objects.filter(product=product).delete()
 
     # Add the 5 product images in order
     image_files = [
@@ -36,12 +33,8 @@ def add_manifesto_zine_images(apps, schema_editor):
         image_path = repo_root / 'media' / 'products' / image_filename
         if image_path.exists():
             product_image = ProductImage(product=product, position=position)
-            with image_path.open('rb') as fh:
-                product_image.image.save(
-                    image_filename,
-                    ContentFile(fh.read()),
-                    save=True,
-                )
+            set_canonical_image(product_image, image_path)
+            product_image.save()
 
 
 class Migration(migrations.Migration):

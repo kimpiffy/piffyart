@@ -5,9 +5,9 @@ the manifesto zine description to say "It's your field notes".
 """
 from pathlib import Path
 
-from django.core.files.base import ContentFile
 from django.db import migrations
 
+from shop.migration_media import set_canonical_image
 
 def update_products(apps, schema_editor):
     Product = apps.get_model("shop", "Product")
@@ -24,10 +24,7 @@ def update_products(apps, schema_editor):
 
     # Add Polycephalic Postcard images
     polycephalic = Product.objects.filter(slug='polycephalic-postcard').first()
-    if polycephalic:
-        # Clear existing images
-        ProductImage.objects.filter(product=polycephalic).delete()
-
+    if polycephalic and not ProductImage.objects.filter(product=polycephalic).exists():
         # Add the 5 product images
         image_files = [
             'polycephalicpostcard1.webp',
@@ -41,12 +38,8 @@ def update_products(apps, schema_editor):
             image_path = repo_root / 'media' / 'products' / image_filename
             if image_path.exists():
                 product_image = ProductImage(product=polycephalic, position=position)
-                with image_path.open('rb') as fh:
-                    product_image.image.save(
-                        image_filename,
-                        ContentFile(fh.read()),
-                        save=True,
-                    )
+                set_canonical_image(product_image, image_path)
+                product_image.save()
 
 
 class Migration(migrations.Migration):

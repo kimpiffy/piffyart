@@ -1,9 +1,9 @@
 """Data migration: add the available Try and Stop Me T-shirt images."""
 from pathlib import Path
 
-from django.core.files.base import ContentFile
 from django.db import migrations
 
+from shop.migration_media import set_canonical_image
 
 def add_try_and_stop_me_images(apps, schema_editor):
     Product = apps.get_model("shop", "Product")
@@ -22,6 +22,9 @@ def add_try_and_stop_me_images(apps, schema_editor):
     )
     product.save()
 
+    if ProductImage.objects.filter(product=product).exists():
+        return
+
     repo_root = Path(__file__).resolve().parents[2]
     image_files = [
         "tryandstopme1.webp",
@@ -30,19 +33,14 @@ def add_try_and_stop_me_images(apps, schema_editor):
         "tryandstopme5.webp",
     ]
 
-    ProductImage.objects.filter(product=product).delete()
     for position, image_filename in enumerate(image_files):
         image_path = repo_root / "media" / "products" / image_filename
         if not image_path.exists():
             continue
 
         product_image = ProductImage(product=product, position=position)
-        with image_path.open("rb") as image_file:
-            product_image.image.save(
-                image_filename,
-                ContentFile(image_file.read()),
-                save=True,
-            )
+        set_canonical_image(product_image, image_path)
+        product_image.save()
 
 
 class Migration(migrations.Migration):
