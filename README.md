@@ -201,6 +201,7 @@ These are documentation placeholders, not a substitute for checking each field a
 - Source CSS, JavaScript, fonts, images and video are in `static/`.
 - User-uploaded product media is stored under `media/` locally. When Cloudinary configuration is present, the custom shop storage backend is selected.
 - Historical catalogue migrations use an explicit canonical gallery manifest and reuse existing storage objects. They do not clean up previously generated duplicates; see [TESTING.md](TESTING.md) for the investigation, limitations and proposed approval-based cleanup.
+- Local duplicate cleanup requires an `audit_local_media` dry-run manifest, explicit review and approval, a verified backup and stopped writers. The old filename-only pruning script is disabled. See [TESTING.md](TESTING.md) before considering deletion.
 - In production, WhiteNoise serves collected static assets from `STATIC_ROOT`.
 - The build script runs the media optimizer, installs Python requirements, applies migrations, seeds the shop and collects static assets.
 

@@ -105,6 +105,27 @@ The following 13 tests are in `shop.tests.MigrationMediaRegressionTests` and pas
 | `AUTO-MEDIA-012` | `test_cloudinary_backend_reuses_objects_and_records_public_id` | The actual Cloudinary storage class, with network calls mocked and synthetic credentials, records its prefixed public ID and does not upload an existing object again. |
 | `AUTO-MEDIA-013` | `test_fresh_database_and_repeated_seeding_do_not_create_copies` | A fresh SQLite migration chain and two seed runs leave fixture media unchanged and preserve five ordered image references. |
 
+### Task 003A phase 3: local cleanup regressions
+
+The following 14 tests are in `shop.tests.LocalMediaCleanupTests` and passed on 14 December 2026. All deletion tests use disposable fixture files.
+
+| Test ID | Method | Behavior checked |
+|---|---|---|
+| `AUTO-CLEAN-001` | `test_dry_run_reports_only_verified_unreferenced_copies` | Dry run reports matching candidates, protects tracked and referenced files, excludes ambiguous files and changes no fixture media. |
+| `AUTO-CLEAN-002` | `test_approved_manifest_deletes_only_confirmed_fixture_copies` | An approved fixture manifest removes only eligible copies. |
+| `AUTO-CLEAN-003` | `test_apply_requires_matching_manifest_approval` | A wrong approval hash cannot delete. |
+| `AUTO-CLEAN-004` | `test_apply_requires_quiescent_writer_confirmation` | Apply requires explicit stopped-writer confirmation. |
+| `AUTO-CLEAN-005` | `test_apply_requires_verified_backup_confirmation` | Apply requires explicit backup confirmation. |
+| `AUTO-CLEAN-006` | `test_apply_aborts_if_a_candidate_gains_a_database_reference` | New database references invalidate the manifest before any deletion. |
+| `AUTO-CLEAN-007` | `test_extensionless_cloudinary_id_protects_local_file` | Extensionless database references protect matching local files. |
+| `AUTO-CLEAN-008` | `test_extensionless_source_reference_protects_local_file` | Extensionless source references protect matching local files. |
+| `AUTO-CLEAN-009` | `test_legacy_prune_script_cannot_delete_media` | The old filename-only script cannot delete fixture files. |
+| `AUTO-CLEAN-010` | `test_apply_aborts_if_canonical_file_changes` | A changed canonical invalidates the manifest. |
+| `AUTO-CLEAN-011` | `test_apply_aborts_if_candidate_gains_a_source_reference` | A new source reference invalidates the manifest before deletion. |
+| `AUTO-CLEAN-012` | `test_report_does_not_write_through_symlink_into_media` | The report cannot be written into media through a symlink. |
+| `AUTO-CLEAN-013` | `test_apply_aborts_if_candidate_becomes_a_symlink` | Replacing a candidate with a symlink invalidates the manifest. |
+| `AUTO-CLEAN-014` | `test_changed_files_in_prior_inventory_are_excluded` | Files changed since the prior inventory are excluded. |
+
 ## 3. Automated test baseline
 
 ### Latest recorded run
@@ -159,6 +180,42 @@ Django will not rerun modified historical migrations already recorded as applied
 2. Produce a reviewable candidate list using the existing SHA-256 inventory and the observed repeated `_` plus alphanumeric suffix pattern **only as a discovery clue**. Do not treat an underscore as proof of duplication.
 3. For each candidate, verify byte-identical hashes, availability and integrity of the canonical file, Git tracking, all live database references, shared assets and any intentionally distinct numbered galleries or derivatives. Resolve missing or corrupt originals and ambiguous matches manually; exclude them from cleanup.
 4. Revalidate the inventory and references immediately before any operation, account for concurrent uploads, and obtain explicit approval of the exact list. Start with a dry run and reversible, backed-up steps; separately assess production/Cloudinary. No deletion is authorized by this phase.
+
+### Task 003A phase 3: dry-run result (2026-12-14)
+
+The command was run locally with `config.test_settings`, the existing SHA-256 inventory, repository media and an explicitly selected read-only SQLite file. The local configuration's SQLite path was checked against that file without displaying its URL. The command rehashed candidate files, verified canonical image decoding, inspected Git tracking, searched database text values and scanned literal filenames/public IDs in tracked and non-ignored application source files. It did **not** access Cloudinary or delete existing media.
+
+| Measure | Result |
+|---|---:|
+| Current regular media files | 49,372 |
+| Current logical size | 10,372,924,217 bytes (9.661 GiB) |
+| SHA-256-matching, unreferenced candidates | 42,840 |
+| Estimated logical space recovery | 9,213,643,321 bytes (8.581 GiB) |
+| Expected remaining files if all candidates are approved and removed | 6,532 |
+| Protected files | 80; all Git-tracked, including 55 with SQLite references and 79 with literal application references (categories overlap) |
+| Ambiguous / manual review | 6,452: 6,451 filenames outside the strict suffix pattern and one invalid image |
+
+The complete JSON manifest was supplied as a session artifact, not committed. Its SHA-256 is `1cafe68fd84c718bbf3040e6a72fe540616f3e7b5bc811fb8caf35954dfa7cb0`. It contains each candidate, its canonical file, hash and file identities, plus the protected and ambiguous lists. File counts, file identities, SQLite signature and literal-reference results were checked again after the report was generated. **This report is not approval to delete.**
+
+The scan checks literal references in selected application text files and the selected local SQLite database. It cannot prove the absence of dynamically constructed references, references in ignored files, other databases or external services. Those require manual review before approval. The command only considers strict seven-character alphanumeric suffix chains paired with a Git-tracked canonical file of identical content; it does not delete based on underscores alone. The older `scripts/prune_product_media_duplicates.py` is disabled because it deleted solely by filename.
+
+Baseline: **56/56 passed** in 50.979 s. The first eight new tests produced eight errors because the command did not yet exist; later focused tests exposed two extensionless-reference failures, unsafe legacy deletion, a report-path symlink failure and missing backup confirmation. Test commits: [`8c24376`](https://github.com/kimpiffy/piffyart/commit/8c24376), [`3a4efd6`](https://github.com/kimpiffy/piffyart/commit/3a4efd6), [`53ea950`](https://github.com/kimpiffy/piffyart/commit/53ea950), [`700b9cb`](https://github.com/kimpiffy/piffyart/commit/700b9cb), [`e95f51d`](https://github.com/kimpiffy/piffyart/commit/e95f51d), [`3f2676b`](https://github.com/kimpiffy/piffyart/commit/3f2676b). After implementation [`ed2eca4`](https://github.com/kimpiffy/piffyart/commit/ed2eca4), **14/14 focused tests passed** in 0.474 s and **70/70 full-suite tests passed** under branch coverage in 45.927 s. Django system checks passed.
+
+Coverage.py 7.6.1 measured **1,072/1,616 statements (66.3%)**, **341/601 branches (56.7%)** and **63.7% combined**. Test settings isolate the database and storage; coverage excludes migrations and subprocess execution.
+
+#### Recreating a local dry run
+
+Use the isolated settings and explicit local paths. The optional inventory must be the earlier JSON inventory for the same media root. Output must be a new file outside media:
+
+```bash
+python manage.py audit_local_media --settings=config.test_settings \
+  --project-root "$PWD" --media-root "$PWD/media" \
+  --database-path "$PWD/db.sqlite3" \
+  --inventory /path/to/previous-media-inventory.json \
+  --output /path/outside/media/dry-run-manifest.json
+```
+
+Applying a manifest is a separate operation requiring its exact SHA-256 and explicit backup and quiescence confirmations. Before considering it, independently verify the current database, other references, canonical assets, backups and the complete list; obtain explicit approval. The confirmations are operator attestations, not automated proof. The command rechecks the full plan and hashes, but cannot make filesystem deletion atomic or prevent concurrent writers; an I/O failure during an approved apply can leave a partial result. Stop writers and retain a tested backup. No apply was performed here.
 
 ### Dedicated isolated test configuration
 
