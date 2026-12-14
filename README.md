@@ -131,7 +131,7 @@ Named routes are maintained in `pages/urls.py` and `portfolio/urls.py`. Communit
 - Cart operations include add, update and remove; the server also supports session-based cart data.
 - Stripe Checkout session creation, webhook handling, cancellation and thank-you routes are present. Payment completion requires correct Stripe settings and webhook configuration.
 - Staff-only shop management includes product/category management, product duplication, bulk deletion, image upload/delete/reordering and order review. Variant endpoints exist, but variant management and variant checkout behavior are currently incomplete; see [Known issues and current limitations](#known-issues-and-current-limitations).
-- `seed_shop` loads catalogue records and associated images; Render behavior preserves images for existing products.
+- `seed_shop` loads catalogue records and associated images. Existing non-placeholder galleries are preserved; changing a gallery requires an explicit management action.
 
 **Limit:** Stripe sandbox/live transactions and webhook delivery have not been independently evidenced in the historical record. See [TESTING.md](TESTING.md) before relying on payment behavior.
 
@@ -200,6 +200,7 @@ These are documentation placeholders, not a substitute for checking each field a
 
 - Source CSS, JavaScript, fonts, images and video are in `static/`.
 - User-uploaded product media is stored under `media/` locally. When Cloudinary configuration is present, the custom shop storage backend is selected.
+- Historical catalogue migrations use an explicit canonical gallery manifest and reuse existing storage objects. They do not clean up previously generated duplicates; see [TESTING.md](TESTING.md) for the investigation, limitations and proposed approval-based cleanup.
 - In production, WhiteNoise serves collected static assets from `STATIC_ROOT`.
 - The build script runs the media optimizer, installs Python requirements, applies migrations, seeds the shop and collects static assets.
 

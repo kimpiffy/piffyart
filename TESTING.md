@@ -85,6 +85,26 @@ The following 19 tests passed on 14 December 2026. Shop methods are in `shop.tes
 | `AUTO-MGMT-018` | `test_unauthorized_posts_do_not_change_messages_or_subscribers` | Anonymous and nonstaff POSTs cannot change or delete dashboard records. |
 | `AUTO-MGMT-019` | `test_dashboard_posts_require_csrf_and_allow_valid_tokens` | Dashboard POSTs reject missing tokens; valid tokens permit opening and deletion. |
 
+### Task 003A phase 2: media duplication regressions
+
+The following 13 tests are in `shop.tests.MigrationMediaRegressionTests` and passed on 14 December 2026.
+
+| Test ID | Method | Behavior checked |
+|---|---|---|
+| `AUTO-MEDIA-001` | `test_lineup_uses_canonical_numbered_images_without_copying` | Fixture migration retains five distinct canonical gallery images without copying suffix variants. |
+| `AUTO-MEDIA-002` | `test_lineup_does_not_enumerate_media_directory` | Migration 0008 succeeds without enumerating media. |
+| `AUTO-MEDIA-003` | `test_lineup_preserves_existing_custom_image_references` | Existing custom gallery references survive migration 0008. |
+| `AUTO-MEDIA-004` | `test_later_gallery_migration_reuses_existing_files` | A later gallery migration reuses files on repeated invocation. |
+| `AUTO-MEDIA-005` | `test_later_gallery_migration_preserves_existing_custom_references` | Migration 0020 preserves an existing custom gallery. |
+| `AUTO-MEDIA-006` | `test_seed_does_not_delete_a_shared_suffixed_file` | Seeding does not delete a suffixed file shared by another image record. |
+| `AUTO-MEDIA-007` | `test_seed_preserves_existing_custom_gallery_references` | Seeding preserves an existing custom gallery. |
+| `AUTO-MEDIA-008` | `test_incremental_gallery_migrations_add_missing_numbered_images` | Migration 0019 adds a missing numbered image without removing an existing reference or duplicating on rerun. |
+| `AUTO-MEDIA-009` | `test_incremental_migration_recognizes_cloudinary_public_ids` | Migration 0019 recognizes prefixed, extensionless Cloudinary IDs. |
+| `AUTO-MEDIA-010` | `test_existing_remote_objects_are_reused_without_suffixed_uploads` | Simulated remote storage reuses existing canonical objects. |
+| `AUTO-MEDIA-011` | `test_seed_records_storage_returned_name_for_remote_upload` | An extensionless storage-returned name is retained. |
+| `AUTO-MEDIA-012` | `test_cloudinary_backend_reuses_objects_and_records_public_id` | The actual Cloudinary storage class, with network calls mocked and synthetic credentials, records its prefixed public ID and does not upload an existing object again. |
+| `AUTO-MEDIA-013` | `test_fresh_database_and_repeated_seeding_do_not_create_copies` | A fresh SQLite migration chain and two seed runs leave fixture media unchanged and preserve five ordered image references. |
+
 ## 3. Automated test baseline
 
 ### Latest recorded run
@@ -116,6 +136,30 @@ No Task 002A coverage measurement was made. The active `.venv` did not have `cov
 
 Scope is the management endpoints. Public cart GETs also currently create or modify cart records; they were not changed in Task 003 because customer shopping flows are outside its management scope. Payment processing was not changed.
 
+### Task 003A phase 2 recorded results (2026-12-14)
+
+- The read-only phase found 49,372 local media files, 9.66 GiB, and 49,293 extra files in exact SHA-256 duplicate groups. The inventory is not a deletion list. Migration 0008 scanned the checkout's media directory and copied matching files through storage. Fresh local databases sharing source and destination could generate suffixes, which later fresh migrations could match again. Subsequent gallery migrations also used storage saves that could create copies. This mechanism is confirmed by isolated fixture tests; the particular history of every local copy is not established.
+- Baseline: **43/43 passed** in 41.596 s with `config.test_settings`, using a clean tracked-tree snapshot to avoid the large local media directory.
+- Before implementation, the initial seven tests all failed; the expanded nine all failed; two additional gallery tests both failed; and a mocked Cloudinary backend test failed against the original seed code. Test commits: [`0e77ab0`](https://github.com/kimpiffy/piffyart/commit/0e77ab0), [`5063ac4`](https://github.com/kimpiffy/piffyart/commit/5063ac4), [`a6882e3`](https://github.com/kimpiffy/piffyart/commit/a6882e3), [`72081de`](https://github.com/kimpiffy/piffyart/commit/72081de). The Cloudinary test's expected public ID was subsequently corrected to include the backend's `media/` prefix.
+- During implementation, a further test exposed an extensionless, prefixed Cloudinary ID being inserted twice; it failed before that particular fix and was committed in [`dc40bb8`](https://github.com/kimpiffy/piffyart/commit/dc40bb8). Thus 12 distinct new tests failed against the original code and the 13th exposed a defect in the initial implementation.
+- After implementation [`5cf4ea8`](https://github.com/kimpiffy/piffyart/commit/5cf4ea8), **13/13 focused tests passed** in 1.433 s; **56/56 full-suite tests passed** under branch coverage in 43.798 s. Django system checks passed and `makemigrations --check --dry-run` reported no changes.
+- Coverage.py 7.6.1: **844/1,352 statements (62.4%)**, **238/477 branches (49.9%)**, **59.2% combined**. The configured report excludes migrations; work done in subprocesses, including fresh database creation and the Cloudinary mock, is not included in coverage totals.
+
+The runs used temporary fixture directories, synthetic image bytes, SQLite and mocked Cloudinary network calls. No production database, Cloudinary asset or existing checkout media file was changed. Live Cloudinary and Render behavior, including concurrent storage writes, remain unverified.
+
+#### Historical migration and seeding implications
+
+Django will not rerun modified historical migrations already recorded as applied; existing databases and their image references are not rewritten merely by upgrading the code. Fresh databases use the fixed manifest and reuse canonical storage objects. On partially migrated databases, pending historical gallery migrations now preserve existing galleries instead of replacing their image records; incremental image migrations can add a missing numbered image. This intentionally prioritizes preserving existing references over automatically applying historical gallery replacements. The migration helper must remain available for historical migrations.
+
+`seed_shop` now preserves existing non-placeholder galleries locally as well as on Render, and no longer deletes suffixed storage files. It still updates catalogue data and retains its pre-existing retired-product behavior. To change an existing gallery, use the management interface rather than assuming a seed refresh will replace it. The fixed migration manifest contains the canonical catalogue known at this revision; subsequent catalogue additions belong in the seed workflow rather than automatic migration-time media discovery.
+
+#### Phase 3 cleanup proposal — approval required
+
+1. Back up the relevant database and media storage; identify which database and storage backend are actually active.
+2. Produce a reviewable candidate list using the existing SHA-256 inventory and the observed repeated `_` plus alphanumeric suffix pattern **only as a discovery clue**. Do not treat an underscore as proof of duplication.
+3. For each candidate, verify byte-identical hashes, availability and integrity of the canonical file, Git tracking, all live database references, shared assets and any intentionally distinct numbered galleries or derivatives. Resolve missing or corrupt originals and ambiguous matches manually; exclude them from cleanup.
+4. Revalidate the inventory and references immediately before any operation, account for concurrent uploads, and obtain explicit approval of the exact list. Start with a dry run and reversible, backed-up steps; separately assess production/Cloudinary. No deletion is authorized by this phase.
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
@@ -143,7 +187,7 @@ python -m coverage run --rcfile=.coveragerc manage.py test --settings=config.tes
 python -m coverage report --rcfile=.coveragerc
 ```
 
-The first command replaces the current coverage data with a fresh test run; the second prints the measured report. The Task 001 baseline was **56.0% statement coverage, 41.4% branch coverage, and 52.4% combined coverage** across 1,330 statements and 432 branches. After Task 002, coverage was **56.1% statement, 41.3% branch, and 52.4% combined** across 1,338 statements and 438 branches. Task 003 measured **62.3% statement, 49.5% branch, and 58.9% combined** across 1,352 statements and 477 branches. The security settings tests launch isolated subprocesses; coverage.py does not measure those child processes, so production-only settings branches they exercise are not included. Code coverage is not a measure of the percentage of functionality tested.
+The first command replaces the current coverage data with a fresh test run; the second prints the measured report. The Task 001 baseline was **56.0% statement coverage, 41.4% branch coverage, and 52.4% combined coverage** across 1,330 statements and 432 branches. After Task 002, coverage was **56.1% statement, 41.3% branch, and 52.4% combined** across 1,338 statements and 438 branches. Task 003 measured **62.3% statement, 49.5% branch, and 58.9% combined**; Task 003A phase 2 measured **62.4% statement, 49.9% branch, and 59.2% combined**, each across 1,352 statements and 477 branches. Subprocess execution is not included. Code coverage is not a measure of the percentage of functionality tested.
 
 ## 4. TDD evidence
 
