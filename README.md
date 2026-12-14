@@ -234,10 +234,12 @@ These items come from the code and the read-only Gateway Qualifications assessme
 
 ### Security, deployment and assessment-evidence limitations
 
+- **Dependency security:** Django is pinned to 5.2.20 LTS and the eight vulnerable Python dependencies identified in Task 003B were updated. The final production-requirements `pip-audit` reported no known vulnerabilities; see [TESTING.md](TESTING.md) for the original findings, actual test results and limitations. Cloudinary was exercised only with mocked network calls.
+- **Database support:** `render.yaml` declares PostgreSQL 14, which reached upstream end of support in November 2026. Verify the actual Render database version and plan a separately approved upgrade; Task 003B did not change it.
 - **Production secret configuration:** Code now forces `DEBUG=False` on Render, requires a configured secret when debug is disabled, reads `DJANGO_SECRET_KEY`, and temporarily accepts the existing `SECRET_KEY` name. Automated coverage is in `AUTO-CONFIG-SEC-001` through `AUTO-CONFIG-SEC-004`; the live Render environment has not been inspected or changed. Before the next manual Render deploy, set `DJANGO_SECRET_KEY` in the service environment to the existing secret value using Render's private dashboard, retain the previous variable until the new deployment is verified, and keep `DEBUG=False`. Do not paste the value into Git, logs or chat.
 - **Local environment history:** `.env.local` is now ignored and untracked, and tracked `.venv/` files have been removed from the Git index without deleting local copies. Historical revisions of `.env.local` were reviewed without displaying values; no secret-named variables or database URL credentials were detected. The local file still contains unresolved merge markers and remains on disk; review it privately before using it. Removing it from the current Git tree does not rewrite prior history.
 - **Deployment parity is not demonstrated:** Render build/deployment configuration exists, but matching local/production behavior, production database operation, persistent media and payment flows are not evidenced.
-- **Test coverage is limited:** the current 22-test suite does not comprehensively cover CRUD, invalid form submissions, cart edge cases, payment/webhook handling, responsive layouts or accessibility.
+- **Test coverage is limited:** the current 73-test suite does not comprehensively cover CRUD, invalid form submissions, cart edge cases, payment/webhook handling, responsive layouts or accessibility.
 - **Design and assessment records are incomplete:** approved user stories, wireframes, detailed model field documentation, an ERD, comprehensive manual test evidence, broader TDD evidence and external-source attribution records remain TODO.
 - **Code-quality/standards results are absent:** no repository-wide Python PEP 8, HTML, CSS or JavaScript validation result is documented.
 - **Other route/UI issues need review:** the Stripe webhook is registered at two paths, and no custom 404 redirect behavior is documented. Confirm intended routes and error-page behavior.
@@ -263,7 +265,7 @@ The sequence below is a proposed development backlog informed by the assessment 
 
 ### Requirements
 
-- Python 3.10 or newer (the source uses modern Python type syntax; the deployed runtime should be confirmed).
+- Python 3.11 or newer is required by the pinned Pillow 13.0.0; use a currently supported Python release. Task 003B was tested locally on Python 3.12.3. A user-provided Render build log reported Python 3.13.4 for the previous deployment; the upgraded dependencies have not been deployed there.
 - `pip` and Git.
 - Node.js/npm for the media optimization steps in the Render build script.
 - Optional service credentials for Stripe, Cloudinary, OpenAI and SMTP, depending on the feature being tested.
@@ -313,7 +315,9 @@ The management command is used by the deployment build and can be run locally:
 python manage.py seed_shop
 ```
 
-**TODO:** Document how to reset local development data safely and record whether a fresh local database has been verified.
+The seed command deletes retired products. In particular, when it next runs against a database containing the retired Mudra Mandala Square Postcard, deleting that product also cascades to related order items and other dependent records. The user explicitly chose this behavior; back up and review the affected records before a future deployment or seed run. No production data was changed in Task 003B.
+
+Fresh migrations and seeding have been verified with an isolated temporary SQLite database; see [TESTING.md](TESTING.md). **TODO:** Document how to reset local development data safely.
 
 ## Testing and assessment evidence
 
@@ -327,7 +331,7 @@ Render configuration is provided by `render.yaml`; `build.sh` installs npm/Pytho
 
 Before deploying, configure a production secret key, allowed hosts, database and only the service credentials actually required. Verify HTTPS/security settings, Stripe webhook URLs and secrets, Cloudinary behavior, SMTP delivery, backups and static/media persistence in the target environment.
 
-**Deployment status:** Deployment configuration exists in the repository. A current successful deployment and each external integration's production behavior require separate evidence and are not asserted here.
+**Deployment status:** A user-provided Render log reported a successful deployment of the prior Django 4.2.26 dependencies on 14 December 2026. The Task 003B upgrades and external integrations have not been verified on Render.
 
 ## Credits, licensing and contact
 

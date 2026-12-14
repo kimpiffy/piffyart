@@ -31,6 +31,9 @@ The ID maps to the existing test method, not to an additional test or source-cod
 | `AUTO-SHOP-SEED-003` | `shop.tests.SeedShopCommandTests.test_seed_command_replaces_existing_placeholder_images` | Seeding replaces a placeholder image without adding a placeholder back. | All assertions passed. | PASS — 2026-11-27 baseline | `shop/tests.py` |
 | `AUTO-SHOP-SEED-004` | `shop.tests.SeedShopCommandTests.test_seed_command_populates_gallery_images_for_real_products` | Selected real products have multiple gallery images and no placeholder image. | All assertions passed. | PASS — 2026-11-27 baseline | `shop/tests.py` |
 | `AUTO-SHOP-SEED-005` | `shop.tests.SeedShopCommandTests.test_seed_command_prefers_webp_gallery_files_over_png_duplicates` | Seeded gallery uses WebP image files rather than PNG duplicates. | All assertions passed. | PASS — 2026-11-27 baseline | `shop/tests.py` |
+| `AUTO-SHOP-SEED-006` | `shop.tests.SeedShopCommandTests.test_seed_removes_mudra_postcard_and_does_not_recreate_it` | Seeding removes an existing retired Mudra postcard and does not recreate it. | Failed before the change; passed afterward. | PASS — Task 003B | `shop/tests.py` |
+| `AUTO-SHOP-PAGE-002` | `shop.tests.SeedShopCommandTests.test_absolute_creatures_swaps_only_shop_card_images` | The Absolute Creatures shop card swaps its first two images without changing other cards or product detail order. | Failed before the change; passed afterward. | PASS — Task 003B | `shop/tests.py` |
+| `AUTO-SHOP-PAGE-003` | `shop.tests.SeedShopCommandTests.test_absolute_creatures_single_image_remains_visible` | The shop card still shows its sole image without an alternate. | Passed before and after the change. | PASS — Task 003B | `shop/tests.py` |
 | `AUTO-SHOP-PAGE-001` | `shop.tests.SeedShopCommandTests.test_shop_pages_render_with_local_placeholder_media` | Shop and detail pages render expected product/media elements and omit retired/placeholder content; staff product management renders. | All assertions passed. | PASS — 2026-11-27 baseline | `shop/tests.py` |
 | `AUTO-SHOP-PAY-001` | `shop.tests.StripeCheckoutConfigurationTests.test_checkout_redirects_cleanly_when_stripe_is_unconfigured` | Unconfigured Stripe checkout returns to cart and displays a Stripe-related message. | All assertions passed. | PASS — 2026-11-27 baseline | `shop/tests.py` |
 | `AUTO-SHOP-CONTACT-001` | `shop.tests.ContactMessageTests.test_contact_submission_renders_visible_success_banner` | Valid contact submission renders visible success feedback. | All assertions passed. | PASS — 2026-11-27 baseline | `shop/tests.py` |
@@ -240,6 +243,33 @@ The local media directory contained **80 files / 47,548,658 bytes** before and a
 A fresh temporary SQLite database and separate temporary filesystem media root started with zero files. Fresh migrations produced **55 files / 35,842,991 bytes**, matching canonical sources and 55 unique referenced image paths, with no missing or unreferenced files. Repeating migrations and running `seed_shop` three times each left exactly the same filenames and hashes.
 
 In that same isolated database, three cycles across all 13 products performed 39 direct product saves, 165 existing image-record saves and 39 CSRF-protected product edit POSTs, without uploading images. Every edit was confirmed saved; image references and the 55-file media snapshot remained unchanged after each cycle. This verifies local filesystem behavior only; production and Cloudinary were not accessed.
+
+### Task 003B: dependency security upgrades (2026-12-14)
+
+The original `pip-audit -r requirements.txt` reported **143 advisory records across eight packages**, including duplicate records and overlapping identifiers. The audit found vulnerabilities including Django multipart denial of service (CVE-2026-33033), Pillow image parsing flaws (including CVE-2026-25990), urllib3 decompression denial of service (CVE-2025-66418), sqlparse denial of service (CVE-2026-71491), idna denial of service (CVE-2026-45409), python-dotenv symlink handling (CVE-2026-28684), requests temporary-file handling (CVE-2026-25645), and certifi's compromised-CA trust issue (GHSA-6q48-6c7w-9gw2). Applicability to a specific deployed request path was not established.
+
+| Dependency | Original | Updated |
+|---|---:|---:|
+| Django | 4.2.26 | 5.2.20 |
+| Pillow | 11.3.0 | 13.0.0 |
+| certifi | 2025.11.12 | 2026.11.20 |
+| idna | 3.11 | 3.22 |
+| requests | 2.32.5 | 2.34.2 |
+| urllib3 | 2.5.0 | 2.8.0 |
+| python-dotenv | 1.2.1 | 1.2.4 |
+| sqlparse | 0.5.3 | 0.6.1 |
+
+Baseline: **70/70 passed** in 42.082 s on Python 3.12.3 with Django 4.2.26. Three product regression tests were added in [`1a4e28b`](https://github.com/kimpiffy/piffyart/commit/1a4e28b): the retirement and image-swap tests failed before [`2b785d1`](https://github.com/kimpiffy/piffyart/commit/2b785d1), while the single-image fallback passed. The focused product suite then passed **10/10**. The user approved deletion of the retired product and its related order items on a future seed run; no production database was touched.
+
+With Django 5.2.20 ([`aa6f846`](https://github.com/kimpiffy/piffyart/commit/aa6f846)), the complete **73/73** suite passed in 40.315 s with warnings enabled. No Django or Python `DeprecationWarning` was emitted; the temporary test directory produced a `ResourceWarning` during automatic cleanup. No upgrade-specific compatibility defect was observed. Pillow ([`dc87aa9`](https://github.com/kimpiffy/piffyart/commit/dc87aa9)) passed **23/23** media regressions; the HTTP/TLS group ([`8a08918`](https://github.com/kimpiffy/piffyart/commit/8a08918)) passed **13/13** integration/media regressions; and the SQL/dotenv group ([`3ce9296`](https://github.com/kimpiffy/piffyart/commit/3ce9296)) passed **18/18** configuration/media regressions.
+
+Final validation used Python 3.12.3 in an isolated virtual environment and then the project virtual environment. The full suite passed **73/73** under branch coverage in 46.204 s, and **73/73** again in the project environment in 42.061 s. Coverage measured **1,072/1,616 statements (66.3%)**, **341/601 branches (56.7%)** and **63.7% combined**; migrations and subprocesses are excluded. Both environments passed `pip check`; the final `pip-audit -r requirements.txt` checked 25 resolved packages and reported **no known vulnerabilities**, with none skipped.
+
+After resuming the interrupted task, the project virtual environment again passed **73/73** tests under branch coverage in 52.031 s, with **63.7% combined coverage**. `pip check` again reported no broken requirements, and a fresh `pip-audit -r requirements.txt` reported no known vulnerabilities.
+
+Fresh migrations in a temporary SQLite database and media root produced **12 products and 52 canonical referenced files**; three seed runs and a repeated migration left filenames and SHA-256 hashes unchanged. Three further cycles performed **36 product saves, 156 image-record saves and 36 CSRF-protected edit POSTs** without changing the 52-file media snapshot or image references. The real local media remained **80 files / 47,548,658 bytes**, with names and hashes unchanged. Production-style WhiteNoise manifest collection copied **438** static files and post-processed **852** into a temporary directory.
+
+Production-style `check --deploy` passed using synthetic settings. The configured Cloudinary storage backend loaded and a mocked upload/reuse check passed without network calls; live Cloudinary remains unverified. A user-provided Render build log states Python **3.13.4**, supported by Django 5.2 and Pillow 13, but the upgraded packages were not run on Render or Python 3.13 during this task. Pillow 13 requires Python 3.11 or newer. Django 4.2 is no longer supported, and the declared PostgreSQL 14 has reached upstream end of support; the PostgreSQL deployment and production data were not changed.
 
 ### Dedicated isolated test configuration
 
