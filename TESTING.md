@@ -269,7 +269,13 @@ After resuming the interrupted task, the project virtual environment again passe
 
 Fresh migrations in a temporary SQLite database and media root produced **12 products and 52 canonical referenced files**; three seed runs and a repeated migration left filenames and SHA-256 hashes unchanged. Three further cycles performed **36 product saves, 156 image-record saves and 36 CSRF-protected edit POSTs** without changing the 52-file media snapshot or image references. The real local media remained **80 files / 47,548,658 bytes**, with names and hashes unchanged. Production-style WhiteNoise manifest collection copied **438** static files and post-processed **852** into a temporary directory.
 
-Production-style `check --deploy` passed using synthetic settings. The configured Cloudinary storage backend loaded and a mocked upload/reuse check passed without network calls; live Cloudinary remains unverified. A user-provided Render build log states Python **3.13.4**, supported by Django 5.2 and Pillow 13, but the upgraded packages were not run on Render or Python 3.13 during this task. Pillow 13 requires Python 3.11 or newer. Django 4.2 is no longer supported, and the declared PostgreSQL 14 has reached upstream end of support; the PostgreSQL deployment and production data were not changed.
+Production-style `check --deploy` passed using synthetic settings. The configured Cloudinary storage backend loaded and a mocked upload/reuse check passed without network calls; live Cloudinary remains unverified. A user-provided Render build log states Python **3.13.4**, supported by Django 5.2 and Pillow 13, but the upgraded packages were not run on Render or Python 3.13 during this task. Pillow 13 requires Python 3.11 or newer. Django 4.2 is no longer supported. The configuration then referred to PostgreSQL 14; the subsequent owner confirmation is recorded below. PostgreSQL and production data were not changed.
+
+### Task 003C: Render database version (2026-12-14)
+
+The site owner manually confirmed that the live Render database runs **PostgreSQL 18**. The Blueprint was updated to use Render's documented `postgresMajorVersion: "18"` field instead of the obsolete `version: "14"` reference. This records the owner's confirmation; no independent database query, production change or deployment was performed. Render documents the major version as immutable after database creation. A staging PostgreSQL migration and read/write test remains TODO.
+
+Local YAML parsing confirmed the new major-version field. Validation against Render's published schema still failed on pre-existing Blueprint fields: the database `engine` property and the web service's `env` declaration. The previous Blueprint also failed on those fields and the old `version` property. No Blueprint sync was attempted; those unrelated fields need separate review before relying on schema validation.
 
 ### Task 003B: pre-deployment order protection (2026-12-14)
 

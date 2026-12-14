@@ -18,4 +18,4 @@ databases:
   - name: piffy-db
     plan: free
     engine: postgresql
-    version: "14"
+    postgresMajorVersion: "18"
