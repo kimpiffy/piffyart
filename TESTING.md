@@ -59,6 +59,32 @@ These configuration tests were added in Task 002; they run the settings module i
 | `AUTO-PORT-003` | `portfolio.tests.RetiredStylesPublicationTests.test_industry_route_still_renders_brand_guidelines` | Confirms the Industry page renders its own brand-guidelines viewer rather than redirecting to Styles. | PASS — Task 002A |
 | `AUTO-PORT-004` | `portfolio.tests.RetiredStylesPublicationTests.test_industry_pdf_route_serves_repository_guidelines_pdf` | Confirms the Industry PDF endpoint serves the repository's exact brand-guidelines asset, not an arbitrary PDF. | PASS — Task 002A |
 
+### Task 003: management mutation regressions
+
+The following 19 tests passed on 14 December 2026. Shop methods are in `shop.tests.ManagementMutationSecurityTests`; dashboard methods are in `accounts.tests.DashboardMutationSecurityTests`.
+
+| Test ID | Method | Behavior checked |
+|---|---|---|
+| `AUTO-MGMT-001` | `test_get_cannot_delete_product` | GET leaves product intact and returns 405. |
+| `AUTO-MGMT-002` | `test_get_cannot_duplicate_product` | GET creates no copy and returns 405. |
+| `AUTO-MGMT-003` | `test_get_cannot_delete_image` | GET leaves image intact and returns 405. |
+| `AUTO-MGMT-004` | `test_get_cannot_delete_category` | GET leaves category and product intact and returns 405. |
+| `AUTO-MGMT-005` | `test_get_cannot_delete_variant` | GET leaves variant intact and returns 405. |
+| `AUTO-MGMT-006` | `test_bulk_delete_rejects_get` | Bulk delete rejects GET. |
+| `AUTO-MGMT-007` | `test_image_order_rejects_get` | Reordering rejects GET without changing position. |
+| `AUTO-MGMT-008` | `test_anonymous_and_nonstaff_posts_cannot_modify_management_data` | Anonymous and nonstaff POSTs across 15 management endpoints leave the checked records unchanged. |
+| `AUTO-MGMT-009` | `test_management_posts_require_csrf` | Staff POSTs to those endpoints without a CSRF token are rejected without changing checked records. |
+| `AUTO-MGMT-010` | `test_staff_can_delete_and_duplicate_with_valid_csrf` | Staff can duplicate and delete with a valid token and receive deletion feedback. |
+| `AUTO-MGMT-011` | `test_bulk_delete_uses_selection_sent_by_form` | Selected products are deleted. |
+| `AUTO-MGMT-012` | `test_image_order_accepts_existing_javascript_payload` | The existing JSON reorder payload changes image positions. |
+| `AUTO-MGMT-013` | `test_management_buttons_submit_post_forms` | Product, category, image and variant actions use submit buttons rather than GET links. |
+| `AUTO-MGMT-014` | `test_get_message_detail_does_not_mark_read` | Viewing message detail by GET does not change read status. |
+| `AUTO-MGMT-015` | `test_opening_message_via_post_marks_read_without_erasing_notes` | Opening via POST marks read and retains notes. |
+| `AUTO-MGMT-016` | `test_message_list_opens_with_post` | Message list opens details using POST. |
+| `AUTO-MGMT-017` | `test_get_delete_confirmations_do_not_delete` | Dashboard delete confirmation GETs leave records intact. |
+| `AUTO-MGMT-018` | `test_unauthorized_posts_do_not_change_messages_or_subscribers` | Anonymous and nonstaff POSTs cannot change or delete dashboard records. |
+| `AUTO-MGMT-019` | `test_dashboard_posts_require_csrf_and_allow_valid_tokens` | Dashboard POSTs reject missing tokens; valid tokens permit opening and deletion. |
+
 ## 3. Automated test baseline
 
 ### Latest recorded run
@@ -79,6 +105,17 @@ The historical `86f3708` run used an in-memory SQLite test database and local-de
 
 No Task 002A coverage measurement was made. The active `.venv` did not have `coverage.py` installed, and installing dependencies was outside this task. The 52.4% combined figure above remains the measured Task 002 result; it is not a measured coverage result for the 22-test suite.
 
+### Task 003 recorded results (2026-12-14)
+
+- The initial `python manage.py test --settings=config.test_settings` failed to import Django because the default Python lacked it. The existing `.venv` had Django and coverage installed.
+- A baseline run in the working tree was stopped during migrations: the historical image migration was copying from approximately 49,000 local media files. To avoid modifying shared media and repeatedly copying those files, subsequent runs used a clean `git archive` snapshot of the tracked tree in the session directory, with the relevant changed files copied into that snapshot. The same `config.test_settings`, existing `.venv` interpreter and test commands were used. This isolates the results from untracked local media.
+- Baseline at `a9e2dc1`: **24 tests passed** in 40.805 s; system checks reported no issues.
+- Test-first red, tests [`fd53108`](https://github.com/kimpiffy/piffyart/commit/fd53108): **19 tests run, 16 failure reports and 2 errors**, including subtest reports. GET deleted products, categories, images and variants or duplicated a product; message GET marked it read; bulk selection and image ordering did not match their callers; the old links were not POST forms. GET image reorder raised `ValueError`, and the dashboard CSRF test had no token cookie because the list had no POST form. These are failure reports, not 18 distinct test methods.
+- Green, implementation [`55634da`](https://github.com/kimpiffy/piffyart/commit/55634da): focused **19/19 passed** in 0.527 s. The complete suite under coverage passed **43/43** in 38.010 s; system checks reported no issues.
+- Coverage.py 7.6.1, configured scope: 842 of 1,352 statements (**62.3%**), 236 of 477 branches (**49.5%**), **58.9% combined**. Subprocess-only production settings paths remain outside the coverage report. This is not a manual browser or deployment test.
+
+Scope is the management endpoints. Public cart GETs also currently create or modify cart records; they were not changed in Task 003 because customer shopping flows are outside its management scope. Payment processing was not changed.
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
@@ -95,7 +132,7 @@ python manage.py test --settings=config.test_settings
 
 `config.test_settings` prevents base settings from reading `.env` or `.env.local` by setting `RENDER` during base-settings import, then removes it before the tests start so `seed_shop` follows local behavior. It forces an in-memory SQLite database, temporary media and static roots, filesystem media storage, Django's in-memory email backend and blank Stripe, Cloudinary, OpenAI and SMTP credentials. Its temporary directories are removed when the process exits. It also enables `DEBUG` and disables HTTPS-only redirects/cookies strictly for the test client; production settings are unchanged. These settings prevent the application's configured Stripe, Cloudinary, OpenAI and SMTP integrations from reaching their external services during this suite.
 
-The static root is created within the temporary test directory, avoiding the previous WhiteNoise warning about a missing `staticfiles/` directory. No existing test files or assertions were changed.
+The static root is created within the temporary test directory, avoiding the previous WhiteNoise warning about a missing `staticfiles/` directory.
 
 ### Measuring code coverage
 
@@ -106,7 +143,7 @@ python -m coverage run --rcfile=.coveragerc manage.py test --settings=config.tes
 python -m coverage report --rcfile=.coveragerc
 ```
 
-The first command replaces the current coverage data with a fresh test run; the second prints the measured report. The Task 001 baseline was **56.0% statement coverage, 41.4% branch coverage, and 52.4% combined coverage** across 1,330 statements and 432 branches. After Task 002, coverage is **56.1% statement, 41.3% branch, and 52.4% combined** across 1,338 statements and 438 branches. The four security tests launch isolated subprocesses to verify settings imports; coverage.py does not measure those child processes, so the production-only settings branches they exercise are not included in the coverage totals. This is measured code coverage, not a claim that the application's features are 52.4% functionally tested. The report showed particularly low coverage in `shop/views.py` (26.4%), `interactions/views.py` (21.1%) and `accounts/views.py` (43.5%).
+The first command replaces the current coverage data with a fresh test run; the second prints the measured report. The Task 001 baseline was **56.0% statement coverage, 41.4% branch coverage, and 52.4% combined coverage** across 1,330 statements and 432 branches. After Task 002, coverage was **56.1% statement, 41.3% branch, and 52.4% combined** across 1,338 statements and 438 branches. Task 003 measured **62.3% statement, 49.5% branch, and 58.9% combined** across 1,352 statements and 477 branches. The security settings tests launch isolated subprocesses; coverage.py does not measure those child processes, so production-only settings branches they exercise are not included. Code coverage is not a measure of the percentage of functionality tested.
 
 ## 4. TDD evidence
 
@@ -121,8 +158,9 @@ The first command replaces the current coverage data with a fresh test run; the 
 - Task 002 provides explicit red/green evidence: four configuration-security tests were committed separately in [`2c193b8`](https://github.com/kimpiffy/piffystudiorestore/commit/2c193b8199f273691d60d9479db30ab73876974f). **Red result:** all four failed against the old configuration: missing production key did not stop startup; Render retained `DEBUG=True`; legacy Render `SECRET_KEY` was ignored; and `render.yaml` used the mismatched key name. After the implementation commit [`06a1bf4`](https://github.com/kimpiffy/piffystudiorestore/commit/06a1bf4000fdf99784bac646911b589ef5efcfb0), all four passed as part of the complete 17-test suite.
 - Task 002A provides a second test-first sequence. Four regression tests were committed in [`7698a18`](https://github.com/kimpiffy/piffystudiorestore/commit/7698a185bcd03c140fec6780cb3806c5ade89198) and produced three failures plus one error before implementation. After [`6b10dbf`](https://github.com/kimpiffy/piffystudiorestore/commit/6b10dbf7aa77de3705e01770eca0153056f60136), all 21 tests passed and production-equivalent static collection succeeded.
 - The Industry PDF was separately protected by a test-first check in [`0f73baa`](https://github.com/kimpiffy/piffystudiorestore/commit/0f73baac5a024702ed2cb2835cb1309b36a96733), which failed because the original document was no longer tracked. It was restored from its historical Git version in [`2e95c3d`](https://github.com/kimpiffy/piffystudiorestore/commit/2e95c3df5dd68e1dbc68f5ed2894e6e4158855b2); the final 22-test suite, including a content-digest assertion for that PDF, passed.
+- Task 003: tests [`fd53108`](https://github.com/kimpiffy/piffyart/commit/fd53108) produced the red results above before implementation [`55634da`](https://github.com/kimpiffy/piffyart/commit/55634da); all 43 tests passed after implementation.
 
-**Conclusion:** The original tests are regression tests, but their history does not prove they were written test-first. Tasks 002 and 002A demonstrate genuine test-first sequences for production configuration and the Styles removal/static collection defects.
+**Conclusion:** The original tests are regression tests, but their history does not prove they were written test-first. Tasks 002, 002A and 003 have recorded test-first sequences.
 
 ### Continuing TDD record
 
