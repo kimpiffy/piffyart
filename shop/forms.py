@@ -1,10 +1,13 @@
 from django import forms
+from django.utils.text import slugify
 from .models import Product, ProductImage, Category, ProductVariant
 
 # ============================
 # PRODUCT FORM
 # ============================
 class ProductForm(forms.ModelForm):
+    SLUG_CONFLICT_MESSAGE = "A product with this URL already exists."
+
     class Meta:
         model = Product
         fields = [
@@ -15,6 +18,28 @@ class ProductForm(forms.ModelForm):
             'stock',
             'featured'
         ]
+
+    def clean_title(self):
+        title = self.cleaned_data["title"]
+        if not self.instance.slug:
+            max_length = Product._meta.get_field("slug").max_length
+            slug = slugify(title)[:max_length].rstrip("-_")
+            if not slug:
+                raise forms.ValidationError(
+                    "Enter a title containing letters or numbers."
+                )
+            if Product.objects.filter(slug=slug).exclude(pk=self.instance.pk).exists():
+                raise forms.ValidationError(self.SLUG_CONFLICT_MESSAGE)
+            self.instance.slug = slug
+        return title
+
+    def clean_price(self):
+        price = self.cleaned_data["price"]
+        if price < 0:
+            raise forms.ValidationError(
+                "Ensure this value is greater than or equal to 0."
+            )
+        return price
 
 
 # ============================

@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
@@ -415,6 +416,19 @@ def create_checkout_session(request):
 # MANAGEMENT (ADMIN AREA)
 # ===========================================================
 
+def _save_product_form(form):
+    try:
+        with transaction.atomic():
+            return form.save()
+    except IntegrityError:
+        if Product.objects.filter(slug=form.instance.slug).exclude(
+            pk=form.instance.pk
+        ).exists():
+            form.add_error("title", ProductForm.SLUG_CONFLICT_MESSAGE)
+            return None
+        raise
+
+
 @staff_required
 def manage_products(request):
     products = Product.objects.all().order_by('-created_at')
@@ -430,9 +444,10 @@ def add_product(request):
     if request.method == "POST":
         form = ProductForm(request.POST)
         if form.is_valid():
-            product = form.save()
-            messages.success(request, "Product created.")
-            return redirect("shop:edit_product", pk=product.pk)
+            product = _save_product_form(form)
+            if product:
+                messages.success(request, "Product created.")
+                return redirect("shop:edit_product", pk=product.pk)
     else:
         form = ProductForm()
 
@@ -446,11 +461,11 @@ def edit_product(request, pk):
     if request.method == "POST":
         form = ProductForm(request.POST, instance=product)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Product updated.")
-        return redirect("shop:edit_product", pk=pk)
-
-    form = ProductForm(instance=product)
+            if _save_product_form(form):
+                messages.success(request, "Product updated.")
+                return redirect("shop:edit_product", pk=pk)
+    else:
+        form = ProductForm(instance=product)
     images = product.images.all()
     variants = product.variants.all()
 
