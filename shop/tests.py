@@ -1,5 +1,6 @@
 import hashlib
 import importlib
+import io
 import json
 import os
 import sqlite3
@@ -14,9 +15,10 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import InMemoryStorage
-from django.core.management import call_command
+from django.core.management import call_command, CommandError
 from django.test import Client, TestCase
 from django.urls import reverse
+from PIL import Image
 
 from shop.management.commands.seed_shop import Command as SeedShopCommand
 from shop.models import Category, Order, Product, ProductImage, ProductVariant
@@ -473,6 +475,176 @@ call_command("seed_shop", verbosity=0)
         finally:
             db.close()
         self.assertEqual(names, [f"products/tryandstopme{number}.webp" for number in range(1, 6)])
+
+
+class LocalMediaCleanupTests(TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.repo = self.root / "project"
+        self.repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        self.media = self.repo / "media"
+        self.products = self.media / "products"
+        self.products.mkdir(parents=True)
+        self.db = self.repo / "local.sqlite3"
+        db = sqlite3.connect(self.db)
+        db.execute("CREATE TABLE shop_productimage (id INTEGER PRIMARY KEY, image TEXT)")
+        db.execute("CREATE TABLE extra_references (description TEXT)")
+        db.executemany(
+            "INSERT INTO shop_productimage (image) VALUES (?)",
+            [("products/portrait1_Ref1234.png",), ("products/portrait1_Ref1234.png",)],
+        )
+        db.execute(
+            "INSERT INTO extra_references VALUES (?)",
+            ("embedded products/portrait1_DbX1234.png reference",),
+        )
+        db.commit()
+        db.close()
+        self.png = self.image_bytes("red")
+        for name in (
+            "portrait1.png",
+            "portrait1_Ab12345.png",
+            "portrait1_Ab12345_Zy98765.png",
+            "portrait1_Ref1234.png",
+            "portrait1_DbX1234.png",
+            "portrait1_Cod1234.png",
+            "portrait1_Git1234.png",
+        ):
+            (self.products / name).write_bytes(self.png)
+        (self.products / "portrait2.png").write_bytes(self.image_bytes("blue"))
+        (self.products / "portrait1_Dif1234.png").write_bytes(self.image_bytes("green"))
+        (self.products / "portrait1_Bad1234.png").write_bytes(b"corrupt")
+        (self.products / "portrait1_short.png").write_bytes(self.png)
+        (self.products / "portrait3.png").write_bytes(self.png)
+        (self.repo / "reference.py").write_text(
+            'image = "products/portrait1_Cod1234.png"\n'
+        )
+        subprocess.run(
+            ["git", "-C", str(self.repo), "add", "media/products/portrait1.png",
+             "media/products/portrait2.png", "media/products/portrait1_Git1234.png",
+             "reference.py"],
+            check=True,
+        )
+        self.report = self.root / "report.json"
+
+    @staticmethod
+    def image_bytes(color):
+        image = Image.new("RGB", (2, 2), color)
+        stream = io.BytesIO()
+        image.save(stream, format="PNG")
+        return stream.getvalue()
+
+    def run_report(self, **kwargs):
+        call_command(
+            "audit_local_media",
+            project_root=str(self.repo), media_root=str(self.media),
+            database_path=str(self.db), output=str(self.report),
+            stdout=io.StringIO(), **kwargs,
+        )
+        return json.loads(self.report.read_text())
+
+    def apply_report(self, report_path=None, digest=None):
+        path = report_path or self.report
+        call_command(
+            "audit_local_media",
+            project_root=str(self.repo), media_root=str(self.media),
+            database_path=str(self.db), apply_manifest=str(path),
+            approved_sha256=digest or hashlib.sha256(path.read_bytes()).hexdigest(),
+            stdout=io.StringIO(),
+        )
+
+    def test_dry_run_reports_only_verified_unreferenced_copies(self):
+        before = {p.name: p.read_bytes() for p in self.products.iterdir()}
+        report = self.run_report()
+        candidates = {entry["path"] for entry in report["candidates"]}
+        self.assertEqual(candidates, {
+            "products/portrait1_Ab12345.png",
+            "products/portrait1_Ab12345_Zy98765.png",
+        })
+        self.assertEqual(report["summary"]["file_count"], len(before))
+        self.assertEqual(report["summary"]["removable_count"], 2)
+        self.assertEqual(report["summary"]["recoverable_bytes"], len(self.png) * 2)
+        self.assertEqual(report["summary"]["expected_remaining"], len(before) - 2)
+        self.assertEqual({p.name: p.read_bytes() for p in self.products.iterdir()}, before)
+        protected = {entry["path"] for entry in report["protected"]}
+        for name in ("portrait1.png", "portrait2.png", "portrait1_Git1234.png",
+                     "portrait1_Ref1234.png", "portrait1_DbX1234.png",
+                     "portrait1_Cod1234.png"):
+            self.assertIn(f"products/{name}", protected)
+        ambiguous = {entry["path"] for entry in report["ambiguous"]}
+        for name in ("portrait1_Bad1234.png", "portrait1_Dif1234.png",
+                     "portrait1_short.png", "portrait3.png"):
+            self.assertIn(f"products/{name}", ambiguous)
+
+    def test_approved_manifest_deletes_only_confirmed_fixture_copies(self):
+        self.run_report()
+        self.apply_report()
+        self.assertFalse((self.products / "portrait1_Ab12345.png").exists())
+        self.assertFalse((self.products / "portrait1_Ab12345_Zy98765.png").exists())
+        for name in ("portrait1.png", "portrait2.png", "portrait1_Ref1234.png",
+                     "portrait1_Git1234.png", "portrait1_Cod1234.png",
+                     "portrait1_Bad1234.png", "portrait1_Dif1234.png"):
+            self.assertTrue((self.products / name).exists())
+
+    def test_apply_requires_matching_manifest_approval(self):
+        self.run_report()
+        with self.assertRaises(CommandError):
+            self.apply_report(digest="0" * 64)
+        self.assertTrue((self.products / "portrait1_Ab12345.png").exists())
+
+    def test_apply_aborts_if_a_candidate_gains_a_database_reference(self):
+        self.run_report()
+        db = sqlite3.connect(self.db)
+        db.execute("INSERT INTO shop_productimage (image) VALUES (?)",
+                   ("products/portrait1_Ab12345.png",))
+        db.commit()
+        db.close()
+        with self.assertRaises(CommandError):
+            self.apply_report()
+        self.assertTrue((self.products / "portrait1_Ab12345.png").exists())
+        self.assertTrue((self.products / "portrait1_Ab12345_Zy98765.png").exists())
+
+    def test_apply_aborts_if_canonical_file_changes(self):
+        self.run_report()
+        (self.products / "portrait1.png").write_bytes(self.image_bytes("yellow"))
+        with self.assertRaises(CommandError):
+            self.apply_report()
+        self.assertTrue((self.products / "portrait1_Ab12345.png").exists())
+
+    def test_apply_aborts_if_candidate_becomes_a_symlink(self):
+        self.run_report()
+        path = self.products / "portrait1_Ab12345.png"
+        path.unlink()
+        path.symlink_to(self.products / "portrait1.png")
+        with self.assertRaises(CommandError):
+            self.apply_report()
+        self.assertTrue(path.is_symlink())
+        self.assertTrue((self.products / "portrait1.png").exists())
+
+    def test_changed_files_in_prior_inventory_are_excluded(self):
+        entries = []
+        for path in self.products.iterdir():
+            stat = path.stat()
+            entries.append({
+                "path": str(path.relative_to(self.media)), "size": stat.st_size,
+                "mtime_ns": stat.st_mtime_ns, "dev": stat.st_dev, "inode": stat.st_ino,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            })
+        inventory = self.root / "inventory.json"
+        inventory.write_text(json.dumps({"root": str(self.media), "files": entries}))
+        changed = self.products / "portrait1_Ab12345.png"
+        changed.write_bytes(self.image_bytes("purple"))
+        report = self.run_report(inventory=str(inventory))
+        self.assertNotIn(
+            "products/portrait1_Ab12345.png",
+            {entry["path"] for entry in report["candidates"]},
+        )
+        self.assertIn(
+            "products/portrait1_Ab12345.png",
+            {entry["path"] for entry in report["ambiguous"]},
+        )
 
 
 class StripeCheckoutConfigurationTests(TestCase):
