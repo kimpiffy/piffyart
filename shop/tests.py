@@ -18,6 +18,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import InMemoryStorage
 from django.core.management import call_command, CommandError
+from django.db import transaction
 from django.db.models.deletion import ProtectedError
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -979,6 +980,123 @@ class ContactMessageTests(TestCase):
         self.assertContains(
             response, "Thanks — your message has been sent."
         )
+
+
+class ProductFormValidationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user(username="form-manager", is_staff=True)
+        cls.customer = User.objects.create_user(username="form-customer")
+        cls.category = Category.objects.create(name="Form category")
+        cls.product = Product.objects.create(
+            title="Existing artwork", category=cls.category,
+            price="12.00", stock=3, is_active=False,
+        )
+        cls.image = ProductImage.objects.create(
+            product=cls.product, image="products/existing.png", position=1,
+        )
+        cls.order = Order.objects.create(user=cls.customer, total_price="12.00")
+        cls.order_item = OrderItem.objects.create(
+            order=cls.order, product=cls.product, quantity=1,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    def form_data(self):
+        return {
+            "title": "New artwork",
+            "category": str(self.category.pk),
+            "description": "Keep this description",
+            "price": "12.50",
+            "stock": "2",
+            "featured": "on",
+        }
+
+    def test_invalid_create_and_edit_preserve_values_errors_and_records(self):
+        invalid = (
+            ("title", "", "This field is required."),
+            ("title", " ", "This field is required."),
+            ("title", "x" * 256, "Ensure this value has at most 255 characters"),
+            ("category", "", "This field is required."),
+            ("category", "99999999", "Select a valid choice"),
+            ("price", "", "This field is required."),
+            ("price", "not-a-price", "Enter a number."),
+            ("price", "-0.01", "Ensure this value is greater than or equal to 0"),
+            ("price", "1.234", "Ensure that there are no more than 2 decimal places"),
+            ("price", "10000000", "Ensure that there are no more than 7 digits before the decimal point"),
+            ("stock", "", "This field is required."),
+            ("stock", "-1", "Ensure this value is greater than or equal to 0"),
+            ("stock", "1.5", "Enter a whole number."),
+        )
+        for endpoint, args in (
+            ("shop:add_product", []),
+            ("shop:edit_product", [self.product.pk]),
+        ):
+            for field, value, error in invalid:
+                with self.subTest(endpoint=endpoint, field=field, value=value):
+                    with transaction.atomic():
+                        before = list(Product.objects.order_by("pk").values())
+                        images = list(ProductImage.objects.order_by("pk").values())
+                        data = self.form_data()
+                        data[field] = value
+                        response = self.client.post(reverse(endpoint, args=args), data)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertTrue(response.context["form"].is_bound)
+                        self.assertIn(field, response.context["form"].errors)
+                        self.assertContains(response, error)
+                        self.assertContains(response, "Keep this description")
+                        self.assertEqual(response.context["form"][field].value(), value)
+                        self.assertEqual(list(Product.objects.order_by("pk").values()), before)
+                        self.assertEqual(list(ProductImage.objects.order_by("pk").values()), images)
+                        self.assertTrue(OrderItem.objects.filter(
+                            pk=self.order_item.pk, product=self.product, order=self.order,
+                        ).exists())
+                        if args:
+                            self.assertContains(response, "Existing Images")
+                            self.assertContains(response, "products/existing.png")
+
+    def test_new_product_requires_usable_unique_generated_slug(self):
+        for title in ("!!!", "Existing artwork"):
+            with self.subTest(title=title):
+                with transaction.atomic():
+                    before = Product.objects.count()
+                    data = {**self.form_data(), "title": title}
+                    response = self.client.post(reverse("shop:add_product"), data)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("title", response.context["form"].errors)
+                    self.assertContains(response, "Keep this description")
+                    self.assertEqual(response.context["form"]["title"].value(), title)
+                    self.assertEqual(Product.objects.count(), before)
+
+    def test_valid_create_accepts_zero_and_long_title_with_valid_slug(self):
+        title = "A" * 80
+        data = {**self.form_data(), "title": title, "price": "0", "stock": "0"}
+        response = self.client.post(reverse("shop:add_product"), data)
+        product = Product.objects.get(title=title)
+        self.assertRedirects(response, reverse("shop:edit_product", args=[product.pk]))
+        self.assertEqual(len(product.slug), Product._meta.get_field("slug").max_length)
+        self.assertEqual(str(product.price), "0.00")
+        self.assertEqual(product.stock, 0)
+        self.assertTrue(product.featured)
+
+    def test_valid_edit_preserves_gallery_order_and_retirement(self):
+        data = {**self.form_data(), "is_active": "on"}
+        response = self.client.post(reverse("shop:edit_product", args=[self.product.pk]), data)
+        self.assertRedirects(response, reverse("shop:edit_product", args=[self.product.pk]))
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.title, "New artwork")
+        self.assertEqual(str(self.product.price), "12.50")
+        self.assertEqual(self.product.stock, 2)
+        self.assertFalse(self.product.is_active)
+        self.assertEqual(self.product.slug, "existing-artwork")
+        self.assertEqual(list(self.product.images.values_list("pk", "image", "position")), [
+            (self.image.pk, "products/existing.png", 1)
+        ])
+        self.assertTrue(OrderItem.objects.filter(
+            pk=self.order_item.pk, order=self.order, product=self.product,
+        ).exists())
 
 
 class ManagementMutationSecurityTests(TestCase):
