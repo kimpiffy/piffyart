@@ -1,13 +1,24 @@
 import hashlib
+import importlib
 import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from django.core.files.storage import InMemoryStorage
 from django.core.management import call_command
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from shop.management.commands.seed_shop import Command as SeedShopCommand
 from shop.models import Category, Order, Product, ProductImage, ProductVariant
 
 
@@ -192,6 +203,158 @@ class SeedShopCommandTests(TestCase):
         )
         self.assertEqual(management_response.status_code, 200)
         self.assertContains(management_response, "Products")
+
+
+class MigrationMediaRegressionTests(TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.media = self.root / "media" / "products"
+        self.media.mkdir(parents=True)
+        seed_dir = self.root / "shop" / "seed_data"
+        seed_dir.mkdir(parents=True)
+        (seed_dir / "shop_products.json").write_text(json.dumps([{
+            "title": "Try and Stop Me! T-Shirt",
+            "slug": "try-and-stop-me-t-shirt",
+            "category": "Clothing",
+            "price": "25.00",
+        }]))
+        (seed_dir / "placeholder-product.svg").write_bytes(b"placeholder")
+        for number in range(1, 6):
+            (self.media / f"tryandstopme{number}.webp").write_bytes(
+                f"gallery image {number}".encode()
+            )
+        (self.media / "tryandstopme1_Ab12345.webp").write_bytes(b"gallery image 1")
+        (self.media / "tryandstopme1_Ab12345_Zy98765.webp").write_bytes(b"gallery image 1")
+        self.settings_override = self.settings(MEDIA_ROOT=self.root / "media")
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.migration = importlib.import_module("shop.migrations.0008_update_shop_lineup_2025")
+        self.migration_file = self.root / "shop" / "migrations" / "0008_update_shop_lineup_2025.py"
+
+    def snapshot(self):
+        return {
+            path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in self.media.iterdir() if path.is_file()
+        }
+
+    def load_lineup(self):
+        with patch.object(self.migration, "__file__", str(self.migration_file)):
+            self.migration.load_lineup(apps, None)
+
+    def test_lineup_uses_canonical_numbered_images_without_copying(self):
+        Product.objects.filter(slug="try-and-stop-me-t-shirt").delete()
+        before = self.snapshot()
+        self.load_lineup()
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        self.assertEqual(
+            list(product.images.order_by("position").values_list("image", flat=True)),
+            [f"products/tryandstopme{number}.webp" for number in range(1, 6)],
+        )
+        self.assertEqual(self.snapshot(), before)
+
+    def test_lineup_does_not_enumerate_media_directory(self):
+        Product.objects.filter(slug="try-and-stop-me-t-shirt").delete()
+        with patch.object(Path, "iterdir", side_effect=AssertionError("media scan")):
+            self.load_lineup()
+        self.assertEqual(
+            Product.objects.get(slug="try-and-stop-me-t-shirt").images.count(), 5
+        )
+
+    def test_lineup_preserves_existing_custom_image_references(self):
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        product.images.all().delete()
+        original = ProductImage.objects.create(
+            product=product, image="products/custom-existing.webp", position=0
+        )
+        self.load_lineup()
+        self.assertEqual(
+            list(product.images.values_list("pk", "image")),
+            [(original.pk, "products/custom-existing.webp")],
+        )
+
+    def test_later_gallery_migration_reuses_existing_files(self):
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        migration = importlib.import_module("shop.migrations.0020_rebuild_try_and_stop_me_gallery")
+        migration_file = self.root / "shop" / "migrations" / "0020_rebuild_try_and_stop_me_gallery.py"
+        before = self.snapshot()
+        with patch.object(migration, "__file__", str(migration_file)):
+            migration.rebuild_gallery(apps, None)
+            migration.rebuild_gallery(apps, None)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(
+            list(product.images.order_by("position").values_list("image", flat=True)),
+            [f"products/tryandstopme{number}.webp" for number in range(1, 6)],
+        )
+
+    def test_seed_does_not_delete_a_shared_suffixed_file(self):
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        duplicate = "products/tryandstopme1_Ab12345.webp"
+        image = ProductImage.objects.create(product=product, image=duplicate, position=50)
+        shared = ProductImage.objects.create(product=product, image=duplicate, position=51)
+        SeedShopCommand.save_canonical_image(image, self.media / "tryandstopme1.webp")
+        shared.refresh_from_db()
+        self.assertTrue((self.root / "media" / shared.image.name).exists())
+        self.assertEqual(shared.image.name, duplicate)
+
+    def test_existing_remote_objects_are_reused_without_suffixed_uploads(self):
+        Product.objects.filter(slug="try-and-stop-me-t-shirt").delete()
+        storage = InMemoryStorage()
+        for number in range(1, 6):
+            storage.save(
+                f"products/tryandstopme{number}.webp",
+                ContentFile(f"gallery image {number}".encode()),
+            )
+        field = ProductImage._meta.get_field("image")
+        with patch.object(field, "storage", storage):
+            self.load_lineup()
+            product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+            names = list(product.images.order_by("position").values_list("image", flat=True))
+        self.assertEqual(names, [f"products/tryandstopme{number}.webp" for number in range(1, 6)])
+        self.assertEqual(len(storage.listdir("products")[1]), 5)
+
+    def test_fresh_database_and_repeated_seeding_do_not_create_copies(self):
+        before = self.snapshot()
+        script = """
+import importlib
+import os
+import pkgutil
+import sys
+from pathlib import Path
+import django
+django.setup()
+from django.conf import settings
+from django.core.management import call_command
+import shop.migrations
+import shop.management.commands.seed_shop as seed
+root = Path(sys.argv[1])
+settings.DATABASES["default"]["NAME"] = str(root / "fresh.sqlite3")
+settings.MEDIA_ROOT = root / "media"
+for module in pkgutil.iter_modules(shop.migrations.__path__):
+    if module.name[0].isdigit():
+        imported = importlib.import_module("shop.migrations." + module.name)
+        imported.__file__ = str(root / "shop" / "migrations" / (module.name + ".py"))
+seed.__file__ = str(root / "shop" / "management" / "commands" / "seed_shop.py")
+call_command("migrate", verbosity=0, interactive=False)
+call_command("seed_shop", verbosity=0)
+call_command("seed_shop", verbosity=0)
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script, str(self.root)],
+            capture_output=True, text=True,
+            env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.test_settings"},
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.snapshot(), before)
+        db = sqlite3.connect(self.root / "fresh.sqlite3")
+        try:
+            names = [row[0] for row in db.execute(
+                "SELECT image FROM shop_productimage ORDER BY position"
+            )]
+        finally:
+            db.close()
+        self.assertEqual(names, [f"products/tryandstopme{number}.webp" for number in range(1, 6)])
 
 
 class StripeCheckoutConfigurationTests(TestCase):
