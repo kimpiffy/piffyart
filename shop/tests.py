@@ -18,12 +18,13 @@ from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import InMemoryStorage
 from django.core.management import call_command, CommandError
+from django.db.models.deletion import ProtectedError
 from django.test import Client, TestCase
 from django.urls import reverse
 from PIL import Image
 
 from shop.management.commands.seed_shop import Command as SeedShopCommand
-from shop.models import Category, Order, Product, ProductImage, ProductVariant
+from shop.models import Cart, CartItem, Category, Order, OrderItem, Product, ProductImage, ProductVariant
 
 
 class StaffAccessTests(TestCase):
@@ -128,6 +129,74 @@ class SeedShopCommandTests(TestCase):
         self.assertFalse(Product.objects.filter(slug=slug).exists())
         call_command("seed_shop")
         self.assertFalse(Product.objects.filter(slug=slug).exists())
+
+    def test_seed_retires_purchased_product_without_losing_order_items(self):
+        category = Category.objects.get(slug="postcards")
+        product = Product.objects.create(
+            slug="mudra-mandala-square-postcard",
+            title="Purchased postcard",
+            category=category,
+            price="2.00",
+        )
+        customer = get_user_model().objects.create_user(username="order-customer")
+        order = Order.objects.create(user=customer, total_price="4.00")
+        item = OrderItem.objects.create(order=order, product=product, quantity=2)
+
+        for _ in range(2):
+            call_command("seed_shop")
+            item.refresh_from_db()
+            self.assertEqual((item.order_id, item.product_id, item.quantity),
+                             (order.pk, product.pk, 2))
+            self.assertTrue(Order.objects.filter(pk=order.pk, total_price="4.00").exists())
+            self.assertTrue(Product.objects.filter(pk=product.pk, title="Purchased postcard").exists())
+            self.assertNotContains(self.client.get(reverse("shop:shop_index")), product.title)
+            self.assertEqual(self.client.get(reverse("shop:product_detail", args=[product.slug])).status_code, 404)
+            self.assertEqual(self.client.get(reverse("shop:add_to_cart", args=[product.pk])).status_code, 404)
+            self.assertNotContains(self.client.get(reverse("django.contrib.sitemaps.views.sitemap")), product.slug)
+
+    def test_historical_lineup_migration_preserves_purchased_placeholder(self):
+        product = Product.objects.create(
+            slug="harbour-light-study", title="Purchased placeholder",
+            category=Category.objects.get(slug="postcards"), price="2.00",
+        )
+        customer = get_user_model().objects.create_user(username="migration-customer")
+        order = Order.objects.create(user=customer, total_price="2.00")
+        item = OrderItem.objects.create(order=order, product=product, quantity=1)
+
+        migration = importlib.import_module("shop.migrations.0008_update_shop_lineup_2025")
+        migration.load_lineup(apps, None)
+
+        item.refresh_from_db()
+        self.assertEqual((item.order_id, item.product_id, item.quantity),
+                         (order.pk, product.pk, 1))
+
+    def test_retired_products_already_in_carts_cannot_be_checked_out(self):
+        product = Product.objects.create(
+            slug="mudra-mandala-square-postcard", title="Purchased postcard",
+            category=Category.objects.get(slug="postcards"), price="2.00",
+        )
+        customer = get_user_model().objects.create_user(username="cart-customer")
+        order = Order.objects.create(user=customer, total_price="2.00")
+        OrderItem.objects.create(order=order, product=product, quantity=1)
+        cart = Cart.objects.create(user=customer)
+        CartItem.objects.create(cart=cart, product=product, quantity=1)
+        session = self.client.session
+        session["cart"] = {
+            str(product.pk): {"title": product.title, "price": 2.0, "quantity": 1}
+        }
+        session.save()
+        call_command("seed_shop")
+
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create_session:
+            create_session.return_value.url = "https://checkout.example.test/"
+            for user in (None, customer):
+                if user:
+                    self.client.force_login(user)
+                response = self.client.post(reverse("shop:create_checkout_session"))
+                self.assertRedirects(response, reverse("shop:cart"), fetch_redirect_response=False)
+                self.assertIn("no longer available", " ".join(str(m) for m in response.wsgi_request._messages))
+            create_session.assert_not_called()
 
     def test_seed_command_replaces_existing_placeholder_images(self):
         product = Product.objects.get(slug="try-and-stop-me-t-shirt")
@@ -966,6 +1035,25 @@ class ManagementMutationSecurityTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Product.objects.filter(pk=self.product.pk).exists())
+
+    def test_purchased_product_deletion_is_blocked_in_all_management_paths(self):
+        item = OrderItem.objects.create(order=self.order, product=self.product, quantity=2)
+        with self.assertRaises(ProtectedError):
+            Product.objects.filter(pk=self.product.pk).delete()
+
+        for name, args, data in (
+            ("shop:delete_product", [self.product.pk], {}),
+            ("shop:bulk_delete", [], {"selected_products[]": [self.product.pk]}),
+            ("shop:delete_category", [self.category.pk], {}),
+        ):
+            with self.subTest(endpoint=name):
+                response = self.client.post(reverse(name, args=args), data)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn("order", " ".join(str(m) for m in response.wsgi_request._messages).lower())
+                item.refresh_from_db()
+                self.assertEqual((item.order_id, item.product_id, item.quantity),
+                                 (self.order.pk, self.product.pk, 2))
+                self.assertTrue(Category.objects.filter(pk=self.category.pk).exists())
 
     def test_image_order_accepts_existing_javascript_payload(self):
         second = ProductImage.objects.create(
