@@ -3,6 +3,7 @@ import importlib
 import io
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -646,6 +647,21 @@ class LocalMediaCleanupTests(TestCase):
             "products/portrait1_Ab12345.png",
             {entry["path"] for entry in report["protected"]},
         )
+
+    def test_legacy_prune_script_cannot_delete_media(self):
+        scripts = self.repo / "scripts"
+        scripts.mkdir()
+        script = scripts / "prune_product_media_duplicates.py"
+        shutil.copyfile(
+            Path(settings.BASE_DIR) / "scripts" / script.name, script
+        )
+        result = subprocess.run(
+            [sys.executable, str(script)], capture_output=True, text=True
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("disabled", result.stderr.lower())
+        self.assertTrue((self.products / "portrait1_Ab12345.png").exists())
+        self.assertTrue((self.products / "portrait1_Ref1234.png").exists())
 
     def test_apply_aborts_if_canonical_file_changes(self):
         self.run_report()
