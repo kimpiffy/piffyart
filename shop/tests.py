@@ -552,6 +552,7 @@ class LocalMediaCleanupTests(TestCase):
             project_root=str(self.repo), media_root=str(self.media),
             database_path=str(self.db), apply_manifest=str(path),
             approved_sha256=digest or hashlib.sha256(path.read_bytes()).hexdigest(),
+            confirm_quiescent=True,
             stdout=io.StringIO(),
         )
 
@@ -592,6 +593,18 @@ class LocalMediaCleanupTests(TestCase):
         self.run_report()
         with self.assertRaises(CommandError):
             self.apply_report(digest="0" * 64)
+        self.assertTrue((self.products / "portrait1_Ab12345.png").exists())
+
+    def test_apply_requires_quiescent_writer_confirmation(self):
+        self.run_report()
+        with self.assertRaises(CommandError):
+            call_command(
+                "audit_local_media",
+                project_root=str(self.repo), media_root=str(self.media),
+                database_path=str(self.db), apply_manifest=str(self.report),
+                approved_sha256=hashlib.sha256(self.report.read_bytes()).hexdigest(),
+                stdout=io.StringIO(),
+            )
         self.assertTrue((self.products / "portrait1_Ab12345.png").exists())
 
     def test_apply_aborts_if_a_candidate_gains_a_database_reference(self):
