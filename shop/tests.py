@@ -1818,3 +1818,10 @@ assert (item.cart_id, item.product_id, item.quantity, item.variant_id, item.vari
         self.assertTrue(CartItem.objects.filter(pk=item.pk).exists())
         self.assertEqual(response.status_code, 405)
         self.assertFalse(Order.objects.filter(stripe_session_id="test-session").exists())
+
+    def test_signed_webhook_post_remains_csrf_exempt(self):
+        client = Client(enforce_csrf_checks=True)
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "test-secret"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value={"type": "ignored"}):
+            response = client.post(reverse("shop:stripe_webhook"), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 200)
