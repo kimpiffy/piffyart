@@ -1803,3 +1803,18 @@ assert (item.cart_id, item.product_id, item.quantity, item.variant_id, item.vari
                 env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.test_settings"},
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_signed_webhook_get_cannot_clear_a_cart(self):
+        cart = Cart.objects.create(user=self.user)
+        item = CartItem.objects.create(cart=cart, product=self.plain)
+        event = {
+            "type": "checkout.session.completed",
+            "data": {"object": {"id": "test-session", "metadata": {"user_id": self.user.pk}}},
+        }
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "test-secret"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.list_line_items", return_value={"data": []}):
+            response = self.client.get(reverse("shop:stripe_webhook"))
+        self.assertTrue(CartItem.objects.filter(pk=item.pk).exists())
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(Order.objects.filter(stripe_session_id="test-session").exists())
