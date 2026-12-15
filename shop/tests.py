@@ -1711,6 +1711,18 @@ class CartValidationTests(TestCase):
             self.assertContains(response, "not available in stock")
             create_session.assert_not_called()
 
+    def test_updating_duplicate_lines_cannot_still_exceed_combined_stock(self):
+        cart = Cart.objects.create(user=self.user)
+        first = CartItem.objects.create(cart=cart, product=self.plain, quantity=2)
+        CartItem.objects.create(cart=cart, product=self.plain, quantity=2)
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("shop:update_cart_item", args=[first.pk]), {"quantity": 1}
+        )
+        self.assertIn("stock", " ".join(str(m) for m in response.wsgi_request._messages))
+        first.refresh_from_db()
+        self.assertEqual(first.quantity, 2)
+
     def test_mismatched_and_malformed_guest_entries_are_blocked(self):
         for key, quantity in (
             (f"{self.plain.pk}-{self.variant.pk}", 1),
