@@ -1302,3 +1302,137 @@ class ManagementMutationSecurityTests(TestCase):
                 url = reverse(name, args=[pk])
                 self.assertNotIn(f'href="{url}"', html)
                 self.assertIn(f'formaction="{url}"', html)
+
+
+class VariantManagementTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user(username="variant-manager", is_staff=True)
+        cls.customer = User.objects.create_user(username="variant-customer")
+        cls.category = Category.objects.create(name="Variant category")
+        cls.product = Product.objects.create(
+            title="Variant artwork", category=cls.category, price="12.00"
+        )
+        cls.other_product = Product.objects.create(
+            title="Other artwork", category=cls.category, price="8.00"
+        )
+        cls.variant = ProductVariant.objects.create(
+            product=cls.product, name="Large", stock=3, price_adjust="2.00"
+        )
+        cls.order = Order.objects.create(user=cls.customer, total_price="12.00")
+        cls.order_item = OrderItem.objects.create(
+            order=cls.order, product=cls.product, quantity=2
+        )
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+        self.add_url = reverse("shop:add_variant", args=[self.product.pk])
+        self.edit_url = reverse("shop:edit_variant", args=[self.variant.pk])
+        self.delete_url = reverse("shop:delete_variant", args=[self.variant.pk])
+
+    def test_staff_can_view_create_edit_and_delete_variant(self):
+        response = self.client.get(self.add_url)
+        self.assertContains(response, "Add Variant to Variant artwork")
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        response = self.client.post(
+            self.add_url, {"name": "Small", "stock": "0", "price_adjust": "-12.00"}
+        )
+        self.assertRedirects(response, reverse("shop:edit_product", args=[self.product.pk]))
+        created = ProductVariant.objects.get(product=self.product, name="Small")
+        self.assertEqual((created.stock, str(created.final_price)), (0, "0.00"))
+
+        response = self.client.get(self.edit_url)
+        self.assertContains(response, "Edit Variant")
+        self.assertContains(response, 'value="Large"')
+        response = self.client.get(reverse("shop:edit_product", args=[self.product.pk]))
+        self.assertContains(response, "Large")
+        self.assertContains(response, self.edit_url)
+        response = self.client.post(
+            self.edit_url, {"name": "Framed", "stock": "7", "price_adjust": "1.25"}
+        )
+        self.assertRedirects(response, reverse("shop:edit_product", args=[self.product.pk]))
+        self.variant.refresh_from_db()
+        self.assertEqual(
+            (self.variant.name, self.variant.stock, str(self.variant.price_adjust)),
+            ("Framed", 7, "1.25"),
+        )
+        response = self.client.post(self.delete_url)
+        self.assertRedirects(response, reverse("shop:edit_product", args=[self.product.pk]))
+        self.assertFalse(ProductVariant.objects.filter(pk=self.variant.pk).exists())
+        self.order_item.refresh_from_db()
+        self.assertEqual(
+            (self.order_item.order_id, self.order_item.product_id, self.order_item.quantity),
+            (self.order.pk, self.product.pk, 2),
+        )
+
+    def test_invalid_inputs_render_errors_and_do_not_change_records(self):
+        cases = [
+            ("name", "", "This field is required."),
+            ("name", "   ", "This field is required."),
+            ("name", "x" * 101, "Ensure this value has at most"),
+            ("stock", "", "This field is required."),
+            ("stock", "-1", "Ensure this value is greater than or equal to 0."),
+            ("stock", "1.5", "Enter a whole number."),
+            ("price_adjust", "", "This field is required."),
+            ("price_adjust", "abc", "Enter a number."),
+            ("price_adjust", "1.234", "Ensure that there are no more than 2 decimal places."),
+            ("price_adjust", "10000000.00", "Ensure that there are no more than 9 digits"),
+            ("price_adjust", "-12.01", "final price"),
+        ]
+        for url in (self.add_url, self.edit_url):
+            for field, value, error in cases:
+                with self.subTest(url=url, field=field, value=value):
+                    before = list(ProductVariant.objects.order_by("pk").values())
+                    data = {"name": "Retained name", "stock": "4", "price_adjust": "1.25"}
+                    data[field] = value
+                    response = self.client.post(url, data)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertContains(response, error)
+                    self.assertTrue(response.context["form"].is_bound)
+                    self.assertEqual(response.context["form"].data[field], value)
+                    if field != "name":
+                        self.assertContains(response, 'value="Retained name"')
+                    self.assertEqual(list(ProductVariant.objects.order_by("pk").values()), before)
+
+    def test_duplicate_name_is_rejected_for_same_product_only(self):
+        for url in (self.add_url, self.edit_url):
+            other = ProductVariant.objects.create(
+                product=self.product, name="Duplicate", stock=1
+            )
+            before = list(ProductVariant.objects.order_by("pk").values())
+            response = self.client.post(
+                url, {"name": "Duplicate", "stock": "4", "price_adjust": "1.25"}
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "already exists")
+            self.assertContains(response, 'value="Duplicate"')
+            self.assertEqual(list(ProductVariant.objects.order_by("pk").values()), before)
+            other.delete()
+
+        response = self.client.post(
+            reverse("shop:add_variant", args=[self.other_product.pk]),
+            {"name": "Large", "stock": "1", "price_adjust": "0"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(ProductVariant.objects.filter(product=self.other_product, name="Large").exists())
+
+    def test_permissions_and_csrf_protect_variant_operations(self):
+        data = {"name": "Changed", "stock": "1", "price_adjust": "0"}
+        before = list(ProductVariant.objects.order_by("pk").values())
+        for user in (None, self.customer):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            for url in (self.add_url, self.edit_url, self.delete_url):
+                with self.subTest(user=user, url=url):
+                    self.assertIn(self.client.get(url).status_code, (302, 403))
+                    self.assertIn(self.client.post(url, data).status_code, (302, 403))
+                    self.assertEqual(list(ProductVariant.objects.order_by("pk").values()), before)
+
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        for url in (self.add_url, self.edit_url, self.delete_url):
+            self.assertEqual(client.post(url, data).status_code, 403)
+            self.assertEqual(list(ProductVariant.objects.order_by("pk").values()), before)
+        self.assertEqual(client.get(self.delete_url).status_code, 405)
