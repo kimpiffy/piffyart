@@ -39,6 +39,10 @@ class ProductForm(forms.ModelForm):
             raise forms.ValidationError(
                 "Ensure this value is greater than or equal to 0."
             )
+        if self.instance.pk and self.instance.variants.filter(price_adjust__lt=-price).exists():
+            raise forms.ValidationError(
+                "This price would make a variant's final price negative."
+            )
         return price
 
 
@@ -83,9 +87,25 @@ class CategoryForm(forms.ModelForm):
 # VARIANT FORM
 # ============================
 class VariantForm(forms.ModelForm):
+    NAME_CONFLICT_MESSAGE = "A variant with this name already exists for this product."
+
     class Meta:
         model = ProductVariant
         fields = ['name', 'stock', 'price_adjust']
+
+    def clean_name(self):
+        name = self.cleaned_data["name"]
+        if ProductVariant.objects.filter(
+            product=self.instance.product, name=name
+        ).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(self.NAME_CONFLICT_MESSAGE)
+        return name
+
+    def clean_price_adjust(self):
+        adjustment = self.cleaned_data["price_adjust"]
+        if self.instance.product.price + adjustment < 0:
+            raise forms.ValidationError("The final price cannot be negative.")
+        return adjustment
 
 
 # ============================

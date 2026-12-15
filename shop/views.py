@@ -625,22 +625,33 @@ def delete_category(request, pk):
 # VARIANT MANAGEMENT
 # ===========================================================
 
+def _save_variant_form(form):
+    try:
+        with transaction.atomic():
+            return form.save()
+    except IntegrityError:
+        if ProductVariant.objects.filter(
+            product=form.instance.product, name=form.instance.name
+        ).exclude(pk=form.instance.pk).exists():
+            form.add_error("name", VariantForm.NAME_CONFLICT_MESSAGE)
+            return None
+        raise
+
+
 @staff_required
 def add_variant(request, product_id):
     product = get_object_or_404(Product, pk=product_id)
 
     if request.method == "POST":
-        form = VariantForm(request.POST)
+        form = VariantForm(request.POST, instance=ProductVariant(product=product))
         if form.is_valid():
-            variant = form.save(commit=False)
-            variant.product = product
-            variant.save()
-            messages.success(request, "Variant added.")
-            return redirect("shop:edit_product", pk=product_id)
+            if _save_variant_form(form):
+                messages.success(request, "Variant added.")
+                return redirect("shop:edit_product", pk=product_id)
     else:
-        form = VariantForm()
+        form = VariantForm(instance=ProductVariant(product=product))
 
-    return render(request, "shop/manage/add_variant.html", {
+    return render(request, "shop/manage/variant_form.html", {
         "form": form,
         "product": product,
     })
@@ -654,13 +665,13 @@ def edit_variant(request, variant_id):
     if request.method == "POST":
         form = VariantForm(request.POST, instance=variant)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Variant updated.")
-            return redirect("shop:edit_product", pk=product.id)
+            if _save_variant_form(form):
+                messages.success(request, "Variant updated.")
+                return redirect("shop:edit_product", pk=product.id)
     else:
         form = VariantForm(instance=variant)
 
-    return render(request, "shop/manage/edit_variant.html", {
+    return render(request, "shop/manage/variant_form.html", {
         "form": form,
         "variant": variant,
         "product": product,
