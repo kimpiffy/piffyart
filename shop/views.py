@@ -643,6 +643,7 @@ def delete_variant(request, variant_id):
 # ===========================================================
 
 @csrf_exempt
+@require_POST
 def stripe_webhook(request):
     stripe.api_key = settings.STRIPE_SECRET_KEY
     endpoint_secret = getattr(settings, "STRIPE_WEBHOOK_SECRET", None)
