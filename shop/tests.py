@@ -152,7 +152,7 @@ class SeedShopCommandTests(TestCase):
             self.assertTrue(Product.objects.filter(pk=product.pk, title="Purchased postcard").exists())
             self.assertNotContains(self.client.get(reverse("shop:shop_index")), product.title)
             self.assertEqual(self.client.get(reverse("shop:product_detail", args=[product.slug])).status_code, 404)
-            self.assertEqual(self.client.get(reverse("shop:add_to_cart", args=[product.pk])).status_code, 404)
+            self.assertEqual(self.client.post(reverse("shop:add_to_cart", args=[product.pk])).status_code, 404)
             self.assertNotContains(self.client.get(reverse("django.contrib.sitemaps.views.sitemap")), product.slug)
 
     def test_historical_lineup_migration_preserves_purchased_placeholder(self):
@@ -1489,3 +1489,195 @@ class VariantManagementTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.variant.refresh_from_db()
         self.assertEqual((self.variant.stock, str(self.variant.final_price)), (0, "0.00"))
+
+
+class CartValidationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="cart-user")
+        cls.other_user = get_user_model().objects.create_user(username="other-cart-user")
+        category = Category.objects.create(name="Cart validation")
+        cls.product = Product.objects.create(
+            title="Cart print", category=category, price="10.00", stock=5
+        )
+        cls.variant = ProductVariant.objects.create(
+            product=cls.product, name="Framed", stock=3, price_adjust="2.50"
+        )
+        cls.second_variant = ProductVariant.objects.create(
+            product=cls.product, name="Unframed", stock=2, price_adjust="-1.00"
+        )
+        cls.plain = Product.objects.create(
+            title="Cart card", category=category, price="3.25", stock=2
+        )
+
+    def add(self, client, product, **data):
+        return client.post(reverse("shop:add_to_cart", args=[product.pk]), data)
+
+    def cart_items(self, client):
+        response = client.get(reverse("shop:cart"))
+        self.assertEqual(response.status_code, 200)
+        return response.context["items"]
+
+    def test_get_requests_never_create_or_change_carts(self):
+        for user in (None, self.user):
+            client = Client()
+            if user:
+                client.force_login(user)
+            self.assertEqual(client.get(reverse("shop:cart")).status_code, 200)
+            self.assertFalse(Cart.objects.filter(user=self.user).exists())
+            session_before = dict(client.session.get("cart", {}))
+            for name, pk in (
+                ("shop:add_to_cart", self.product.pk),
+                ("shop:update_cart_item", 1),
+                ("shop:remove_from_cart", 1),
+            ):
+                self.assertEqual(client.get(reverse(name, args=[pk])).status_code, 405)
+            self.assertEqual(dict(client.session.get("cart", {})), session_before)
+            self.assertFalse(Cart.objects.filter(user=self.user).exists())
+
+    def test_cart_mutations_require_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        for name, pk in (
+            ("shop:add_to_cart", self.product.pk),
+            ("shop:update_cart_item", 1),
+            ("shop:remove_from_cart", 1),
+        ):
+            response = client.post(reverse(name, args=[pk]), {"quantity": 1})
+            self.assertEqual(response.status_code, 403)
+        self.assertFalse(Cart.objects.filter(user=self.user).exists())
+
+    def test_product_form_submits_selected_variant_without_javascript(self):
+        response = self.client.get(reverse("shop:product_detail", args=[self.product.slug]))
+        html = response.content.decode()
+        form_start = html.index('<form method="POST" action="' + reverse("shop:add_to_cart", args=[self.product.pk]))
+        form_end = html.index("</form>", form_start)
+        form = html[form_start:form_end]
+        self.assertIn('name="variant_id"', form)
+        self.assertIn('value="%s"' % self.variant.pk, form)
+        self.assertIn('name="csrfmiddlewaretoken"', form)
+
+    def test_guest_and_user_keep_distinct_variants_and_server_prices(self):
+        for user in (None, self.user):
+            with self.subTest(user=user):
+                client = Client()
+                if user:
+                    client.force_login(user)
+                self.add(client, self.product, variant_id=self.variant.pk)
+                self.add(client, self.product, variant_id=self.second_variant.pk)
+                self.add(client, self.product, variant_id=self.variant.pk)
+                items = self.cart_items(client)
+                self.assertEqual(len(items), 2)
+                self.assertContains(client.get(reverse("shop:cart")), "Framed")
+                self.assertEqual(sorted(str(item["total_price"]) for item in items), ["25.00", "9.00"])
+                with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+                     patch("shop.views.stripe.checkout.Session.create") as create_session:
+                    create_session.return_value.url = "https://checkout.example.test/"
+                    response = client.post(reverse("shop:create_checkout_session"))
+                    self.assertEqual(response.status_code, 302)
+                    prices = sorted(
+                        (line["price_data"]["unit_amount"], line["quantity"])
+                        for line in create_session.call_args.kwargs["line_items"]
+                    )
+                    self.assertEqual(prices, [(900, 1), (1250, 2)])
+
+    def test_invalid_variant_and_quantity_do_not_mutate_carts(self):
+        for user in (None, self.user):
+            for data in (
+                {},
+                {"variant_id": "abc"},
+                {"variant_id": self.variant.pk, "quantity": "0"},
+                {"variant_id": self.variant.pk, "quantity": "-1"},
+                {"variant_id": self.variant.pk, "quantity": "1.5"},
+                {"variant_id": self.variant.pk, "quantity": "999999999"},
+                {"variant_id": self.variant.pk, "quantity": "not-a-number"},
+            ):
+                with self.subTest(user=user, data=data):
+                    client = Client()
+                    if user:
+                        client.force_login(user)
+                    response = self.add(client, self.product, **data)
+                    self.assertEqual(response.status_code, 302)
+                    self.assertTrue(list(response.wsgi_request._messages))
+                    self.assertEqual(self.cart_items(client), [])
+            client = Client()
+            if user:
+                client.force_login(user)
+            response = self.add(client, self.plain, variant_id=self.variant.pk)
+            self.assertTrue(list(response.wsgi_request._messages))
+            self.assertEqual(self.cart_items(client), [])
+
+    def test_update_rejects_bad_quantities_and_stock_overflow(self):
+        for user in (None, self.user):
+            client = Client()
+            if user:
+                client.force_login(user)
+            self.add(client, self.product, variant_id=self.variant.pk)
+            item_id = self.cart_items(client)[0]["id"]
+            for quantity in ("", "abc", "-1", "0", "1.5", "4", "999999999"):
+                with self.subTest(user=user, quantity=quantity):
+                    response = client.post(
+                        reverse("shop:update_cart_item", args=[item_id]), {"quantity": quantity}
+                    )
+                    self.assertEqual(response.status_code, 302)
+                    self.assertTrue(list(response.wsgi_request._messages))
+                    self.assertEqual(self.cart_items(client)[0]["quantity"], 1)
+            client.post(reverse("shop:update_cart_item", args=[item_id]), {"quantity": "3"})
+            self.assertEqual(self.cart_items(client)[0]["quantity"], 3)
+            client.post(reverse("shop:remove_from_cart", args=[item_id]))
+            self.assertEqual(self.cart_items(client), [])
+
+    def test_checkout_revalidates_availability_and_stock(self):
+        for user in (None, self.user):
+            for state in ("product-retired", "variant-deleted", "stock-reduced"):
+                with self.subTest(user=user, state=state):
+                    client = Client()
+                    if user:
+                        client.force_login(user)
+                    variant = ProductVariant.objects.create(
+                        product=self.product, name=f"{user}-{state}", stock=3
+                    )
+                    self.add(client, self.product, variant_id=variant.pk, quantity="2")
+                    if state == "product-retired":
+                        Product.objects.filter(pk=self.product.pk).update(is_active=False)
+                    elif state == "variant-deleted":
+                        variant.delete()
+                    else:
+                        ProductVariant.objects.filter(pk=variant.pk).update(stock=1)
+                    with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+                         patch("shop.views.stripe.checkout.Session.create") as create_session:
+                        response = client.post(reverse("shop:create_checkout_session"), follow=True)
+                        self.assertContains(response, "available")
+                        create_session.assert_not_called()
+                    Product.objects.filter(pk=self.product.pk).update(is_active=True)
+                    if user:
+                        Cart.objects.filter(user=user).delete()
+                    ProductVariant.objects.filter(pk=variant.pk).delete()
+
+    def test_guest_legacy_prices_are_not_trusted(self):
+        session = self.client.session
+        session["cart"] = {
+            str(self.plain.pk): {"title": "Tampered", "price": "0.01", "quantity": 2}
+        }
+        session.save()
+        response = self.client.get(reverse("shop:cart"))
+        self.assertContains(response, "6.50")
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create_session:
+            create_session.return_value.url = "https://checkout.example.test/"
+            self.client.post(reverse("shop:create_checkout_session"))
+            line = create_session.call_args.kwargs["line_items"][0]
+            self.assertEqual(line["price_data"]["unit_amount"], 325)
+            self.assertEqual(line["price_data"]["product_data"]["name"], self.plain.title)
+
+    def test_user_cannot_modify_another_users_cart_item(self):
+        cart = Cart.objects.create(user=self.other_user)
+        item = CartItem.objects.create(cart=cart, product=self.plain, quantity=1)
+        self.client.force_login(self.user)
+        for name in ("shop:update_cart_item", "shop:remove_from_cart"):
+            self.assertEqual(
+                self.client.post(reverse(name, args=[item.pk]), {"quantity": 2}).status_code,
+                404,
+            )
+        item.refresh_from_db()
+        self.assertEqual(item.quantity, 1)
