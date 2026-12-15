@@ -305,6 +305,25 @@ Coverage was **1,184/1,667 statements (71.0%)**, **387/621 branches (62.3%)** an
 | Usability | Invalid edits retain values and render field errors without redirecting. | Manual browser and accessibility checks remain outstanding. |
 | Test-driven development | Failing tests were committed before the implementation, then focused and full suites passed. | This is evidence for Task 004 only, not the entire project. |
 
+### Task 005: product variant management (2026-12-15)
+
+The isolated SQLite baseline passed **84/84** tests in 61.086 s. The first test-first run ([`d09e170`](https://github.com/kimpiffy/piffyart/commit/d09e170)) had **one failure and 23 errors**: add/edit templates were missing, duplicate names raised an integrity error, and an adjustment yielding a negative final price was accepted. Some subcase errors were consequences of earlier invalid submissions remaining in the same test. A further test-first run ([`cee2add`](https://github.com/kimpiffy/piffyart/commit/cee2add)) had **one failure and one error**: lowering a product price could make a variant's final price negative, and a duplicate detected at save raised an integrity error. Additional security and defensive checks are in [`ab503c5`](https://github.com/kimpiffy/piffyart/commit/ab503c5).
+
+Implementation [`c563cd8`](https://github.com/kimpiffy/piffyart/commit/c563cd8) reuses the existing variant form template, validates names and nonnegative final prices, and reports duplicate names including a save-time uniqueness conflict. Negative adjustments are permitted when the resulting price is at least zero. Product price edits that would make an existing variant's final price negative are rejected. Django's form validation enforces required values, decimal precision and nonnegative whole-number stock. Invalid requests retain bound values and errors without saving. Deleting a variant leaves existing order product and quantity records intact.
+
+The focused variant, product-form and management-security suite passed **27/27**; `makemigrations --check --dry-run` found no changes. The complete coverage run passed **92/92** in 47.568 s. Coverage: **1,231/1,687 statements (73.0%)**, **408/635 branches (64.3%)**, **70.6% combined**. Tests ran in a tracked-tree snapshot with `config.test_settings`, in-memory SQLite and temporary media, using the existing virtual environment; production data and Cloudinary were not accessed. Migrations and subprocesses are excluded from coverage.
+
+| Assessment area | Evidence | Limitation |
+|---|---|---|
+| CRUD functionality | Staff tests create, view, edit and delete variants through management, including the product list of variants. | No manual browser or device testing. |
+| Validation | Required and whitespace names, stock, price precision, duplicate names, negative final prices, and product price changes are checked; zero stock and zero final price work. | No database-level constraint enforces the final-price rule outside these management forms. |
+| Defensive programming | Invalid submissions leave records unchanged; a simulated stale duplicate check is handled atomically and unrelated integrity errors propagate. | Actual concurrent PostgreSQL behavior and concurrent product/variant price edits were not tested. |
+| Security | Anonymous and nonstaff access is rejected; missing CSRF tokens are rejected, a valid staff CSRF submission succeeds, and deletion requires POST. | No live deployment security testing. |
+| Usability | Existing management styling/template is reused; bound input and field errors are displayed. | Visual and accessibility behavior was not manually verified. |
+| Test-driven development | Red tests were committed before the implementation, followed by focused and full green runs. | Coverage is not a guarantee of all behaviors. |
+
+**Historical order limitation:** `OrderItem` stores a product and quantity, not a variant, variant name or sale-price snapshot. Existing order records therefore survive deletion, but variant-specific history was never captured and cannot be reconstructed by this task; later product edits can also change the displayed product title. The cart and checkout do not persist variant selections, and Task 006 cart validation was not implemented. No deployment or push was performed.
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
