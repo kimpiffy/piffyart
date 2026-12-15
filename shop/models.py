@@ -117,11 +117,32 @@ class CartItem(models.Model):
         on_delete=models.CASCADE
     )
     product = models.ForeignKey(Product, on_delete=models.CASCADE)
+    variant = models.ForeignKey(
+        ProductVariant, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    variant_selected = models.BooleanField(default=False)
     quantity = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(variant__isnull=True) | models.Q(variant_selected=True),
+                name="cart_variant_selection_marked",
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.variant_id:
+            self.variant_selected = True
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None and {"variant", "variant_id"} & set(update_fields):
+                kwargs["update_fields"] = set(update_fields) | {"variant_selected"}
+        super().save(*args, **kwargs)
 
     @property
     def total_price(self):
-        return self.product.price * self.quantity
+        price = self.variant.final_price if self.variant_id else self.product.price
+        return price * self.quantity
 
 # ============================
 # ORDER

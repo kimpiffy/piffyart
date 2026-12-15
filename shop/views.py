@@ -3,7 +3,7 @@ import json
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse, HttpResponse, Http404
 from accounts.decorators import staff_required
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
@@ -17,6 +17,7 @@ import stripe
 
 from config import settings
 from pages.seo import build_seo, build_project_seo_title
+from shop.cart import MAX_ID, MAX_QUANTITY, cart_items, cart_total, item_error, positive_integer
 from shop.forms import CategoryForm, ProductForm, VariantForm
 
 from django.views.decorators.http import require_POST
@@ -107,40 +108,55 @@ def product_detail(request, slug):
 # ADD TO CART (GUEST + LOGGED-IN)
 # ===========================================================
 
+@require_POST
 def add_to_cart(request, product_id):
     product = get_object_or_404(Product, id=product_id, is_active=True)
+    variant_value = request.POST.get("variant_id", "")
+    variant_id = positive_integer(variant_value, MAX_ID) if variant_value else None
+    variant = ProductVariant.objects.filter(pk=variant_id, product=product).first() if variant_id else None
+    quantity = positive_integer(request.POST.get("quantity", "1"), MAX_QUANTITY)
+    if variant_value and not variant:
+        error = "Please select a valid variant for this product."
+    else:
+        error = item_error(product, variant, bool(variant_value), quantity)
+    existing = cart_items(request)
+    matching = [
+        item for item in existing
+        if item.get("product") and item["product"].pk == product.pk
+        and (item["variant"].pk if item["variant"] else None) == variant_id
+    ]
+    if not error and any(item["error"] for item in matching):
+        error = "Please resolve the unavailable item in your cart first."
+    if not error and sum(item["quantity"] for item in matching) + quantity > (
+        variant.stock if variant else product.stock
+    ):
+        error = "The requested quantity is not available in stock."
+    if error:
+        messages.error(request, error)
+        return redirect("shop:product_detail", slug=product.slug)
 
-    # LOGGED-IN USER
     if request.user.is_authenticated:
         cart, _ = Cart.objects.get_or_create(user=request.user)
-        item = CartItem.objects.filter(cart=cart, product=product).first()
-
+        item = CartItem.objects.filter(cart__user=request.user, product=product, variant=variant).first()
         if item:
-            item.quantity += 1
-            item.save()
+            item.quantity += quantity
+            item.save(update_fields=["quantity"])
         else:
-            CartItem.objects.create(cart=cart, product=product, quantity=1)
-
-        messages.success(request, f"{product.title} added to cart.")
-        return redirect(request.META.get("HTTP_REFERER", "shop:shop_index"))
-
-    # GUEST USER - SESSION CART
-    cart = get_session_cart(request)
-
-    pid = str(product.id)
-
-    if pid in cart:
-        cart[pid]["quantity"] += 1
+            CartItem.objects.create(
+                cart=cart, product=product, variant=variant,
+                variant_selected=bool(variant), quantity=quantity,
+            )
     else:
-        cart[pid] = {
-            "title": product.title,
-            "price": float(product.price),
-            "quantity": 1,
-        }
-
-    save_session_cart(request, cart)
+        cart = get_session_cart(request)
+        if not isinstance(cart, dict):
+            messages.error(request, "Cart data is invalid. Please contact the site owner.")
+            return redirect("shop:cart")
+        key = f"{product.pk}-{variant.pk}" if variant else str(product.pk)
+        previous = positive_integer(cart[key].get("quantity"), MAX_QUANTITY) if key in cart else 0
+        cart[key] = {"quantity": previous + quantity}
+        save_session_cart(request, cart)
     messages.success(request, f"{product.title} added to cart.")
-    return redirect(request.META.get("HTTP_REFERER", "shop:shop_index"))
+    return redirect("shop:product_detail", slug=product.slug)
 
 
 # ===========================================================
@@ -199,64 +215,10 @@ def cancel(request):
 # ===========================================================
 
 def cart_view(request):
-    # LOGGED-IN
-    if request.user.is_authenticated:
-        cart, _ = Cart.objects.get_or_create(user=request.user)
-        items = []
-        total = 0
-
-        for item in cart.items.all():
-            image_url = None
-            if item.product.images.exists():
-                image_url = item.product.images.first().image.url
-
-            items.append({
-                "id": item.id,
-                "title": item.product.title,
-                "product": item.product,
-                "quantity": item.quantity,
-                "total_price": item.total_price,
-                "image_url": image_url,
-            })
-            total += item.total_price
-
-        return render(request, "shop/cart.html", {
-            "cart": cart,
-            "items": items,
-            "total": total,
-            "seo": build_seo(
-                request,
-                title="Cart | Kim Piffy",
-                description="Shopping cart",
-                robots="noindex, nofollow",
-            ),
-        })
-
-    # GUEST
-    cart = get_session_cart(request)
-    items = []
-    total = 0
-
-    for pid, data in cart.items():
-        product = Product.objects.filter(id=int(pid)).first()
-        image_url = None
-        if product and product.images.exists():
-            image_url = product.images.first().image.url
-
-        total += data["price"] * data["quantity"]
-        items.append({
-            "id": int(pid),
-            "title": product.title if product else data.get("title", "Product"),
-            "product": product,
-            "quantity": data["quantity"],
-            "total_price": data["price"] * data["quantity"],
-            "image_url": image_url,
-        })
-
+    items = cart_items(request)
     return render(request, "shop/cart.html", {
-        "cart": cart,
         "items": items,
-        "total": total,
+        "total": cart_total(items),
         "seo": build_seo(
             request,
             title="Cart | Kim Piffy",
@@ -270,22 +232,19 @@ def cart_view(request):
 # REMOVE FROM CART (GUEST + USER)
 # ===========================================================
 
+@require_POST
 def remove_from_cart(request, item_id):
-    # LOGGED-IN
     if request.user.is_authenticated:
-        item = get_object_or_404(CartItem, id=item_id, cart__user=request.user)
+        item = get_object_or_404(
+            CartItem, pk=positive_integer(item_id, MAX_ID), cart__user=request.user
+        )
         item.delete()
-        messages.success(request, "Item removed.")
-        return redirect("shop:cart")
-
-    # GUEST
-    cart = get_session_cart(request)
-    pid = str(item_id)
-
-    if pid in cart:
-        del cart[pid]
-
-    save_session_cart(request, cart)
+    else:
+        cart = get_session_cart(request)
+        if not isinstance(cart, dict) or item_id not in cart:
+            raise Http404
+        del cart[item_id]
+        save_session_cart(request, cart)
     messages.success(request, "Item removed.")
     return redirect("shop:cart")
 
@@ -294,32 +253,49 @@ def remove_from_cart(request, item_id):
 # UPDATE CART (GUEST + USER)
 # ===========================================================
 
+@require_POST
 def update_cart_item(request, item_id):
-    # LOGGED-IN
     if request.user.is_authenticated:
-        item = get_object_or_404(CartItem, id=item_id, cart__user=request.user)
-        qty = int(request.POST.get("quantity", 1))
-
-        if qty > 0:
-            item.quantity = qty
-            item.save()
-        else:
-            item.delete()
-
+        record = get_object_or_404(
+            CartItem, pk=positive_integer(item_id, MAX_ID), cart__user=request.user
+        )
+    else:
+        cart = get_session_cart(request)
+        if not isinstance(cart, dict) or item_id not in cart:
+            raise Http404
+        record = None
+    items = cart_items(request)
+    item = next((entry for entry in items if entry["id"] == item_id), None)
+    if item is None:
+        raise Http404
+    quantity = positive_integer(request.POST.get("quantity"), MAX_QUANTITY)
+    variant = item["variant"]
+    selected = (record.variant_selected or record.variant_id is not None) if record else "-" in item_id
+    error = item_error(item["product"], variant, selected, quantity)
+    if not error:
+        others = [
+            other for other in items
+            if other["id"] != item_id
+            and other.get("product") and other["product"].pk == item["product"].pk
+            and (other["variant"].pk if other["variant"] else None) == (variant.pk if variant else None)
+        ]
+        other_quantities = [positive_integer(other["quantity"], MAX_QUANTITY) for other in others]
+        if any(value is None for value in other_quantities):
+            error = "Please resolve the invalid quantity in your cart first."
+        elif quantity + sum(value for value in other_quantities if value is not None) > (
+            variant.stock if variant else item["product"].stock
+        ):
+            error = "The requested quantity is not available in stock."
+    if error:
+        messages.error(request, error)
         return redirect("shop:cart")
-
-    # GUEST
-    cart = get_session_cart(request)
-    pid = str(item_id)
-    qty = int(request.POST.get("quantity", 1))
-
-    if pid in cart:
-        if qty > 0:
-            cart[pid]["quantity"] = qty
-        else:
-            del cart[pid]
-
-    save_session_cart(request, cart)
+    if record:
+        record.quantity = quantity
+        record.save(update_fields=["quantity"])
+    else:
+        cart[item_id]["quantity"] = quantity
+        save_session_cart(request, cart)
+    messages.success(request, "Cart updated.")
     return redirect("shop:cart")
 
 
@@ -327,10 +303,8 @@ def update_cart_item(request, item_id):
 # STRIPE CHECKOUT SESSION (GUEST + USER)
 # ===========================================================
 
+@require_POST
 def create_checkout_session(request):
-    if request.method != "POST":
-        return redirect("shop:cart")
-
     if not getattr(settings, "STRIPE_SECRET_KEY", None):
         messages.error(
             request,
@@ -341,51 +315,27 @@ def create_checkout_session(request):
 
     stripe.api_key = settings.STRIPE_SECRET_KEY
 
-    # GET ITEMS
-    if request.user.is_authenticated:
-        cart, _ = Cart.objects.get_or_create(user=request.user)
-        cart_items = cart.items.all()
-    else:
-        cart_items = request.session.get("cart", {})
-
-    if not cart_items:
+    items = cart_items(request)
+    if not items:
         messages.error(request, "Your cart is empty.")
         return redirect("shop:cart")
-
-    if request.user.is_authenticated:
-        unavailable = cart_items.filter(product__is_active=False).exists()
-    else:
-        unavailable = Product.objects.filter(
-            pk__in=cart_items, is_active=True
-        ).count() != len(cart_items)
-    if unavailable:
-        messages.error(request, "An item in your cart is no longer available. Please remove it before checkout.")
+    if any(item["error"] for item in items):
+        messages.error(request, "An item in your cart is no longer available or has an invalid quantity. Please review it before checkout.")
         return redirect("shop:cart")
 
-    # BUILD LINE ITEMS
     line_items = []
-
-    if request.user.is_authenticated:
-        for item in cart_items:
-            line_items.append({
-                "price_data": {
-                    "currency": "gbp",
-                    "product_data": {"name": item.product.title},
-                    "unit_amount": int(item.product.price * 100),
-                },
-                "quantity": item.quantity,
-            })
-    else:
-        # SESSION CART
-        for pid, data in cart_items.items():
-            line_items.append({
-                "price_data": {
-                    "currency": "gbp",
-                    "product_data": {"name": data["title"]},
-                    "unit_amount": int(float(data["price"]) * 100),
-                },
-                "quantity": data["quantity"],
-            })
+    for item in items:
+        product_data = {"name": item["product"].title}
+        if item["variant"]:
+            product_data["description"] = item["variant"].name
+        line_items.append({
+            "price_data": {
+                "currency": "gbp",
+                "product_data": product_data,
+                "unit_amount": int(item["unit_price"] * 100),
+            },
+            "quantity": item["quantity"],
+        })
 
     # METADATA
     metadata = {}

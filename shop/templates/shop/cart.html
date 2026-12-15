@@ -33,26 +33,33 @@
                                 <img class="cart-product-thumb" src="{{ item.product.images.first.image.url }}" alt="{{ item.product.title }}">
                             {% endif %}
                             <span class="cart-product-name">{{ item.product.title|default:item.title }}</span>
+                            {% if item.variant %}<span>{{ item.variant.name }}</span>{% endif %}
+                            {% if item.error %}<span role="alert">{{ item.error }}</span>{% endif %}
                         </div>
                     </td>
 
                     <td>
+                        {% if item.id %}
                         <form id="update-form-{{ item.id }}" method="POST" action="{% url 'shop:update_cart_item' item.id %}" class="cart-qty-form">
                             {% csrf_token %}
                             <div class="cart-qty-wrap">
                                 <input type="number" name="quantity" value="{{ item.quantity }}" min="1" class="cart-qty-input">
                             </div>
                         </form>
+                        {% endif %}
                     </td>
 
-                    <td class="cart-line-total">£{{ item.total_price }}</td>
+                    <td class="cart-line-total">{% if item.total_price is not None %}£{{ item.total_price }}{% else %}Unavailable{% endif %}</td>
 
                     <td class="cart-action-cell">
                         <div class="cart-action-group">
+                            {% if item.id %}
                             <button type="submit" form="update-form-{{ item.id }}" class="cart-update-btn">Update</button>
-                            <a href="{% url 'shop:remove_from_cart' item.id %}" class="cart-remove-btn">
-                                Remove
-                            </a>
+                            <form method="POST" action="{% url 'shop:remove_from_cart' item.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="cart-remove-btn">Remove</button>
+                            </form>
+                            {% endif %}
                         </div>
                     </td>
                 </tr>
