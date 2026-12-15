@@ -18,7 +18,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import InMemoryStorage
 from django.core.management import call_command, CommandError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -1465,3 +1465,27 @@ class VariantManagementTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "already exists")
         self.assertEqual(list(ProductVariant.objects.order_by("pk").values()), before)
+
+    def test_unrelated_integrity_errors_are_not_hidden(self):
+        before = list(ProductVariant.objects.order_by("pk").values())
+        with patch.object(ProductVariant, "save", side_effect=IntegrityError("unexpected")):
+            with self.assertRaisesMessage(IntegrityError, "unexpected"):
+                self.client.post(
+                    self.add_url, {"name": "New", "stock": "1", "price_adjust": "0"}
+                )
+        self.assertEqual(list(ProductVariant.objects.order_by("pk").values()), before)
+
+    def test_staff_can_submit_with_csrf_and_keep_existing_name(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        response = client.get(self.edit_url)
+        self.assertEqual(response.status_code, 200)
+        token = client.cookies["csrftoken"].value
+        response = client.post(
+            self.edit_url,
+            {"name": "Large", "stock": "0", "price_adjust": "-12.00"},
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.variant.refresh_from_db()
+        self.assertEqual((self.variant.stock, str(self.variant.final_price)), (0, "0.00"))
