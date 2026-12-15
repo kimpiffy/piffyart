@@ -1764,3 +1764,42 @@ class CartValidationTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.cart_items(client), [])
+
+    def test_existing_cart_survives_variant_migration(self):
+        script = """
+import sys
+from pathlib import Path
+from django.conf import settings
+settings.DATABASES["default"]["NAME"] = str(Path(sys.argv[1]) / "upgrade.sqlite3")
+settings.MEDIA_ROOT = Path(sys.argv[1]) / "media"
+import django
+django.setup()
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+before = [("shop", "0022_product_is_active_alter_orderitem_product")]
+executor = MigrationExecutor(connection)
+executor.migrate(before)
+apps = executor.loader.project_state(before).apps
+user = apps.get_model("auth", "User").objects.create(username="cart-migration")
+category = apps.get_model("shop", "Category").objects.create(name="Cart migration")
+product = apps.get_model("shop", "Product").objects.create(
+    title="Cart migration", slug="cart-migration", category=category, price="5.00"
+)
+cart = apps.get_model("shop", "Cart").objects.create(user=user)
+item = apps.get_model("shop", "CartItem").objects.create(cart=cart, product=product, quantity=2)
+after = [("shop", "0023_cartitem_variant_cartitem_variant_selected_and_more")]
+executor = MigrationExecutor(connection)
+executor.migrate(after)
+apps = executor.loader.project_state(after).apps
+item = apps.get_model("shop", "CartItem").objects.get(pk=item.pk)
+assert (item.cart_id, item.product_id, item.quantity, item.variant_id, item.variant_selected) == (
+    cart.pk, product.pk, 2, None, False
+)
+"""
+        with tempfile.TemporaryDirectory() as root:
+            result = subprocess.run(
+                [sys.executable, "-c", script, root],
+                capture_output=True, text=True,
+                env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.test_settings"},
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
