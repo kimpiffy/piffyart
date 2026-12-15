@@ -1436,3 +1436,32 @@ class VariantManagementTests(TestCase):
             self.assertEqual(client.post(url, data).status_code, 403)
             self.assertEqual(list(ProductVariant.objects.order_by("pk").values()), before)
         self.assertEqual(client.get(self.delete_url).status_code, 405)
+
+    def test_product_price_change_cannot_make_variant_price_negative(self):
+        self.variant.price_adjust = "-10.00"
+        self.variant.save()
+        response = self.client.post(
+            reverse("shop:edit_product", args=[self.product.pk]),
+            {
+                "title": self.product.title,
+                "category": self.category.pk,
+                "price": "9.99",
+                "stock": self.product.stock,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "variant")
+        self.product.refresh_from_db()
+        self.variant.refresh_from_db()
+        self.assertEqual(str(self.product.price), "12.00")
+        self.assertEqual(str(self.variant.price_adjust), "-10.00")
+
+    def test_duplicate_detected_at_save_is_reported_without_mutation(self):
+        before = list(ProductVariant.objects.order_by("pk").values())
+        with patch("shop.forms.VariantForm.clean_name", return_value="Large", create=True):
+            response = self.client.post(
+                self.add_url, {"name": "Large", "stock": "1", "price_adjust": "0"}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "already exists")
+        self.assertEqual(list(ProductVariant.objects.order_by("pk").values()), before)
