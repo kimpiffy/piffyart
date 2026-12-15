@@ -1681,3 +1681,74 @@ class CartValidationTests(TestCase):
             )
         item.refresh_from_db()
         self.assertEqual(item.quantity, 1)
+
+    def test_removed_variant_cannot_become_base_product_in_database_cart(self):
+        only = ProductVariant.objects.create(
+            product=self.plain, name="Only option", stock=2
+        )
+        cart = Cart.objects.create(user=self.user)
+        item = CartItem.objects.create(cart=cart, product=self.plain, variant=only)
+        only.delete()
+        item.refresh_from_db()
+        self.assertIsNone(item.variant_id)
+        self.client.force_login(self.user)
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create_session:
+            create_session.return_value.url = "https://checkout.example.test/"
+            response = self.client.post(reverse("shop:create_checkout_session"))
+            create_session.assert_not_called()
+            self.assertContains(self.client.get(response.url), "no longer available")
+        self.assertTrue(CartItem.objects.filter(pk=item.pk).exists())
+
+    def test_duplicate_database_lines_cannot_exceed_combined_stock(self):
+        cart = Cart.objects.create(user=self.user)
+        for _ in range(2):
+            CartItem.objects.create(cart=cart, product=self.plain, quantity=2)
+        self.client.force_login(self.user)
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create_session:
+            response = self.client.post(reverse("shop:create_checkout_session"), follow=True)
+            self.assertContains(response, "not available in stock")
+            create_session.assert_not_called()
+
+    def test_mismatched_and_malformed_guest_entries_are_blocked(self):
+        for key, quantity in (
+            (f"{self.plain.pk}-{self.variant.pk}", 1),
+            (str(self.plain.pk), "-2"),
+            (str(self.plain.pk), "999999999999999999999999"),
+        ):
+            with self.subTest(key=key, quantity=quantity):
+                session = self.client.session
+                session["cart"] = {key: {"quantity": quantity}}
+                session.save()
+                with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+                     patch("shop.views.stripe.checkout.Session.create") as create_session:
+                    response = self.client.post(reverse("shop:create_checkout_session"), follow=True)
+                    self.assertContains(response, "invalid quantity")
+                    create_session.assert_not_called()
+
+    def test_cart_and_checkout_use_current_prices_not_old_session_prices(self):
+        self.add(self.client, self.product, variant_id=self.variant.pk)
+        Product.objects.filter(pk=self.product.pk).update(price="15.00")
+        ProductVariant.objects.filter(pk=self.variant.pk).update(price_adjust="3.00")
+        self.assertContains(self.client.get(reverse("shop:cart")), "18.00")
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create_session:
+            create_session.return_value.url = "https://checkout.example.test/"
+            self.client.post(reverse("shop:create_checkout_session"))
+            self.assertEqual(create_session.call_args.kwargs["line_items"][0]["price_data"]["unit_amount"], 1800)
+
+    def test_csrf_protected_guest_can_add_and_remove(self):
+        client = Client(enforce_csrf_checks=True)
+        client.get(reverse("shop:product_detail", args=[self.plain.slug]))
+        token = client.cookies["csrftoken"].value
+        response = client.post(
+            reverse("shop:add_to_cart", args=[self.plain.pk]), HTTP_X_CSRFTOKEN=token
+        )
+        self.assertEqual(response.status_code, 302)
+        item = self.cart_items(client)[0]
+        response = client.post(
+            reverse("shop:remove_from_cart", args=[item["id"]]), HTTP_X_CSRFTOKEN=token
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.cart_items(client), [])
