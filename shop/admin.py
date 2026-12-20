@@ -1,9 +1,33 @@
 from django.contrib import admin
+from .forms import StockSafeModelForm
 from .models import Product, Category, ProductImage, ProductVariant
 
 
+class ProductAdminForm(StockSafeModelForm):
+    class Meta:
+        model = Product
+        fields = "__all__"
+
+
+class VariantAdminForm(StockSafeModelForm):
+    class Meta:
+        model = ProductVariant
+        fields = "__all__"
+
+
+class StockSafeAdmin(admin.ModelAdmin):
+    def get_object(self, request, object_id, from_field=None):
+        instance = super().get_object(request, object_id, from_field)
+        if instance is not None and request.method == "POST":
+            if isinstance(instance, ProductVariant):
+                Product.objects.select_for_update().get(pk=instance.product_id)
+            instance = self.model.objects.select_for_update().get(pk=instance.pk)
+        return instance
+
+
 @admin.register(Product)
-class ProductAdmin(admin.ModelAdmin):
+class ProductAdmin(StockSafeAdmin):
+    form = ProductAdminForm
     list_display = ('title', 'category', 'price', 'stock', 'featured')
     prepopulated_fields = {'slug': ('title',)}
     search_fields = ('title', 'description')
@@ -22,5 +46,6 @@ class ProductImageAdmin(admin.ModelAdmin):
 
 
 @admin.register(ProductVariant)
-class ProductVariantAdmin(admin.ModelAdmin):
+class ProductVariantAdmin(StockSafeAdmin):
+    form = VariantAdminForm
     list_display = ('product', 'name', 'stock', 'price_adjust')

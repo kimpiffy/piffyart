@@ -1838,7 +1838,8 @@ class StockManagementConcurrencyTests(TestCase):
                             "shop:edit_variant" if variant else "shop:edit_product",
                             args=[variant.pk if variant else product.pk],
                         )
-                    self.assertEqual(self.client.get(url).status_code, 200)
+                    form_response = self.client.get(url)
+                    self.assertContains(form_response, 'name="stock_at_load"')
                     buyer = Client()
                     buyer.post(reverse("shop:add_to_cart", args=[product.pk]), {
                         "quantity": 1, **({"variant_id": variant.pk} if variant else {}),
@@ -1860,6 +1861,10 @@ class StockManagementConcurrencyTests(TestCase):
                     self.assertContains(response, "Stock changed")
                     (variant or product).refresh_from_db()
                     self.assertEqual((variant or product).stock, 0)
+                    data["stock_at_load"] = "0"
+                    data["stock"] = "0"
+                    response = self.client.post(url, data)
+                    self.assertEqual(response.status_code, 302)
 
 
 @override_settings(
@@ -2423,6 +2428,7 @@ class ProductFormValidationTests(TestCase):
             "description": "Keep this description",
             "price": "12.50",
             "stock": "2",
+            "stock_at_load": "3",
             "featured": "on",
         }
 
@@ -2761,7 +2767,7 @@ class VariantManagementTests(TestCase):
         self.assertContains(response, "Large")
         self.assertContains(response, self.edit_url)
         response = self.client.post(
-            self.edit_url, {"name": "Framed", "stock": "7", "price_adjust": "1.25"}
+            self.edit_url, {"name": "Framed", "stock": "7", "stock_at_load": "3", "price_adjust": "1.25"}
         )
         self.assertRedirects(response, reverse("shop:edit_product", args=[self.product.pk]))
         self.variant.refresh_from_db()
@@ -2895,7 +2901,7 @@ class VariantManagementTests(TestCase):
         token = client.cookies["csrftoken"].value
         response = client.post(
             self.edit_url,
-            {"name": "Large", "stock": "0", "price_adjust": "-12.00"},
+            {"name": "Large", "stock": "0", "stock_at_load": "3", "price_adjust": "-12.00"},
             HTTP_X_CSRFTOKEN=token,
         )
         self.assertEqual(response.status_code, 302)

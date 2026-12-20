@@ -5,7 +5,28 @@ from .models import Product, ProductImage, Category, ProductVariant
 # ============================
 # PRODUCT FORM
 # ============================
-class ProductForm(forms.ModelForm):
+class StockSafeModelForm(forms.ModelForm):
+    stock_at_load = forms.IntegerField(min_value=0, widget=forms.HiddenInput, required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields["stock_at_load"].required = True
+            self.initial["stock_at_load"] = self.instance.stock
+        else:
+            self.fields.pop("stock_at_load", None)
+
+    def clean(self):
+        cleaned = super().clean()
+        if (
+            self.instance.pk and "stock_at_load" in cleaned
+            and cleaned["stock_at_load"] != self.instance.stock
+        ):
+            self.add_error("stock", "Stock changed since this form was opened. Reload and try again.")
+        return cleaned
+
+
+class ProductForm(StockSafeModelForm):
     SLUG_CONFLICT_MESSAGE = "A product with this URL already exists."
 
     class Meta:
@@ -86,7 +107,7 @@ class CategoryForm(forms.ModelForm):
 # ============================
 # VARIANT FORM
 # ============================
-class VariantForm(forms.ModelForm):
+class VariantForm(StockSafeModelForm):
     NAME_CONFLICT_MESSAGE = "A variant with this name already exists for this product."
 
     class Meta:

@@ -440,8 +440,9 @@ def add_product(request):
 
 
 @staff_required
+@transaction.atomic
 def edit_product(request, pk):
-    product = get_object_or_404(Product, pk=pk)
+    product = get_object_or_404(Product.objects.select_for_update(), pk=pk)
 
     if request.method == "POST":
         form = ProductForm(request.POST, instance=product)
@@ -624,8 +625,9 @@ def _save_variant_form(form):
 
 
 @staff_required
+@transaction.atomic
 def add_variant(request, product_id):
-    product = get_object_or_404(Product, pk=product_id)
+    product = get_object_or_404(Product.objects.select_for_update(), pk=product_id)
 
     if request.method == "POST":
         form = VariantForm(request.POST, instance=ProductVariant(product=product))
@@ -643,9 +645,14 @@ def add_variant(request, product_id):
 
 
 @staff_required
+@transaction.atomic
 def edit_variant(request, variant_id):
-    variant = get_object_or_404(ProductVariant, pk=variant_id)
-    product = variant.product
+    product_id = get_object_or_404(ProductVariant.objects.only("product_id"), pk=variant_id).product_id
+    product = get_object_or_404(Product.objects.select_for_update(), pk=product_id)
+    variant = get_object_or_404(
+        ProductVariant.objects.select_for_update(), pk=variant_id, product=product
+    )
+    variant.product = product
 
     if request.method == "POST":
         form = VariantForm(request.POST, instance=variant)
