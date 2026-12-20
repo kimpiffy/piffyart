@@ -19,9 +19,9 @@ from django.core import mail
 from django.core.files.base import ContentFile
 from django.core.files.storage import InMemoryStorage
 from django.core.management import call_command, CommandError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models.deletion import ProtectedError
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
@@ -1296,16 +1296,20 @@ class CheckoutCartClearanceTests(TestCase):
     def test_webhook_does_not_clear_a_cart_without_confirmation(self):
         cart = Cart.objects.create(user=self.user)
         item = CartItem.objects.create(cart=cart, product=self.product, quantity=2)
+        self.client.force_login(self.user)
+        self.checkout(self.client, "cs_webhook")
         event = {
             "type": "checkout.session.completed",
-            "data": {"object": {
-                "id": "cs_webhook", "metadata": {"user_id": self.user.pk},
-                "amount_total": 2000, "customer_details": {},
-            }},
+            "data": {"object": {"id": "cs_webhook"}},
+        }
+        checkout = {
+            "id": "cs_webhook", "payment_status": "paid", "mode": "payment",
+            "currency": "gbp", "amount_total": 2000, "customer_details": {},
         }
         with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "test-secret"), \
+             patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
              patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
-             patch("shop.views.stripe.checkout.Session.list_line_items", return_value={"data": []}):
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=checkout):
             response = self.client.post(
                 reverse("shop:stripe_webhook"), data="{}", content_type="application/json"
             )
@@ -1405,6 +1409,7 @@ class OrderConfirmationEmailTests(TestCase):
         checkout = checkout or self.checkout_data()
         snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id="cs_mail_fixture")
         event_data = dict(checkout)
+        event_data["id"] = "cs_mail_fixture"
         event_data["metadata"] = {"user_id": snapshot.user_id} if snapshot.user_id else {}
         event = {"type": event_type, "data": {"object": event_data}}
         with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"), \
@@ -1573,6 +1578,146 @@ class OrderConfirmationEmailTests(TestCase):
         self.assertEqual(json.loads(result.stdout), [
             "smtp.example.test", 2525, True, "studio@example.test",
         ])
+
+    def test_delivery_waits_for_order_transaction_commit(self):
+        self.prepare_checkout(authenticated=True)
+        event = {"type": "checkout.session.completed", "data": {"object": {"id": "cs_mail_fixture"}}}
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"), \
+             patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=self.checkout_data()), \
+             self.captureOnCommitCallbacks(execute=False) as callbacks:
+            response = self.client.post(reverse("shop:stripe_webhook"), data="{}", content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(len(callbacks), 1)
+        callbacks[0]()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(Order.objects.get(stripe_session_id="cs_mail_fixture").checkout_snapshot.email_status, "sent")
+
+    def test_paid_guest_order_also_drives_existing_modal_and_cart_clearance(self):
+        from types import SimpleNamespace
+
+        self.prepare_checkout()
+        self.assertEqual(self.notify().status_code, 200)
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve",
+                   return_value=SimpleNamespace(payment_status="paid")):
+            response = self.client.get(reverse("shop:success"), {"session_id": "cs_mail_fixture"})
+        self.assertContains(response, "Payment successful")
+        self.assertNotContains(response, 'class="cart-count-badge"')
+        self.assertEqual(self.client.get(reverse("shop:cart")).context["items"], [])
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_malformed_verified_payment_details_do_not_create_orders(self):
+        self.prepare_checkout(authenticated=True)
+        cases = (
+            {"id": "other-session"}, {"mode": "subscription"},
+            {"currency": "usd"}, {"amount_total": None}, {"amount_total": -1},
+        )
+        for changes in cases:
+            with self.subTest(changes=changes):
+                checkout = self.checkout_data()
+                checkout.update(changes)
+                self.assertEqual(self.notify(checkout).status_code, 503)
+                self.assertFalse(Order.objects.exists())
+                self.assertEqual(len(mail.outbox), 0)
+
+    def test_missing_product_does_not_send_partial_order(self):
+        self.prepare_checkout()
+        self.product.delete()
+        self.assertEqual(self.notify().status_code, 503)
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_backend_zero_delivery_count_is_recorded_as_failure(self):
+        self.prepare_checkout(authenticated=True)
+        with patch("django.core.mail.EmailMultiAlternatives.send", return_value=0), \
+             self.assertLogs("shop", level="ERROR"):
+            self.assertEqual(self.notify().status_code, 200)
+        self.assertEqual(Order.objects.get(stripe_session_id="cs_mail_fixture").checkout_snapshot.email_status, "failed")
+
+    def test_async_payment_success_can_follow_unpaid_completion(self):
+        self.prepare_checkout()
+        self.assertEqual(self.notify(self.checkout_data(payment_status="unpaid")).status_code, 200)
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(self.notify(event_type="checkout.session.async_payment_succeeded").status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_existing_order_survives_email_migration(self):
+        script = """
+import sys
+from pathlib import Path
+from django.conf import settings
+settings.DATABASES["default"]["NAME"] = str(Path(sys.argv[1]) / "upgrade.sqlite3")
+settings.MEDIA_ROOT = Path(sys.argv[1]) / "media"
+import django
+django.setup()
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+before = [("shop", "0024_cartitem_removed_quantity_checkoutcartsnapshot")]
+executor = MigrationExecutor(connection)
+executor.migrate(before)
+apps = executor.loader.project_state(before).apps
+user = apps.get_model("auth", "User").objects.create(username="email-migration")
+order = apps.get_model("shop", "Order").objects.create(
+    user=user, stripe_session_id="old-session", total_price="12.50"
+)
+after = [("shop", "0025_checkoutcartsnapshot_email_status_and_more")]
+executor = MigrationExecutor(connection)
+executor.migrate(after)
+apps = executor.loader.project_state(after).apps
+Order = apps.get_model("shop", "Order")
+preserved = Order.objects.get(pk=order.pk)
+assert preserved.user_id == user.pk and str(preserved.total_price) == "12.50"
+guest = Order.objects.create(user=None, stripe_session_id="guest", total_price="1.00")
+assert guest.user_id is None
+"""
+        with tempfile.TemporaryDirectory() as root:
+            result = subprocess.run(
+                [sys.executable, "-c", script, root],
+                capture_output=True, text=True,
+                env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.test_settings"},
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="studio@example.test",
+)
+class OrderConfirmationCommitTests(TransactionTestCase):
+    def test_delivery_runs_after_real_database_commit(self):
+        category = Category.objects.create(name="Commit fixture")
+        product = Product.objects.create(
+            title="Commit print", category=category, price="10.00", stock=10
+        )
+        CheckoutCartSnapshot.objects.create(
+            stripe_session_id="cs_commit_fixture",
+            lines=[{"product": product.pk, "variant": None, "quantity": 2}],
+        )
+        checkout = {
+            "id": "cs_commit_fixture", "payment_status": "paid",
+            "mode": "payment", "currency": "gbp", "amount_total": 2000,
+            "customer_details": {"email": "buyer@example.test"},
+        }
+        event = {"type": "checkout.session.completed", "data": {"object": {"id": checkout["id"]}}}
+
+        def verify_committed(*args, **kwargs):
+            self.assertFalse(connection.in_atomic_block)
+            self.assertEqual(Order.objects.get(stripe_session_id=checkout["id"]).items.count(), 1)
+            return 1
+
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"), \
+             patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=checkout), \
+             patch("django.core.mail.EmailMultiAlternatives.send", side_effect=verify_committed) as send:
+            response = self.client.post(reverse("shop:stripe_webhook"), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(send.call_count, 1)
+        self.assertEqual(CheckoutCartSnapshot.objects.get(stripe_session_id=checkout["id"]).email_status, "sent")
 
 
 class ContactMessageTests(TestCase):
