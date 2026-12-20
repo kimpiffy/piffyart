@@ -18,7 +18,7 @@ from config import settings
 from pages.seo import build_seo, build_project_seo_title
 from shop.cart import (
     MAX_ID, MAX_QUANTITY, cart_items, cart_total,
-    clear_purchased_cart, item_error, positive_integer,
+    clear_cart_snapshot, clear_purchased_cart, item_error, positive_integer,
 )
 from shop.forms import CategoryForm, ProductForm, VariantForm
 from shop.order_email import send_order_confirmation
@@ -820,6 +820,8 @@ def process_verified_checkout(session_id, checkout, event_type):
             snapshot.stock_lines.all().delete()
             snapshot.reservation_status = "paid"
         snapshot.save(update_fields=["order", "email_status", "reservation_status"])
+        if snapshot.user_id is not None:
+            clear_cart_snapshot(session_id, order, snapshot.user_id)
         transaction.on_commit(lambda: send_order_confirmation(snapshot.pk))
 
     return 200

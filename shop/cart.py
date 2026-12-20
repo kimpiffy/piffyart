@@ -152,6 +152,10 @@ def checkout_cart_lines(request, items):
 
 def clear_purchased_cart(request, session_id, order):
     user_id = request.user.pk if request.user.is_authenticated else None
+    clear_cart_snapshot(session_id, order, user_id, request.session if user_id is None else None)
+
+
+def clear_cart_snapshot(session_id, order, user_id, session=None):
     with transaction.atomic():
         snapshot = CheckoutCartSnapshot.objects.select_for_update().filter(
             stripe_session_id=session_id, user_id=user_id
@@ -178,7 +182,10 @@ def clear_purchased_cart(request, session_id, order):
             return
 
         if user_id is None:
-            cart = request.session.get("cart", {})
+            if session is None:
+                logger.warning("Cannot clear a guest cart without its browser session")
+                return
+            cart = session.get("cart", {})
             if not isinstance(cart, dict):
                 logger.warning("Cannot clear an invalid guest cart")
                 return
@@ -203,8 +210,8 @@ def clear_purchased_cart(request, session_id, order):
                 else:
                     data["quantity"] = quantity - amount
                     data["removed"] += amount
-            request.session["cart"] = cart
-            request.session.save()
+            session["cart"] = cart
+            session.save()
         else:
             records = []
             for line in sorted(snapshot.lines, key=lambda value: int(value["id"])):
