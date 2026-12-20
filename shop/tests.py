@@ -1462,6 +1462,58 @@ class OrderConfirmationEmailTests(TestCase):
     def test_authenticated_order_sends_complete_multipart_email(self):
         self.assert_complete_email(authenticated=True)
 
+    def test_purchase_details_survive_catalogue_edits_and_deletion(self):
+        variant = ProductVariant.objects.create(
+            product=self.product, name="Framed", stock=5, price_adjust="2.50"
+        )
+        self.client.post(
+            reverse("shop:add_to_cart", args=[self.product.pk]),
+            {"quantity": 2, "variant_id": variant.pk},
+        )
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create:
+            create.return_value.id = "cs_mail_fixture"
+            create.return_value.url = "https://checkout.example.test/"
+            self.client.post(reverse("shop:create_checkout_session"))
+        self.product.title = "Renamed"
+        self.product.price = "99.00"
+        self.product.save()
+        variant.name = "Changed"
+        variant.save()
+
+        checkout = self.checkout_data()
+        checkout["amount_total"] = 2500
+        self.assertEqual(self.notify(checkout).status_code, 200)
+        item = Order.objects.get(stripe_session_id="cs_mail_fixture").items.get()
+        self.assertEqual(
+            (item.product_title, item.variant_description, str(item.unit_price), item.quantity),
+            ("Print <One>", "Framed", "12.50", 2),
+        )
+        self.assertIn("Print <One>", mail.outbox[0].body)
+        self.assertIn("Framed", mail.outbox[0].body)
+        self.assertIn("12.50", mail.outbox[0].body)
+        self.product.delete()
+        item.refresh_from_db()
+        self.assertIsNone(item.product_id)
+        self.assertEqual(item.product_title, "Print <One>")
+
+    def test_wrong_paid_amount_does_not_create_order_or_send_email(self):
+        self.prepare_checkout()
+        checkout = self.checkout_data()
+        checkout["amount_total"] = 1
+        self.assertEqual(self.notify(checkout).status_code, 503)
+        self.assertFalse(Order.objects.filter(stripe_session_id="cs_mail_fixture").exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_legacy_order_item_does_not_invent_purchase_time_values(self):
+        order = Order.objects.create(total_price="10.00")
+        item = OrderItem.objects.create(order=order, product=self.product, quantity=1)
+        self.assertIsNone(item.product_title)
+        self.assertIsNone(item.variant_description)
+        self.assertIsNone(item.unit_price)
+        with self.assertRaises(ProtectedError):
+            self.product.delete()
+
     def test_repeated_paid_notifications_send_only_once(self):
         self.prepare_checkout(authenticated=True)
         self.assertEqual(self.notify().status_code, 200)
