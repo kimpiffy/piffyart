@@ -1567,6 +1567,32 @@ class CheckoutReservationTests(TestCase):
         self.assertEqual(self.product.stock, 0)
         self.assertEqual(CheckoutCartSnapshot.objects.get().reservation_status, "open")
 
+    def test_operator_can_reconcile_an_uncertain_creation_by_verified_session_id(self):
+        import stripe
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self.add(self.client)
+        with patch("shop.views.stripe.checkout.Session.create",
+                   side_effect=stripe.error.APIConnectionError("offline")):
+            self.client.post(reverse("shop:create_checkout_session"))
+        snapshot = CheckoutCartSnapshot.objects.get()
+        snapshot.reservation_created_at = timezone.now() - timedelta(hours=21)
+        snapshot.save(update_fields=["reservation_created_at"])
+        checkout = {
+            "id": "cs_manually_found", "payment_status": "unpaid", "status": "expired",
+            "mode": "payment", "currency": "gbp", "amount_total": 1000,
+            "client_reference_id": snapshot.reservation_key,
+        }
+        with patch("shop.reservations.stripe.checkout.Session.retrieve", return_value=checkout), \
+             patch("shop.reservations.stripe.checkout.Session.create") as create:
+            call_command("reconcile_checkouts", session_id="cs_manually_found", stdout=io.StringIO())
+        create.assert_not_called()
+        snapshot.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(snapshot.stripe_session_id, "cs_manually_found")
+        self.assertEqual((snapshot.reservation_status, self.product.stock), ("released", 1))
+
     def test_order_transaction_failure_keeps_reservation_for_retry(self):
         self.add(self.client)
         self.create(self.client)
