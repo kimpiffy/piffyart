@@ -21,7 +21,7 @@ from django.core.files.storage import InMemoryStorage
 from django.core.management import call_command, CommandError
 from django.db import IntegrityError, connection, transaction
 from django.db.models.deletion import ProtectedError
-from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 from PIL import Image
 
@@ -1508,6 +1508,164 @@ class CheckoutReservationTests(TestCase):
         snapshot.refresh_from_db()
         self.assertEqual(snapshot.stripe_session_id, "cs_recovered")
         self.assertEqual(snapshot.reservation_status, "open")
+
+    def test_definitive_async_failure_releases_stock_once(self):
+        self.add(self.client)
+        self.create(self.client)
+        snapshot = CheckoutCartSnapshot.objects.get()
+        for _ in range(2):
+            self.assertEqual(self.notify(
+                snapshot, "checkout.session.async_payment_failed", "unpaid", "complete"
+            ).status_code, 200)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 1)
+        self.assertFalse(Order.objects.exists())
+
+    def test_reconciliation_recovers_expired_reservations(self):
+        self.add(self.client)
+        self.create(self.client)
+        snapshot = CheckoutCartSnapshot.objects.get()
+        checkout = {
+            "id": snapshot.stripe_session_id, "payment_status": "unpaid",
+            "status": "expired", "mode": "payment", "currency": "gbp",
+            "amount_total": 1000, "client_reference_id": snapshot.reservation_key,
+        }
+        with patch("shop.reservations.stripe.checkout.Session.retrieve", return_value=checkout):
+            call_command("reconcile_checkouts", stdout=io.StringIO())
+        self.product.refresh_from_db()
+        snapshot.refresh_from_db()
+        self.assertEqual((self.product.stock, snapshot.reservation_status), (1, "released"))
+
+    def test_reconciliation_outage_keeps_reserved_stock(self):
+        import stripe
+
+        self.add(self.client)
+        self.create(self.client)
+        with patch("shop.reservations.stripe.checkout.Session.retrieve",
+                   side_effect=stripe.error.APIConnectionError("offline")), \
+             self.assertRaises(CommandError):
+            call_command("reconcile_checkouts", stdout=io.StringIO(), stderr=io.StringIO())
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 0)
+        self.assertEqual(CheckoutCartSnapshot.objects.get().reservation_status, "open")
+
+    def test_order_transaction_failure_keeps_reservation_for_retry(self):
+        self.add(self.client)
+        self.create(self.client)
+        snapshot = CheckoutCartSnapshot.objects.get()
+        with patch("shop.views.OrderItem.objects.create", side_effect=IntegrityError("failure")), \
+             self.assertRaises(IntegrityError):
+            self.notify(snapshot, "checkout.session.completed", "paid", "complete")
+        snapshot.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual((snapshot.reservation_status, self.product.stock), ("open", 0))
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(self.notify(snapshot, "checkout.session.completed", "paid", "complete").status_code, 200)
+        self.assertEqual(Order.objects.count(), 1)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="studio@example.test",
+)
+class PostgreSQLCheckoutConcurrencyTests(TransactionTestCase):
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_competing_checkouts_cannot_reserve_the_same_last_item(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from types import SimpleNamespace
+
+        from django.db import close_old_connections
+        from shop.cart import cart_items
+
+        category = Category.objects.create(name="Concurrency fixture")
+        product = Product.objects.create(title="Only print", category=category, price="10.00", stock=1)
+        clients = [Client(), Client()]
+        for client in clients:
+            client.post(reverse("shop:add_to_cart", args=[product.pk]), {"quantity": 1})
+        barrier = Barrier(2, timeout=15)
+
+        def synchronized_items(request):
+            items = cart_items(request)
+            barrier.wait()
+            return items
+
+        def checkout(client):
+            close_old_connections()
+            try:
+                return client.post(reverse("shop:create_checkout_session")).status_code
+            finally:
+                close_old_connections()
+
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.cart_items", side_effect=synchronized_items), \
+             patch("shop.views.stripe.checkout.Session.create", return_value=SimpleNamespace(
+                 id="cs_concurrent", url="https://checkout.example.test/"
+             )) as create, ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(checkout, clients))
+        product.refresh_from_db()
+        self.assertEqual(results, [302, 302])
+        self.assertEqual(create.call_count, 1)
+        self.assertEqual(product.stock, 0)
+        self.assertEqual(CheckoutCartSnapshot.objects.count(), 1)
+
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_concurrent_paid_webhooks_create_one_order_and_one_email_attempt(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from types import SimpleNamespace
+
+        from django.db import close_old_connections
+        from shop.views import process_verified_checkout
+
+        category = Category.objects.create(name="Concurrent webhook fixture")
+        product = Product.objects.create(title="Print", category=category, price="10.00", stock=1)
+        client = Client()
+        client.post(reverse("shop:add_to_cart", args=[product.pk]), {"quantity": 1})
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.checkout.Session.create", return_value=SimpleNamespace(
+                 id="cs_concurrent_paid", url="https://checkout.example.test/"
+             )):
+            client.post(reverse("shop:create_checkout_session"))
+        snapshot = CheckoutCartSnapshot.objects.get()
+        checkout = {
+            "id": snapshot.stripe_session_id, "payment_status": "paid", "status": "complete",
+            "mode": "payment", "currency": "gbp", "amount_total": 1000,
+            "client_reference_id": snapshot.reservation_key,
+            "customer_details": {"email": "buyer@example.test"},
+        }
+        event = {"type": "checkout.session.completed", "data": {"object": {"id": checkout["id"]}}}
+        barrier = Barrier(2, timeout=15)
+
+        def synchronized_processing(*args):
+            barrier.wait()
+            return process_verified_checkout(*args)
+
+        def notify(_):
+            close_old_connections()
+            try:
+                return Client().post(
+                    reverse("shop:stripe_webhook"), data="{}", content_type="application/json",
+                    HTTP_STRIPE_SIGNATURE="fixture",
+                ).status_code
+            finally:
+                close_old_connections()
+
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=checkout), \
+             patch("shop.views.process_verified_checkout", side_effect=synchronized_processing), \
+             patch("shop.views.send_order_confirmation") as send, \
+             ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(notify, range(2)))
+        product.refresh_from_db()
+        self.assertEqual(results, [200, 200])
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(OrderItem.objects.count(), 1)
+        self.assertEqual(product.stock, 0)
+        self.assertEqual(send.call_count, 1)
 
 
 @override_settings(
