@@ -1062,6 +1062,242 @@ class CheckoutConfirmationTests(TestCase):
         self.assertNotContains(response, "Payment successful")
 
 
+class CheckoutCartClearanceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="clearance-owner")
+        cls.other = get_user_model().objects.create_user(username="clearance-other")
+        category = Category.objects.create(name="Clearance")
+        cls.product = Product.objects.create(
+            title="Clearance print", category=category, price="10.00", stock=50
+        )
+        cls.extra = Product.objects.create(
+            title="Extra print", category=category, price="5.00", stock=50
+        )
+
+    def add(self, client, product, quantity=1):
+        return client.post(
+            reverse("shop:add_to_cart", args=[product.pk]), {"quantity": quantity}
+        )
+
+    def lines(self, client):
+        return client.get(reverse("shop:cart")).context["items"]
+
+    def checkout(self, client, session_id):
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create:
+            create.return_value.id = session_id
+            create.return_value.url = "https://checkout.example.test/"
+            response = client.post(reverse("shop:create_checkout_session"))
+        self.assertEqual(response.status_code, 302)
+
+    def persist_order(self, session_id, quantity=2, user=None, status="paid"):
+        order = Order.objects.create(
+            user=user or self.user, stripe_session_id=session_id,
+            total_price="20.00", status=status,
+        )
+        if quantity:
+            OrderItem.objects.create(order=order, product=self.product, quantity=quantity)
+        return order
+
+    def confirm(self, client, session_id, status="paid"):
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve") as retrieve:
+            retrieve.return_value.payment_status = status
+            return client.get(reverse("shop:success"), {"session_id": session_id})
+
+    def test_paid_order_clears_purchased_quantities_once_and_updates_badge(self):
+        for index, user in enumerate((None, self.user)):
+            with self.subTest(user=user):
+                client = Client()
+                if user:
+                    client.force_login(user)
+                self.add(client, self.product, 2)
+                session_id = f"cs_clear_{index}"
+                self.checkout(client, session_id)
+                self.add(client, self.product, 3)
+                self.add(client, self.extra)
+                self.persist_order(session_id)
+                response = self.confirm(client, session_id)
+                self.assertContains(response, "Payment successful")
+                self.assertContains(response, 'class="cart-count-badge">4</span>')
+                self.assertEqual(
+                    {item["product"].pk: item["quantity"] for item in self.lines(client)},
+                    {self.product.pk: 3, self.extra.pk: 1},
+                )
+                self.add(client, self.product)
+                self.confirm(client, session_id)
+                self.assertEqual(
+                    {item["product"].pk: item["quantity"] for item in self.lines(client)},
+                    {self.product.pk: 4, self.extra.pk: 1},
+                )
+
+    def test_reduced_then_increased_line_only_clears_remaining_original_units(self):
+        for index, user in enumerate((None, self.user)):
+            with self.subTest(user=user):
+                client = Client()
+                if user:
+                    client.force_login(user)
+                self.add(client, self.product, 2)
+                session_id = f"cs_adjust_{index}"
+                self.checkout(client, session_id)
+                item_id = self.lines(client)[0]["id"]
+                client.post(reverse("shop:update_cart_item", args=[item_id]), {"quantity": 1})
+                self.add(client, self.product, 2)
+                self.persist_order(session_id)
+                self.confirm(client, session_id)
+                self.assertEqual(self.lines(client)[0]["quantity"], 2)
+
+    def test_removed_and_readded_line_is_not_cleared(self):
+        for index, user in enumerate((None, self.user)):
+            with self.subTest(user=user):
+                client = Client()
+                if user:
+                    client.force_login(user)
+                self.add(client, self.product, 2)
+                session_id = f"cs_readd_{index}"
+                self.checkout(client, session_id)
+                item_id = self.lines(client)[0]["id"]
+                client.post(reverse("shop:remove_from_cart", args=[item_id]))
+                self.add(client, self.product)
+                self.persist_order(session_id)
+                self.confirm(client, session_id)
+                self.assertEqual(self.lines(client)[0]["quantity"], 1)
+
+    def test_overlapping_checkouts_do_not_clear_later_additions_twice(self):
+        for index, user in enumerate((None, self.user)):
+            with self.subTest(user=user):
+                client = Client()
+                if user:
+                    client.force_login(user)
+                self.add(client, self.product, 2)
+                first, second = f"cs_first_{index}", f"cs_second_{index}"
+                self.checkout(client, first)
+                self.checkout(client, second)
+                self.add(client, self.product, 3)
+                self.persist_order(first)
+                self.persist_order(second)
+                self.confirm(client, first)
+                self.confirm(client, second)
+                self.assertEqual(self.lines(client)[0]["quantity"], 3)
+
+    def test_unpaid_missing_partial_or_cancelled_order_preserves_cart(self):
+        for case in ("unpaid", "missing", "partial", "cancelled"):
+            for index, user in enumerate((None, self.user)):
+                with self.subTest(case=case, user=user):
+                    client = Client()
+                    if user:
+                        client.force_login(user)
+                        Cart.objects.filter(user=user).delete()
+                    self.add(client, self.product, 2)
+                    session_id = f"cs_{case}_{index}"
+                    self.checkout(client, session_id)
+                    if case != "missing":
+                        self.persist_order(
+                            session_id, quantity=1 if case == "partial" else 2,
+                            status="cancelled" if case == "cancelled" else "paid",
+                        )
+                    self.confirm(client, session_id, "unpaid" if case == "unpaid" else "paid")
+                    self.assertEqual(self.lines(client)[0]["quantity"], 2)
+
+    def test_another_browser_and_different_logged_in_user_cannot_clear_cart(self):
+        self.add(self.client, self.product, 2)
+        self.checkout(self.client, "cs_guest")
+        self.persist_order("cs_guest")
+        stranger = Client()
+        self.add(stranger, self.product, 3)
+        self.confirm(stranger, "cs_guest")
+        self.assertEqual(self.lines(stranger)[0]["quantity"], 3)
+        self.client.force_login(self.other)
+        self.add(self.client, self.product, 4)
+        self.confirm(self.client, "cs_guest")
+        self.assertEqual(self.lines(self.client)[0]["quantity"], 4)
+
+    def test_order_for_different_user_cannot_clear_authenticated_cart(self):
+        self.client.force_login(self.user)
+        self.add(self.client, self.product, 2)
+        self.checkout(self.client, "cs_wrong_owner")
+        self.persist_order("cs_wrong_owner", user=self.other)
+        self.confirm(self.client, "cs_wrong_owner")
+        self.assertEqual(self.lines(self.client)[0]["quantity"], 2)
+
+    def test_partial_order_can_be_completed_before_later_clearance(self):
+        self.add(self.client, self.product, 2)
+        self.checkout(self.client, "cs_partial_retry")
+        order = self.persist_order("cs_partial_retry", quantity=1)
+        self.confirm(self.client, "cs_partial_retry")
+        self.assertEqual(self.lines(self.client)[0]["quantity"], 2)
+        order.items.update(quantity=2)
+        self.confirm(self.client, "cs_partial_retry")
+        self.assertEqual(self.lines(self.client), [])
+
+    def test_other_authenticated_session_changes_are_preserved(self):
+        self.client.force_login(self.user)
+        other_tab = Client()
+        other_tab.force_login(self.user)
+        self.add(self.client, self.product, 2)
+        self.checkout(self.client, "cs_two_browsers")
+        item_id = self.lines(other_tab)[0]["id"]
+        other_tab.post(reverse("shop:update_cart_item", args=[item_id]), {"quantity": 1})
+        self.add(other_tab, self.product, 3)
+        self.persist_order("cs_two_browsers")
+        self.confirm(self.client, "cs_two_browsers")
+        self.assertEqual(self.lines(self.client)[0]["quantity"], 3)
+
+    def test_stripe_failure_and_cancel_page_preserve_cart(self):
+        import stripe
+
+        self.add(self.client, self.product, 2)
+        self.checkout(self.client, "cs_network_failure")
+        self.persist_order("cs_network_failure")
+        self.client.get(reverse("shop:cancel"))
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve",
+                   side_effect=stripe.error.APIConnectionError("offline")), \
+             self.assertLogs("shop.views", level="WARNING"):
+            self.client.get(reverse("shop:success"), {"session_id": "cs_network_failure"})
+        self.assertEqual(self.lines(self.client)[0]["quantity"], 2)
+
+    def test_variants_clear_only_the_purchased_lines(self):
+        first = ProductVariant.objects.create(product=self.product, name="A", stock=20)
+        second = ProductVariant.objects.create(product=self.product, name="B", stock=20)
+        for index, user in enumerate((None, self.user)):
+            with self.subTest(user=user):
+                client = Client()
+                if user:
+                    client.force_login(user)
+                client.post(reverse("shop:add_to_cart", args=[self.product.pk]),
+                            {"variant_id": first.pk, "quantity": 2})
+                session_id = f"cs_variant_{index}"
+                self.checkout(client, session_id)
+                client.post(reverse("shop:add_to_cart", args=[self.product.pk]),
+                            {"variant_id": second.pk, "quantity": 3})
+                self.persist_order(session_id)
+                self.confirm(client, session_id)
+                lines = self.lines(client)
+                self.assertEqual(len(lines), 1)
+                self.assertEqual((lines[0]["variant"].pk, lines[0]["quantity"]), (second.pk, 3))
+
+    def test_webhook_does_not_clear_a_cart_without_confirmation(self):
+        cart = Cart.objects.create(user=self.user)
+        item = CartItem.objects.create(cart=cart, product=self.product, quantity=2)
+        event = {
+            "type": "checkout.session.completed",
+            "data": {"object": {
+                "id": "cs_webhook", "metadata": {"user_id": self.user.pk},
+                "amount_total": 2000, "customer_details": {},
+            }},
+        }
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "test-secret"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.list_line_items", return_value={"data": []}):
+            response = self.client.post(
+                reverse("shop:stripe_webhook"), data="{}", content_type="application/json"
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(CartItem.objects.filter(pk=item.pk, quantity=2).exists())
+
+
 class ContactMessageTests(TestCase):
     def test_contact_submission_renders_visible_success_banner(self):
         response = self.client.post(
