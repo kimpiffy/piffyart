@@ -1539,6 +1539,27 @@ class OrderConfirmationEmailTests(TestCase):
         self.assertEqual(order.checkout_snapshot.email_status, "failed")
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_invalid_recipient_cannot_inject_email_headers(self):
+        self.prepare_checkout()
+        with self.assertLogs("shop", level="ERROR"):
+            self.assertEqual(self.notify(self.checkout_data(email="bad\r\nBcc: other@example.test")).status_code, 200)
+        order = Order.objects.get(stripe_session_id="cs_mail_fixture")
+        self.assertEqual(order.checkout_snapshot.email_status, "failed")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_recipient_comes_from_verified_checkout_not_notification_payload(self):
+        self.prepare_checkout(authenticated=True)
+        forged_data = self.checkout_data(email="other@example.test")
+        event = {"type": "checkout.session.completed", "data": {"object": forged_data}}
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"), \
+             patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=self.checkout_data()), \
+             self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("shop:stripe_webhook"), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mail.outbox[0].to, ["buyer@example.test"])
+
     def test_existing_legacy_order_is_not_resent_or_duplicated(self):
         self.prepare_checkout(authenticated=True)
         Order.objects.create(user=self.user, stripe_session_id="cs_mail_fixture", total_price="27.50")
