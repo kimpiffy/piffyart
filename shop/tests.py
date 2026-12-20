@@ -922,6 +922,7 @@ class StripeCheckoutConfigurationTests(TestCase):
         with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
              patch("shop.views.stripe.checkout.Session.create") as create_session:
             create_session.return_value.url = "https://checkout.example.test/"
+            create_session.return_value.id = "cs_test_checkout"
             for user in (None, customer):
                 if user:
                     self.client.force_login(user)
@@ -954,6 +955,87 @@ class StripeCheckoutConfigurationTests(TestCase):
         self.assertTrue(
             any("Stripe" in str(message) for message in messages)
         )
+
+
+class CheckoutConfirmationTests(TestCase):
+    def setUp(self):
+        self.product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        self.user = get_user_model().objects.create_user(username="order-owner")
+        self.order = Order.objects.create(
+            user=self.user, stripe_session_id="cs_test_owner",
+            total_price="27.50", email="private@example.test",
+        )
+        OrderItem.objects.create(order=self.order, product=self.product, quantity=2)
+        self.url = reverse("shop:success")
+
+    def remember_checkout(self, client, session_id="cs_test_owner"):
+        session = client.session
+        session["checkout_session_ids"] = [session_id]
+        session.save()
+
+    def test_checkout_remembers_provider_session_for_guest(self):
+        session = self.client.session
+        session["cart"] = {str(self.product.pk): {"quantity": 1}}
+        session.save()
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create:
+            create.return_value.id = "cs_test_owner"
+            create.return_value.url = "https://checkout.example.test/"
+            response = self.client.post(reverse("shop:create_checkout_session"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("cs_test_owner", self.client.session["checkout_session_ids"])
+
+    def test_verified_owned_order_is_rendered_as_modal(self):
+        self.remember_checkout(self.client)
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve") as retrieve:
+            retrieve.return_value.payment_status = "paid"
+            response = self.client.get(self.url, {"session_id": "cs_test_owner"})
+        self.assertContains(response, 'aria-modal="true"')
+        self.assertContains(response, "Payment successful", html=False)
+        self.assertContains(response, f"Order #{self.order.pk}")
+        self.assertContains(response, self.product.title)
+        self.assertContains(response, "Quantity: 2")
+        self.assertContains(response, "27.50")
+        self.assertContains(response, "Continue shopping")
+        self.assertNotContains(response, "private@example.test")
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_another_browser_cannot_read_order_even_with_session_id(self):
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve") as retrieve:
+            response = self.client.get(self.url, {"session_id": "cs_test_owner"})
+        self.assertNotContains(response, self.product.title)
+        self.assertNotContains(response, f"Order #{self.order.pk}")
+        self.assertNotContains(response, "Payment successful")
+        retrieve.assert_not_called()
+
+    def test_unpaid_or_unavailable_payment_never_shows_success_or_order(self):
+        self.remember_checkout(self.client)
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve") as retrieve:
+            for payment_status in ("unpaid", "no_payment_required"):
+                with self.subTest(payment_status=payment_status):
+                    retrieve.return_value.payment_status = payment_status
+                    response = self.client.get(self.url, {"session_id": "cs_test_owner"})
+                    self.assertContains(response, "confirmation is pending")
+                    self.assertNotContains(response, "Payment successful")
+                    self.assertNotContains(response, self.product.title)
+
+    def test_paid_payment_without_order_remains_pending(self):
+        self.order.delete()
+        self.remember_checkout(self.client)
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve") as retrieve:
+            retrieve.return_value.payment_status = "paid"
+            response = self.client.get(self.url, {"session_id": "cs_test_owner"})
+        self.assertContains(response, "confirmation is pending")
+        self.assertNotContains(response, "Payment successful")
+
+    def test_no_session_is_pending_not_success(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, "confirmation is pending")
+        self.assertNotContains(response, "Payment successful")
 
 
 class ContactMessageTests(TestCase):
@@ -1573,6 +1655,7 @@ class CartValidationTests(TestCase):
                 with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
                      patch("shop.views.stripe.checkout.Session.create") as create_session:
                     create_session.return_value.url = "https://checkout.example.test/"
+                    create_session.return_value.id = "cs_test_checkout"
                     response = client.post(reverse("shop:create_checkout_session"))
                     self.assertEqual(response.status_code, 302)
                     prices = sorted(
@@ -1665,6 +1748,7 @@ class CartValidationTests(TestCase):
         with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
              patch("shop.views.stripe.checkout.Session.create") as create_session:
             create_session.return_value.url = "https://checkout.example.test/"
+            create_session.return_value.id = "cs_test_checkout"
             self.client.post(reverse("shop:create_checkout_session"))
             line = create_session.call_args.kwargs["line_items"][0]
             self.assertEqual(line["price_data"]["unit_amount"], 325)
@@ -1695,6 +1779,7 @@ class CartValidationTests(TestCase):
         with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
              patch("shop.views.stripe.checkout.Session.create") as create_session:
             create_session.return_value.url = "https://checkout.example.test/"
+            create_session.return_value.id = "cs_test_checkout"
             response = self.client.post(reverse("shop:create_checkout_session"))
             create_session.assert_not_called()
             self.assertContains(self.client.get(response.url), "no longer available")
