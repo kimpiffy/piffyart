@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 
 from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.db.models import Q
 from django.utils.text import slugify
 
 from shop.migration_media import set_canonical_image
@@ -171,9 +173,13 @@ class Command(BaseCommand):
         with seed_file.open("r", encoding="utf-8") as fh:
             products = json.load(fh)
 
-        retired = Product.objects.filter(slug__in=RETIRED_PRODUCT_SLUGS)
-        preserved = retired.filter(orderitem__isnull=False).update(is_active=False)
-        retired.filter(orderitem__isnull=True).delete()
+        with transaction.atomic():
+            retired = Product.objects.select_for_update().filter(slug__in=RETIRED_PRODUCT_SLUGS)
+            list(retired.order_by("pk"))
+            preserved = retired.filter(
+                Q(orderitem__isnull=False) | Q(stockreservationline__isnull=False)
+            ).update(is_active=False)
+            retired.filter(orderitem__isnull=True, stockreservationline__isnull=True).delete()
 
         all_slugs = [(p.get("slug") or slugify(p["title"])).strip() for p in products]
 
@@ -261,6 +267,6 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(
                 f"Seeded {created} new products. Refreshed {updated} existing products. "
-                f"Preserved {preserved} retired products with order history."
+                f"Preserved {preserved} retired products with orders or reservations."
             )
         )
