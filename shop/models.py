@@ -2,6 +2,18 @@ from django.db import models
 from django.utils.text import slugify
 from django.contrib.auth.models import User
 
+
+def protect_legacy_order_items(collector, field, sub_objs, using):
+    legacy = sub_objs.filter(
+        models.Q(product_title__isnull=True) | models.Q(unit_price__isnull=True)
+    )
+    if legacy.exists():
+        raise models.ProtectedError(
+            "Products with incomplete historical order details cannot be deleted.",
+            legacy,
+        )
+    collector.add_field_update(field, None, sub_objs)
+
 # ============================
 # CATEGORY
 # ============================
@@ -221,11 +233,20 @@ class OrderItem(models.Model):
         related_name='items',
         on_delete=models.CASCADE
     )
-    product = models.ForeignKey('shop.Product', on_delete=models.PROTECT)
+    product = models.ForeignKey(
+        'shop.Product', on_delete=protect_legacy_order_items, null=True, blank=True
+    )
+    source_product_id = models.PositiveBigIntegerField(null=True, blank=True)
+    product_title = models.CharField(max_length=255, null=True, blank=True)
+    variant_description = models.CharField(max_length=100, null=True, blank=True)
+    unit_price = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True)
     quantity = models.PositiveIntegerField()
 
     def __str__(self):
-        return f"{self.quantity} x {self.product.title}"
+        title = self.product_title or (
+            self.product.title if self.product_id else "Unavailable product"
+        )
+        return f"{self.quantity} x {title}"
 
 
 # Like model for anonymous users

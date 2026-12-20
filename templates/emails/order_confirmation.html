@@ -8,7 +8,7 @@
     <p>Order #{{ order.id }}</p>
     <h2 style="font-size:18px;color:#e0ff9a;">Items</h2>
     <ul style="padding-left:20px;">
-      {% for item in items %}<li>{{ item.product.title }} — Quantity: {{ item.quantity }}</li>{% endfor %}
+      {% for item in items %}<li>{{ item.product_title|default:item.product.title }}{% if item.variant_description %} ({{ item.variant_description }}){% endif %} — Quantity: {{ item.quantity }}{% if item.unit_price is not None %} — £{{ item.unit_price }} each{% endif %}</li>{% endfor %}
     </ul>
     <p style="border-top:1px solid #7b6cf6;padding-top:16px;"><strong>Total: £{{ order.total_price }}</strong></p>
     {% if order.shipping_name or order.shipping_address1 or order.shipping_city or order.shipping_postcode or order.shipping_country %}

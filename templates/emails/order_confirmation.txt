@@ -5,7 +5,7 @@ Thank you for your order!
 Order #{{ order.id }}
 
 Items:
-{% for item in items %}- {{ item.product.title }} — Quantity: {{ item.quantity }}
+{% for item in items %}- {{ item.product_title|default:item.product.title }}{% if item.variant_description %} ({{ item.variant_description }}){% endif %} — Quantity: {{ item.quantity }}{% if item.unit_price is not None %} — £{{ item.unit_price }} each{% endif %}
 {% endfor %}
 Total: £{{ order.total_price }}
 {% if order.shipping_name or order.shipping_address1 or order.shipping_city or order.shipping_postcode or order.shipping_country %}

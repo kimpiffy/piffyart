@@ -18,7 +18,7 @@
       <h2>Items</h2>
       <ul class="confirmation-items">
         {% for item in order.items.all %}
-          <li><span>{{ item.product.title }}</span><span>Quantity: {{ item.quantity }}</span></li>
+          <li><span>{{ item.product_title|default:item.product.title }}{% if item.variant_description %} ({{ item.variant_description }}){% endif %}{% if not item.product_title %} (current title; purchase-time title unavailable){% endif %}</span><span>Quantity: {{ item.quantity }}{% if item.unit_price is not None %} · £{{ item.unit_price }} each{% endif %}</span></li>
         {% empty %}
           <li>Item details are not available yet.</li>
         {% endfor %}

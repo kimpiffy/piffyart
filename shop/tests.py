@@ -1514,6 +1514,18 @@ class OrderConfirmationEmailTests(TestCase):
         with self.assertRaises(ProtectedError):
             self.product.delete()
 
+    def test_paid_legacy_checkout_without_purchase_details_requires_review(self):
+        self.prepare_checkout()
+        snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id="cs_mail_fixture")
+        for line in snapshot.lines:
+            line.pop("title")
+            line.pop("variant_description")
+            line.pop("unit_amount")
+        snapshot.save(update_fields=["lines"])
+        self.assertEqual(self.notify().status_code, 503)
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
     def test_repeated_paid_notifications_send_only_once(self):
         self.prepare_checkout(authenticated=True)
         self.assertEqual(self.notify().status_code, 200)
@@ -1795,7 +1807,11 @@ class OrderConfirmationCommitTests(TransactionTestCase):
         )
         CheckoutCartSnapshot.objects.create(
             stripe_session_id="cs_commit_fixture",
-            lines=[{"product": product.pk, "variant": None, "quantity": 2}],
+            lines=[{
+                "product": product.pk, "variant": None, "quantity": 2,
+                "title": "Commit print", "variant_description": None,
+                "unit_amount": 1000,
+            }],
         )
         checkout = {
             "id": "cs_commit_fixture", "payment_status": "paid",

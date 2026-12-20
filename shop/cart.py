@@ -130,6 +130,9 @@ def checkout_cart_lines(request, items):
             "variant": item["variant"].pk if item["variant"] else None,
             "quantity": item["quantity"],
             "removed": item["removed_quantity"],
+            "title": item["product"].title,
+            "variant_description": item["variant"].name if item["variant"] else None,
+            "unit_amount": int(item["unit_price"] * 100),
         }
         if guest_cart is not None:
             data = guest_cart[item["id"]]
@@ -169,7 +172,7 @@ def clear_purchased_cart(request, session_id, order):
             expected[line["product"]] += line["quantity"]
         persisted = Counter()
         for item in order.items.all():
-            persisted[item.product_id] += item.quantity
+            persisted[item.source_product_id or item.product_id] += item.quantity
         if expected != persisted:
             logger.warning("Checkout order items are not yet fully persisted")
             return

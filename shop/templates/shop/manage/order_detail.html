@@ -62,7 +62,7 @@
         <tbody>
             {% for item in order.items.all %}
                 <tr>
-                    <td>{{ item.product.title }}</td>
+                    <td>{{ item.product_title|default:item.product.title }}{% if item.variant_description %} ({{ item.variant_description }}){% endif %}{% if not item.product_title %} (current title; purchase-time title unavailable){% endif %}{% if item.unit_price is not None %} — £{{ item.unit_price }} each{% else %} (purchase-time price unavailable){% endif %}</td>
                     <td>{{ item.quantity }}</td>
                 </tr>
             {% endfor %}

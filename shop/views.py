@@ -767,6 +767,22 @@ def stripe_webhook(request):
             logger.warning("Existing order requires confirmation email review")
             return HttpResponse(status=200)
 
+        if not snapshot.lines or any(
+            not isinstance(line, dict)
+            or type(line.get("unit_amount")) is not int
+            or line["unit_amount"] < 0
+            or type(line.get("quantity")) is not int
+            or line["quantity"] <= 0
+            or not isinstance(line.get("title"), str)
+            or not line["title"]
+            or "variant_description" not in line
+            for line in snapshot.lines
+        ):
+            logger.error("Paid checkout lacks reliable purchase-time details")
+            return HttpResponse(status=503)
+        if sum(line["unit_amount"] * line["quantity"] for line in snapshot.lines) != amount:
+            logger.error("Paid checkout amount does not match the checkout snapshot")
+            return HttpResponse(status=503)
         products = Product.objects.in_bulk({line["product"] for line in snapshot.lines})
         if not snapshot.lines or any(line["product"] not in products for line in snapshot.lines):
             logger.error("Paid checkout has missing product records")
@@ -790,7 +806,10 @@ def stripe_webhook(request):
         )
         for line in snapshot.lines:
             OrderItem.objects.create(
-                order=order, product=products[line["product"]], quantity=line["quantity"]
+                order=order, product=products[line["product"]],
+                source_product_id=line["product"], product_title=line["title"],
+                variant_description=line["variant_description"],
+                unit_price=Decimal(line["unit_amount"]) / 100, quantity=line["quantity"],
             )
         snapshot.order = order
         snapshot.email_status = "sending"
