@@ -10,10 +10,8 @@
             <p class="mb-1">
                 {% if order.user %}
                     {{ order.user.username }}<br>
-                    {{ order.user.email }}
-                {% else %}
-                    {{ order.email }}
                 {% endif %}
+                {{ order.email|default:"Not provided" }}
             </p>
 
             <h5 class="mt-4">Shipping</h5>
@@ -32,7 +30,10 @@
                 Placed: {{ order.created_at|date:"Y-m-d H:i" }}<br>
                 Total: <strong>£{{ order.total_price }}</strong><br>
                 Stripe Session: {{ order.stripe_session_id }}<br>
-                Payment Intent: {{ order.stripe_payment_intent }}
+                Payment Intent: {{ order.stripe_payment_intent }}<br>
+                {% if order.checkout_snapshot %}
+                    Confirmation email: {{ order.checkout_snapshot.get_email_status_display }}
+                {% endif %}
             </p>
 
             <h5 class="mt-4">Status</h5>

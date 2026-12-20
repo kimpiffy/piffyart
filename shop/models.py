@@ -151,6 +151,20 @@ class CheckoutCartSnapshot(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
     lines = models.JSONField()
     cleared = models.BooleanField(default=False)
+    order = models.OneToOneField(
+        "Order", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="checkout_snapshot",
+    )
+    EMAIL_STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("sending", "Sending - review if stuck"),
+        ("sent", "Accepted by mail server"),
+        ("failed", "Failed - review required"),
+        ("legacy", "Existing order - review required"),
+    ]
+    email_status = models.CharField(
+        max_length=16, choices=EMAIL_STATUS_CHOICES, default="pending"
+    )
 
 
 # ============================
@@ -159,7 +173,7 @@ class CheckoutCartSnapshot(models.Model):
 
 
 class Order(models.Model):
-    user = models.ForeignKey('auth.User', on_delete=models.CASCADE)
+    user = models.ForeignKey('auth.User', on_delete=models.CASCADE, null=True, blank=True)
     email = models.EmailField(blank=True, null=True)
 
     total_price = models.DecimalField(max_digits=10, decimal_places=2)

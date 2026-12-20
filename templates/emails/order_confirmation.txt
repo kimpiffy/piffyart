@@ -1,18 +1,20 @@
+{% autoescape off %}PIFFY STUDIO
+
 Thank you for your order!
 
-Order Number: {{ order.id }}
-Total Paid: £{{ order.total_price }}
+Order #{{ order.id }}
 
 Items:
-{% for item in items %}
-- {{ item.product.title }} × {{ item.quantity }}
+{% for item in items %}- {{ item.product.title }} — Quantity: {{ item.quantity }}
 {% endfor %}
-
-Shipping To:
-{{ order.shipping_name }}
-{{ order.shipping_address1 }}
-{% if order.shipping_address2 %}{{ order.shipping_address2 }}{% endif %}
-{{ order.shipping_city }} {{ order.shipping_postcode }}
-{{ order.shipping_country }}
-
-We’ll email you again when your order ships.
+Total: £{{ order.total_price }}
+{% if order.shipping_name or order.shipping_address1 or order.shipping_city or order.shipping_postcode or order.shipping_country %}
+Delivery information:
+{% if order.shipping_name %}{{ order.shipping_name }}
+{% endif %}{% if order.shipping_address1 %}{{ order.shipping_address1 }}
+{% endif %}{% if order.shipping_address2 %}{{ order.shipping_address2 }}
+{% endif %}{% if order.shipping_city %}{{ order.shipping_city }} {% endif %}{% if order.shipping_postcode %}{{ order.shipping_postcode }}
+{% endif %}{% if order.shipping_country %}{{ order.shipping_country }}
+{% endif %}{% endif %}
+Thank you for supporting Piffy Studio.
+{% endautoescape %}

@@ -20,6 +20,9 @@ for setting in (
     "OPENAI_API_KEY",
     "EMAIL_HOST_USER",
     "EMAIL_HOST_PASSWORD",
+    "EMAIL_HOST",
+    "EMAIL_PORT",
+    "DEFAULT_FROM_EMAIL",
 ):
     os.environ[setting] = ""
 

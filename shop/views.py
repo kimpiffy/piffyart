@@ -1,5 +1,6 @@
 import json
 import logging
+from decimal import Decimal
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
@@ -8,11 +9,8 @@ from django.http import JsonResponse, HttpResponse, Http404
 from accounts.decorators import staff_required
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
-from django.contrib.auth import get_user_model
-from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
-from django.template.loader import render_to_string
 from django.utils.html import strip_tags
 import stripe
 
@@ -23,6 +21,7 @@ from shop.cart import (
     clear_purchased_cart, item_error, positive_integer,
 )
 from shop.forms import CategoryForm, ProductForm, VariantForm
+from shop.order_email import send_order_confirmation
 
 from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
@@ -697,14 +696,14 @@ def delete_variant(request, variant_id):
 @csrf_exempt
 @require_POST
 def stripe_webhook(request):
-    stripe.api_key = settings.STRIPE_SECRET_KEY
     endpoint_secret = getattr(settings, "STRIPE_WEBHOOK_SECRET", None)
 
     payload = request.body
     sig_header = request.META.get("HTTP_STRIPE_SIGNATURE")
 
     if not endpoint_secret:
-        return HttpResponse(status=200)
+        logger.error("Cannot process Stripe webhook: signing secret is not configured")
+        return HttpResponse(status=503)
 
     try:
         event = stripe.Webhook.construct_event(
@@ -715,73 +714,88 @@ def stripe_webhook(request):
     except (ValueError, stripe.error.SignatureVerificationError):
         return HttpResponse(status=400)
 
-    if event["type"] == "checkout.session.completed":
-        session = event["data"]["object"]
+    if event["type"] not in (
+        "checkout.session.completed", "checkout.session.async_payment_succeeded"
+    ):
+        return HttpResponse(status=200)
 
-        # USER METADATA
-        User = get_user_model()
-        user = None
-        user_id = session.get("metadata", {}).get("user_id")
+    session_id = event["data"]["object"].get("id")
+    if not session_id:
+        logger.error("Stripe checkout notification has no session ID")
+        return HttpResponse(status=400)
+    if not settings.STRIPE_SECRET_KEY:
+        logger.error("Cannot verify Stripe checkout: secret key is not configured")
+        return HttpResponse(status=503)
+    try:
+        checkout = stripe.checkout.Session.retrieve(
+            session_id, api_key=settings.STRIPE_SECRET_KEY
+        )
+    except stripe.error.StripeError:
+        logger.exception("Could not verify Stripe checkout payment")
+        return HttpResponse(status=503)
 
-        if user_id:
-            try:
-                user = User.objects.get(id=user_id)
-            except User.DoesNotExist:
-                user = None
+    if checkout.get("id") != session_id:
+        logger.error("Stripe checkout verification returned a different session")
+        return HttpResponse(status=503)
+    if checkout.get("payment_status") != "paid":
+        return HttpResponse(status=200)
+    amount = checkout.get("amount_total")
+    if (
+        checkout.get("mode") != "payment" or checkout.get("currency") != "gbp"
+        or type(amount) is not int or amount < 0
+    ):
+        logger.error("Stripe checkout has incomplete payment details")
+        return HttpResponse(status=503)
 
-        # CUSTOMER INFO
-        total_price = (session.get("amount_total") or 0) / 100
-        customer_details = session.get("customer_details") or {}
-        collected_info = session.get("collected_information", {}) or {}
-        shipping_details = collected_info.get("shipping_details") or {}
+    with transaction.atomic():
+        snapshot = CheckoutCartSnapshot.objects.select_for_update().filter(
+            stripe_session_id=session_id
+        ).first()
+        if not snapshot:
+            logger.error("Paid checkout has no cart snapshot")
+            return HttpResponse(status=503)
+        if snapshot.order_id:
+            return HttpResponse(status=200)
+        existing = Order.objects.filter(stripe_session_id=session_id).first()
+        if existing:
+            if existing.user_id != snapshot.user_id:
+                logger.error("Existing order has a different customer from its checkout")
+                return HttpResponse(status=503)
+            snapshot.order = existing
+            snapshot.email_status = "legacy"
+            snapshot.save(update_fields=["order", "email_status"])
+            logger.warning("Existing order requires confirmation email review")
+            return HttpResponse(status=200)
+
+        products = Product.objects.in_bulk({line["product"] for line in snapshot.lines})
+        if not snapshot.lines or any(line["product"] not in products for line in snapshot.lines):
+            logger.error("Paid checkout has missing product records")
+            return HttpResponse(status=503)
+        customer_details = checkout.get("customer_details") or {}
+        collected_info = checkout.get("collected_information") or {}
+        shipping_details = collected_info.get("shipping_details") or checkout.get("shipping_details") or {}
         address = shipping_details.get("address") or {}
-
-        # CREATE ORDER
         order = Order.objects.create(
-            user=user,
+            user_id=snapshot.user_id,
             email=customer_details.get("email"),
-            total_price=total_price,
-            stripe_session_id=session.get("id"),
-            stripe_payment_intent=session.get("payment_intent"),
-
-            shipping_name=(
-                shipping_details.get("name") or
-                customer_details.get("name")
-            ),
+            total_price=Decimal(amount) / 100,
+            stripe_session_id=session_id,
+            stripe_payment_intent=checkout.get("payment_intent"),
+            shipping_name=shipping_details.get("name") or customer_details.get("name"),
             shipping_address1=address.get("line1"),
             shipping_address2=address.get("line2"),
             shipping_city=address.get("city"),
             shipping_postcode=address.get("postal_code"),
             shipping_country=address.get("country"),
         )
-
-        # CREATE ORDER ITEMS
-        line_items = stripe.checkout.Session.list_line_items(session["id"])
-        for li in line_items["data"]:
-            product = Product.objects.filter(
-                title=li.get("description")
-            ).first()
-            if product:
-                OrderItem.objects.create(
-                    order=order,
-                    product=product,
-                    quantity=li.get("quantity", 1),
-                )
-
-        # SEND EMAIL
-        if order.email:
-            subject = "Your Piffy Studio Order Confirmation"
-            message = render_to_string("emails/order_confirmation.txt", {
-                "order": order,
-                "items": order.items.all(),
-            })
-            send_mail(
-                subject,
-                message,
-                settings.DEFAULT_FROM_EMAIL,
-                [order.email],
-                fail_silently=True,
+        for line in snapshot.lines:
+            OrderItem.objects.create(
+                order=order, product=products[line["product"]], quantity=line["quantity"]
             )
+        snapshot.order = order
+        snapshot.email_status = "sending"
+        snapshot.save(update_fields=["order", "email_status"])
+        transaction.on_commit(lambda: send_order_confirmation(snapshot.pk))
 
     return HttpResponse(status=200)
 
