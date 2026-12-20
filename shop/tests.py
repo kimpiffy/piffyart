@@ -1551,6 +1551,34 @@ class CheckoutReservationTests(TestCase):
         self.assertEqual(self.product.stock, 1)
         self.assertFalse(CheckoutCartSnapshot.objects.exists())
 
+    def test_variant_moved_after_cart_validation_is_not_reserved(self):
+        from types import SimpleNamespace
+        from django.contrib.auth.models import AnonymousUser
+        from shop.reservations import ReservationUnavailable, reserve_checkout
+
+        variant = ProductVariant.objects.create(product=self.product, name="Option", stock=1)
+        other = Product.objects.create(
+            title="Other print", category=self.product.category, price="20.00", stock=1
+        )
+        ProductVariant.objects.filter(pk=variant.pk).update(product=other)
+        item_id = f"{self.product.pk}-{variant.pk}"
+        session = self.client.session
+        session["cart"] = {item_id: {"quantity": 1}}
+        request = SimpleNamespace(
+            user=AnonymousUser(), session=session,
+            build_absolute_uri=lambda url: f"http://testserver{url}",
+        )
+        items = [{
+            "id": item_id, "product": self.product, "variant": variant,
+            "quantity": 1, "removed_quantity": 0,
+        }]
+
+        with self.assertRaises(ReservationUnavailable):
+            reserve_checkout(request, items)
+        variant.refresh_from_db()
+        self.assertEqual(variant.stock, 1)
+        self.assertFalse(CheckoutCartSnapshot.objects.exists())
+
     def test_expired_session_releases_stock_once(self):
         self.add(self.client)
         self.create(self.client)
