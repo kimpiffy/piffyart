@@ -1661,6 +1661,17 @@ class OrderConfirmationEmailTests(TestCase):
         self.assertIn("1 Fixture Street", mail.outbox[0].body)
         self.assertIn("SW1A 1AA", mail.outbox[0].body)
 
+    def test_staff_order_detail_shows_delivery_status_and_actual_recipient(self):
+        self.prepare_checkout(authenticated=True)
+        self.assertEqual(self.notify().status_code, 200)
+        order = Order.objects.get(stripe_session_id="cs_mail_fixture")
+        staff = get_user_model().objects.create_user(username="email-staff", is_staff=True)
+        self.client.force_login(staff)
+        response = self.client.get(reverse("shop:order_detail", args=[order.pk]))
+        self.assertContains(response, "buyer@example.test")
+        self.assertContains(response, "Accepted by mail server")
+        self.assertNotContains(response, "account@example.test")
+
     def test_existing_order_survives_email_migration(self):
         script = """
 import sys
