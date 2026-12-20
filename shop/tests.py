@@ -15,17 +15,18 @@ from unittest.mock import patch
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.files.base import ContentFile
 from django.core.files.storage import InMemoryStorage
 from django.core.management import call_command, CommandError
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
 from shop.management.commands.seed_shop import Command as SeedShopCommand
-from shop.models import Cart, CartItem, Category, Order, OrderItem, Product, ProductImage, ProductVariant
+from shop.models import Cart, CartItem, Category, CheckoutCartSnapshot, Order, OrderItem, Product, ProductImage, ProductVariant
 
 
 class StaffAccessTests(TestCase):
@@ -1349,6 +1350,229 @@ assert (item.cart_id, item.product_id, item.quantity, item.removed_quantity) == 
                 env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.test_settings"},
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="studio@example.test",
+)
+class OrderConfirmationEmailTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(
+            username="mail-customer", email="account@example.test"
+        )
+        category = Category.objects.create(name="Email fixtures")
+        cls.product = Product.objects.create(
+            title="Print <One>", category=category, price="10.00", stock=10
+        )
+        cls.second = Product.objects.create(
+            title="Studio card", category=category, price="7.50", stock=10
+        )
+
+    def setUp(self):
+        mail.get_connection()
+
+    def prepare_checkout(self, authenticated=False):
+        if authenticated:
+            self.client.force_login(self.user)
+        for product, quantity in ((self.product, 2), (self.second, 1)):
+            self.client.post(
+                reverse("shop:add_to_cart", args=[product.pk]), {"quantity": quantity}
+            )
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.checkout.Session.create") as create:
+            create.return_value.id = "cs_mail_fixture"
+            create.return_value.url = "https://checkout.example.test/"
+            response = self.client.post(reverse("shop:create_checkout_session"))
+        self.assertEqual(response.status_code, 302)
+
+    def checkout_data(self, payment_status="paid", email="buyer@example.test"):
+        return {
+            "id": "cs_mail_fixture", "payment_status": payment_status,
+            "mode": "payment", "currency": "gbp", "amount_total": 2750,
+            "payment_intent": "pi_fixture",
+            "customer_details": {"email": email, "name": "Buyer"},
+            "collected_information": {"shipping_details": {
+                "name": "Buyer", "address": {
+                    "line1": "1 Fixture Street", "line2": "Flat 2",
+                    "city": "London", "postal_code": "SW1A 1AA", "country": "GB",
+                },
+            }},
+        }
+
+    def notify(self, checkout=None, event_type="checkout.session.completed"):
+        checkout = checkout or self.checkout_data()
+        snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id="cs_mail_fixture")
+        event_data = dict(checkout)
+        event_data["metadata"] = {"user_id": snapshot.user_id} if snapshot.user_id else {}
+        event = {"type": event_type, "data": {"object": event_data}}
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"), \
+             patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve",
+                   return_value=checkout), \
+             patch("shop.views.stripe.checkout.Session.list_line_items", return_value={
+                 "data": [
+                     {"description": self.product.title, "quantity": 2},
+                     {"description": self.second.title, "quantity": 1},
+                 ],
+             }), \
+             self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(
+                reverse("shop:stripe_webhook"), data="{}", content_type="application/json",
+                HTTP_STRIPE_SIGNATURE="fixture-signature",
+            )
+
+    def assert_complete_email(self, authenticated):
+        self.prepare_checkout(authenticated)
+        response = self.notify()
+        self.assertEqual(response.status_code, 200)
+        order = Order.objects.get(stripe_session_id="cs_mail_fixture")
+        self.assertEqual(order.user_id, self.user.pk if authenticated else None)
+        self.assertEqual(str(order.total_price), "27.50")
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ["buyer@example.test"])
+        self.assertEqual(message.from_email, "studio@example.test")
+        self.assertIn("Piffy Studio", message.subject)
+        self.assertIn(str(order.pk), message.subject)
+        for content in (
+            f"Order #{order.pk}", "Print <One>", "2", "Studio card", "1",
+            "27.50", "Buyer", "1 Fixture Street", "Flat 2", "London",
+            "SW1A 1AA", "GB",
+        ):
+            self.assertIn(content, message.body)
+        self.assertEqual(len(message.alternatives), 1)
+        html, mime_type = message.alternatives[0]
+        self.assertEqual(mime_type, "text/html")
+        self.assertIn("Print &lt;One&gt;", html)
+        self.assertIn("27.50", html)
+        self.assertIn("#031624", html)
+        self.assertEqual(order.items.count(), 2)
+
+    def test_guest_order_sends_complete_multipart_email(self):
+        self.assert_complete_email(authenticated=False)
+
+    def test_authenticated_order_sends_complete_multipart_email(self):
+        self.assert_complete_email(authenticated=True)
+
+    def test_repeated_paid_notifications_send_only_once(self):
+        self.prepare_checkout(authenticated=True)
+        self.assertEqual(self.notify().status_code, 200)
+        self.assertEqual(self.notify().status_code, 200)
+        self.assertEqual(self.notify(event_type="checkout.session.async_payment_succeeded").status_code, 200)
+        self.assertEqual(Order.objects.filter(stripe_session_id="cs_mail_fixture").count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_unpaid_or_unverified_notification_creates_no_order_or_email(self):
+        self.prepare_checkout(authenticated=True)
+        for status in ("unpaid", "no_payment_required"):
+            with self.subTest(status=status):
+                self.assertEqual(self.notify(self.checkout_data(payment_status=status)).status_code, 200)
+                self.assertFalse(Order.objects.filter(stripe_session_id="cs_mail_fixture").exists())
+                self.assertEqual(len(mail.outbox), 0)
+
+    def test_provider_verification_failure_creates_no_order_or_email(self):
+        import stripe
+
+        self.prepare_checkout(authenticated=True)
+        event_data = self.checkout_data()
+        event_data["metadata"] = {"user_id": self.user.pk}
+        event = {"type": "checkout.session.completed", "data": {"object": event_data}}
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"), \
+             patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve",
+                   side_effect=stripe.error.APIConnectionError("offline")), \
+             patch("shop.views.stripe.checkout.Session.list_line_items", return_value={"data": []}):
+            response = self.client.post(reverse("shop:stripe_webhook"), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_paid_notification_without_checkout_snapshot_does_not_send(self):
+        event = {"type": "checkout.session.completed", "data": {"object": self.checkout_data()}}
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"), \
+             patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=self.checkout_data()), \
+             patch("shop.views.stripe.checkout.Session.list_line_items", return_value={"data": []}):
+            response = self.client.post(reverse("shop:stripe_webhook"), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_unpersisted_order_never_sends_email(self):
+        self.prepare_checkout(authenticated=True)
+        with patch("shop.views.OrderItem.objects.create", side_effect=IntegrityError("fixture failure")):
+            with self.assertRaises(IntegrityError):
+                self.notify()
+        self.assertFalse(Order.objects.filter(stripe_session_id="cs_mail_fixture").exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_email_failure_is_recorded_without_losing_order_or_resending(self):
+        import smtplib
+
+        self.prepare_checkout(authenticated=True)
+        with patch("django.core.mail.EmailMultiAlternatives.send",
+                   side_effect=smtplib.SMTPException("fixture failure")) as send, \
+             self.assertLogs("shop", level="ERROR"):
+            self.assertEqual(self.notify().status_code, 200)
+        order = Order.objects.get(stripe_session_id="cs_mail_fixture")
+        self.assertEqual(order.items.count(), 2)
+        self.assertEqual(order.checkout_snapshot.email_status, "failed")
+        self.assertEqual(self.notify().status_code, 200)
+        self.assertEqual(send.call_count, 1)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_missing_recipient_does_not_send_and_records_failure(self):
+        self.prepare_checkout()
+        with self.assertLogs("shop", level="ERROR"):
+            self.assertEqual(self.notify(self.checkout_data(email="")).status_code, 200)
+        order = Order.objects.get(stripe_session_id="cs_mail_fixture")
+        self.assertEqual(order.checkout_snapshot.email_status, "failed")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_existing_legacy_order_is_not_resent_or_duplicated(self):
+        self.prepare_checkout(authenticated=True)
+        Order.objects.create(user=self.user, stripe_session_id="cs_mail_fixture", total_price="27.50")
+        self.assertEqual(self.notify().status_code, 200)
+        self.assertEqual(Order.objects.filter(stripe_session_id="cs_mail_fixture").count(), 1)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_invalid_signature_never_verifies_or_sends(self):
+        import stripe
+
+        self.prepare_checkout()
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"), \
+             patch("shop.views.stripe.Webhook.construct_event",
+                   side_effect=stripe.error.SignatureVerificationError("bad", "sig")), \
+             patch("shop.views.stripe.checkout.Session.retrieve") as retrieve:
+            response = self.client.post(reverse("shop:stripe_webhook"), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+        retrieve.assert_not_called()
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_smtp_host_and_port_are_configurable_from_environment(self):
+        code = (
+            "import json; from config import settings; "
+            "print(json.dumps([settings.EMAIL_HOST, settings.EMAIL_PORT, "
+            "settings.EMAIL_USE_TLS, settings.DEFAULT_FROM_EMAIL]))"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True,
+            env={
+                **os.environ, "RENDER": "1", "DJANGO_SECRET_KEY": "fixture-only",
+                "EMAIL_HOST": "smtp.example.test", "EMAIL_PORT": "2525",
+                "EMAIL_HOST_USER": "login@example.test",
+                "DEFAULT_FROM_EMAIL": "studio@example.test",
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [
+            "smtp.example.test", 2525, True, "studio@example.test",
+        ])
 
 
 class ContactMessageTests(TestCase):
