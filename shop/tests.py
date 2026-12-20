@@ -1301,7 +1301,7 @@ class CheckoutCartClearanceTests(TestCase):
                 self.assertEqual(len(lines), 1)
                 self.assertEqual((lines[0]["variant"].pk, lines[0]["quantity"]), (second.pk, 3))
 
-    def test_webhook_does_not_clear_a_cart_without_confirmation(self):
+    def test_webhook_clears_authenticated_cart_without_confirmation_visit(self):
         cart = Cart.objects.create(user=self.user)
         item = CartItem.objects.create(cart=cart, product=self.product, quantity=2)
         self.client.force_login(self.user)
@@ -1313,6 +1313,9 @@ class CheckoutCartClearanceTests(TestCase):
         checkout = {
             "id": "cs_webhook", "payment_status": "paid", "mode": "payment",
             "currency": "gbp", "amount_total": 2000, "customer_details": {},
+            "client_reference_id": CheckoutCartSnapshot.objects.get(
+                stripe_session_id="cs_webhook"
+            ).reservation_key,
         }
         with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "test-secret"), \
              patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
@@ -1322,7 +1325,32 @@ class CheckoutCartClearanceTests(TestCase):
                 reverse("shop:stripe_webhook"), data="{}", content_type="application/json"
             )
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(CartItem.objects.filter(pk=item.pk, quantity=2).exists())
+        self.assertFalse(CartItem.objects.filter(pk=item.pk).exists())
+
+    def test_guest_cart_clears_on_next_visit_without_confirmation_page(self):
+        self.client.post(
+            reverse("shop:add_to_cart", args=[self.product.pk]), {"quantity": 2}
+        )
+        self.checkout(self.client, "cs_guest_abandoned")
+        self.client.post(
+            reverse("shop:add_to_cart", args=[self.product.pk]), {"quantity": 1}
+        )
+        snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id="cs_guest_abandoned")
+        checkout = {
+            "id": "cs_guest_abandoned", "payment_status": "paid", "mode": "payment",
+            "currency": "gbp", "amount_total": 2000, "customer_details": {},
+            "client_reference_id": snapshot.reservation_key,
+        }
+        event = {"type": "checkout.session.completed", "data": {"object": {"id": checkout["id"]}}}
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "test-secret"), \
+             patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=checkout):
+            self.assertEqual(Client().post(
+                reverse("shop:stripe_webhook"), data="{}", content_type="application/json"
+            ).status_code, 200)
+        response = self.client.get(reverse("shop:cart"))
+        self.assertEqual(response.context["items"][0]["quantity"], 1)
 
     def test_migration_preserves_existing_cart(self):
         script = """
