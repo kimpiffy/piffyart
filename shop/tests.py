@@ -1128,13 +1128,17 @@ class CheckoutCartClearanceTests(TestCase):
             response = client.post(reverse("shop:create_checkout_session"))
         self.assertEqual(response.status_code, 302)
 
-    def persist_order(self, session_id, quantity=2, user=None, status="paid"):
+    def persist_order(self, session_id, quantity=2, user=None, status="paid", link=True):
+        snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id=session_id)
         order = Order.objects.create(
-            user=user or self.user, stripe_session_id=session_id,
+            user=user if user is not None else snapshot.user, stripe_session_id=session_id,
             total_price="20.00", status=status,
         )
         if quantity:
             OrderItem.objects.create(order=order, product=self.product, quantity=quantity)
+        if link:
+            snapshot.order = order
+            snapshot.save(update_fields=["order"])
         return order
 
     def confirm(self, client, session_id, status="paid"):
@@ -1247,6 +1251,7 @@ class CheckoutCartClearanceTests(TestCase):
                         self.persist_order(
                             session_id, quantity=1 if case == "partial" else 2,
                             status="cancelled" if case == "cancelled" else "paid",
+                            link=case != "unpaid",
                         )
                     self.confirm(client, session_id, "unpaid" if case == "unpaid" else "paid")
                     self.assertEqual(self.lines(client)[0]["quantity"], 2)
@@ -1300,7 +1305,7 @@ class CheckoutCartClearanceTests(TestCase):
 
         self.add(self.client, self.product, 2)
         self.checkout(self.client, "cs_network_failure")
-        self.persist_order("cs_network_failure")
+        self.persist_order("cs_network_failure", link=False)
         self.client.get(reverse("shop:cancel"))
         with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
              patch("shop.views.stripe.checkout.Session.retrieve",
@@ -1404,6 +1409,8 @@ class CheckoutCartClearanceTests(TestCase):
             self.assertEqual(Client().post(
                 reverse("shop:stripe_webhook"), data="{}", content_type="application/json"
             ).status_code, 200)
+        snapshot.refresh_from_db()
+        self.assertIsNone(snapshot.guest_session_key)
         self.assertEqual(self.client.session["cart"][str(self.product.pk)]["quantity"], 1)
         stale.save()
         response = self.client.get(reverse("shop:cart"))
