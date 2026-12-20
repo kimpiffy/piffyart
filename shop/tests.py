@@ -1866,6 +1866,46 @@ class StockManagementConcurrencyTests(TestCase):
                     response = self.client.post(url, data)
                     self.assertEqual(response.status_code, 302)
 
+    def reserved_variant(self):
+        from types import SimpleNamespace
+
+        manager = get_user_model().objects.create_superuser(
+            username="variant-manager", email="manager@example.test", password="fixture"
+        )
+        self.client.force_login(manager)
+        category = Category.objects.create(name="Variant protection fixture")
+        product = Product.objects.create(title="Reserved", category=category, price="10.00")
+        other = Product.objects.create(title="Other", category=category, price="10.00")
+        variant = ProductVariant.objects.create(product=product, name="Option", stock=1)
+        buyer = Client()
+        buyer.post(reverse("shop:add_to_cart", args=[product.pk]), {
+            "quantity": 1, "variant_id": variant.pk,
+        })
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.checkout.Session.create", return_value=SimpleNamespace(
+                 id="cs_variant_protected", url="https://checkout.example.test/"
+             )):
+            buyer.post(reverse("shop:create_checkout_session"))
+        return product, other, variant
+
+    def test_reserved_variant_cannot_be_deleted(self):
+        product, other, variant = self.reserved_variant()
+        response = self.client.post(reverse("shop:delete_variant", args=[variant.pk]), follow=True)
+        self.assertContains(response, "cannot be deleted")
+        variant.refresh_from_db()
+        self.assertEqual((variant.product_id, variant.stock), (product.pk, 0))
+
+    def test_reserved_variant_cannot_be_moved_to_another_product(self):
+        product, other, variant = self.reserved_variant()
+        response = self.client.post(
+            reverse("admin:shop_productvariant_change", args=[variant.pk]),
+            {"product": other.pk, "name": variant.name, "stock": "0",
+             "stock_at_load": "0", "price_adjust": "0"},
+        )
+        self.assertContains(response, "active reservations")
+        variant.refresh_from_db()
+        self.assertEqual((variant.product_id, variant.stock), (product.pk, 0))
+
 
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
