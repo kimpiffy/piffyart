@@ -122,6 +122,7 @@ class CartItem(models.Model):
     )
     variant_selected = models.BooleanField(default=False)
     quantity = models.PositiveIntegerField(default=1)
+    removed_quantity = models.PositiveBigIntegerField(default=0)
 
     class Meta:
         constraints = [
@@ -143,6 +144,14 @@ class CartItem(models.Model):
     def total_price(self):
         price = self.variant.final_price if self.variant_id else self.product.price
         return price * self.quantity
+
+
+class CheckoutCartSnapshot(models.Model):
+    stripe_session_id = models.CharField(max_length=255, unique=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
+    lines = models.JSONField()
+    cleared = models.BooleanField(default=False)
+
 
 # ============================
 # ORDER

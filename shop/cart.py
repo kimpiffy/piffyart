@@ -1,11 +1,17 @@
 import re
+import logging
+from collections import Counter
 from decimal import Decimal
+from uuid import uuid4
 
-from .models import CartItem, Product, ProductVariant
+from django.db import transaction
+
+from .models import CartItem, CheckoutCartSnapshot, Order, Product, ProductVariant
 
 
 MAX_QUANTITY = 2147483647
 MAX_ID = 9223372036854775807
+logger = logging.getLogger(__name__)
 
 
 def positive_integer(value, maximum):
@@ -44,7 +50,8 @@ def cart_items(request):
         )
         entries = (
             (str(item.pk), item.product, item.variant,
-             item.variant_selected or item.variant_id is not None, item.quantity)
+             item.variant_selected or item.variant_id is not None, item.quantity,
+             item.removed_quantity)
             for item in records
         )
     else:
@@ -68,11 +75,11 @@ def cart_items(request):
                 product = Product.objects.filter(pk=product_id).first() if valid_key else None
                 variant = ProductVariant.objects.filter(pk=variant_id).first() if variant_id else None
                 quantity = data.get("quantity") if isinstance(data, dict) else None
-                yield key, product, variant, len(parts) == 2, quantity
+                yield key, product, variant, len(parts) == 2, quantity, 0
 
         entries = guest_entries()
 
-    for key, product, variant, selected, raw_quantity in entries:
+    for key, product, variant, selected, raw_quantity, removed_quantity in entries:
         quantity = positive_integer(raw_quantity, MAX_QUANTITY)
         error = item_error(product, variant, selected, quantity)
         unit_price = variant.final_price if variant and product else (
@@ -89,6 +96,7 @@ def cart_items(request):
             "image_url": image.image.url if image else None,
             "error": error,
             "unit_price": unit_price,
+            "removed_quantity": removed_quantity,
         })
 
     totals = {}
@@ -110,3 +118,111 @@ def cart_total(items):
         (item["total_price"] for item in items if item["total_price"] is not None),
         Decimal("0.00"),
     )
+
+
+def checkout_cart_lines(request, items):
+    lines = []
+    guest_cart = request.session.get("cart", {}) if not request.user.is_authenticated else None
+    for item in items:
+        line = {
+            "id": item["id"],
+            "product": item["product"].pk,
+            "variant": item["variant"].pk if item["variant"] else None,
+            "quantity": item["quantity"],
+            "removed": item["removed_quantity"],
+        }
+        if guest_cart is not None:
+            data = guest_cart[item["id"]]
+            if not isinstance(data.get("token"), str) or not data["token"] or (
+                type(data.get("removed")) is not int or data["removed"] < 0
+            ):
+                data["token"] = uuid4().hex
+                data["removed"] = 0
+            data["quantity"] = item["quantity"]
+            line["token"] = data["token"]
+            line["removed"] = data["removed"]
+        lines.append(line)
+    if guest_cart is not None:
+        request.session["cart"] = guest_cart
+    return lines
+
+
+def clear_purchased_cart(request, session_id, order):
+    user_id = request.user.pk if request.user.is_authenticated else None
+    with transaction.atomic():
+        snapshot = CheckoutCartSnapshot.objects.select_for_update().filter(
+            stripe_session_id=session_id, user_id=user_id
+        ).first()
+        if not snapshot or snapshot.cleared:
+            return
+        order = Order.objects.select_for_update().filter(
+            pk=order.pk, stripe_session_id=session_id,
+            status__in=["paid", "shipped", "delivered"],
+        ).first()
+        if not order:
+            return
+        if user_id is not None and order.user_id != user_id:
+            logger.warning("Checkout order owner does not match cart owner")
+            return
+        expected = Counter()
+        for line in snapshot.lines:
+            expected[line["product"]] += line["quantity"]
+        persisted = Counter()
+        for item in order.items.all():
+            persisted[item.product_id] += item.quantity
+        if expected != persisted:
+            logger.warning("Checkout order items are not yet fully persisted")
+            return
+
+        if user_id is None:
+            cart = request.session.get("cart", {})
+            if not isinstance(cart, dict):
+                logger.warning("Cannot clear an invalid guest cart")
+                return
+            for line in snapshot.lines:
+                data = cart.get(line["id"])
+                if not isinstance(data, dict) or data.get("token") != line["token"]:
+                    continue
+                quantity = positive_integer(data.get("quantity"), MAX_QUANTITY)
+                removed = data.get("removed")
+                if quantity is None or type(removed) is not int or removed < line["removed"]:
+                    logger.warning("Cannot clear an invalid guest cart line")
+                    return
+            for line in snapshot.lines:
+                data = cart.get(line["id"])
+                if not isinstance(data, dict) or data.get("token") != line["token"]:
+                    continue
+                quantity = positive_integer(data["quantity"], MAX_QUANTITY)
+                available = max(0, line["quantity"] - (data["removed"] - line["removed"]))
+                amount = min(quantity, available)
+                if amount == quantity:
+                    del cart[line["id"]]
+                else:
+                    data["quantity"] = quantity - amount
+                    data["removed"] += amount
+            request.session["cart"] = cart
+            request.session.save()
+        else:
+            records = []
+            for line in sorted(snapshot.lines, key=lambda value: int(value["id"])):
+                item = CartItem.objects.select_for_update().filter(
+                    pk=line["id"], cart__user_id=user_id, product_id=line["product"],
+                    variant_id=line["variant"], variant_selected=line["variant"] is not None,
+                ).first()
+                if not item:
+                    continue
+                if item.removed_quantity < line["removed"]:
+                    logger.warning("Cannot clear an invalid authenticated cart line")
+                    return
+                records.append((line, item))
+            for line, item in records:
+                available = max(0, line["quantity"] - (item.removed_quantity - line["removed"]))
+                amount = min(item.quantity, available)
+                if amount == item.quantity:
+                    item.delete()
+                elif amount:
+                    item.quantity -= amount
+                    item.removed_quantity += amount
+                    item.save(update_fields=["quantity", "removed_quantity"])
+        snapshot.cleared = True
+        snapshot.save(update_fields=["cleared"])

@@ -18,7 +18,10 @@ import stripe
 
 from config import settings
 from pages.seo import build_seo, build_project_seo_title
-from shop.cart import MAX_ID, MAX_QUANTITY, cart_items, cart_total, item_error, positive_integer
+from shop.cart import (
+    MAX_ID, MAX_QUANTITY, cart_items, cart_total, checkout_cart_lines,
+    clear_purchased_cart, item_error, positive_integer,
+)
 from shop.forms import CategoryForm, ProductForm, VariantForm
 
 from django.views.decorators.http import require_POST
@@ -32,6 +35,7 @@ from .models import (
     ProductVariant,
     Cart,
     CartItem,
+    CheckoutCartSnapshot,
     Order,
     OrderItem,
 )
@@ -113,6 +117,7 @@ def product_detail(request, slug):
 # ===========================================================
 
 @require_POST
+@transaction.atomic
 def add_to_cart(request, product_id):
     product = get_object_or_404(Product, id=product_id, is_active=True)
     variant_value = request.POST.get("variant_id", "")
@@ -141,7 +146,7 @@ def add_to_cart(request, product_id):
 
     if request.user.is_authenticated:
         cart, _ = Cart.objects.get_or_create(user=request.user)
-        item = CartItem.objects.filter(cart__user=request.user, product=product, variant=variant).first()
+        item = CartItem.objects.select_for_update().filter(cart__user=request.user, product=product, variant=variant).first()
         if item:
             item.quantity += quantity
             item.save(update_fields=["quantity"])
@@ -157,7 +162,10 @@ def add_to_cart(request, product_id):
             return redirect("shop:cart")
         key = f"{product.pk}-{variant.pk}" if variant else str(product.pk)
         previous = positive_integer(cart[key].get("quantity"), MAX_QUANTITY) if key in cart else 0
-        cart[key] = {"quantity": previous + quantity}
+        if key in cart:
+            cart[key]["quantity"] = previous + quantity
+        else:
+            cart[key] = {"quantity": quantity}
         save_session_cart(request, cart)
     messages.success(request, f"{product.title} added to cart.")
     return redirect("shop:product_detail", slug=product.slug)
@@ -186,6 +194,8 @@ def success(request):
                         stripe_session_id=session_id,
                         status__in=["paid", "shipped", "delivered"],
                     ).prefetch_related("items__product").first()
+                    if order:
+                        clear_purchased_cart(request, session_id, order)
         else:
             logger.warning("Cannot verify checkout payment: Stripe is not configured")
 
@@ -254,10 +264,12 @@ def cart_view(request):
 # ===========================================================
 
 @require_POST
+@transaction.atomic
 def remove_from_cart(request, item_id):
     if request.user.is_authenticated:
         item = get_object_or_404(
-            CartItem, pk=positive_integer(item_id, MAX_ID), cart__user=request.user
+            CartItem.objects.select_for_update(),
+            pk=positive_integer(item_id, MAX_ID), cart__user=request.user
         )
         item.delete()
     else:
@@ -275,10 +287,12 @@ def remove_from_cart(request, item_id):
 # ===========================================================
 
 @require_POST
+@transaction.atomic
 def update_cart_item(request, item_id):
     if request.user.is_authenticated:
         record = get_object_or_404(
-            CartItem, pk=positive_integer(item_id, MAX_ID), cart__user=request.user
+            CartItem.objects.select_for_update(),
+            pk=positive_integer(item_id, MAX_ID), cart__user=request.user
         )
     else:
         cart = get_session_cart(request)
@@ -311,10 +325,18 @@ def update_cart_item(request, item_id):
         messages.error(request, error)
         return redirect("shop:cart")
     if record:
+        record.removed_quantity += max(0, record.quantity - quantity)
         record.quantity = quantity
-        record.save(update_fields=["quantity"])
+        record.save(update_fields=["quantity", "removed_quantity"])
     else:
-        cart[item_id]["quantity"] = quantity
+        data = cart[item_id]
+        previous = positive_integer(data.get("quantity"), MAX_QUANTITY)
+        if previous is None:
+            cart[item_id] = {"quantity": quantity}
+        else:
+            if "token" in data:
+                data["removed"] += max(0, previous - quantity)
+            data["quantity"] = quantity
         save_session_cart(request, cart)
     messages.success(request, "Cart updated.")
     return redirect("shop:cart")
@@ -344,6 +366,7 @@ def create_checkout_session(request):
         messages.error(request, "An item in your cart is no longer available or has an invalid quantity. Please review it before checkout.")
         return redirect("shop:cart")
 
+    snapshot_lines = checkout_cart_lines(request, items)
     line_items = []
     for item in items:
         product_data = {"name": item["product"].title}
@@ -380,6 +403,11 @@ def create_checkout_session(request):
         cancel_url=request.build_absolute_uri(reverse("shop:cancel")),
     )
 
+    CheckoutCartSnapshot.objects.create(
+        stripe_session_id=session.id,
+        user=request.user if request.user.is_authenticated else None,
+        lines=snapshot_lines,
+    )
     checkout_session_ids = request.session.get("checkout_session_ids", [])
     request.session["checkout_session_ids"] = (checkout_session_ids + [session.id])[-20:]
 
@@ -663,7 +691,7 @@ def delete_variant(request, variant_id):
 
 
 # ===========================================================
-# STRIPE WEBHOOK – FIXED + EMAIL + CLEAR SESSION CART
+# STRIPE WEBHOOK – ORDER AND EMAIL
 # ===========================================================
 
 @csrf_exempt
@@ -754,14 +782,6 @@ def stripe_webhook(request):
                 [order.email],
                 fail_silently=True,
             )
-
-        # CLEAR DB CART
-        if user:
-            Cart.objects.filter(user=user).delete()
-
-        # CLEAR SESSION CART (GUEST)
-        request.session["cart"] = {}
-        request.session.modified = True
 
     return HttpResponse(status=200)
 
