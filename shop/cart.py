@@ -5,6 +5,10 @@ from decimal import Decimal
 from uuid import uuid4
 
 from django.db import transaction
+from django.conf import settings
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.models import Session
+from django.utils import timezone
 
 from .models import CartItem, CheckoutCartSnapshot, Order, Product, ProductVariant
 
@@ -155,12 +159,36 @@ def clear_purchased_cart(request, session_id, order):
     clear_cart_snapshot(session_id, order, user_id, request.session if user_id is None else None)
 
 
+def clear_stored_guest_cart(session_id, order, session_key):
+    if settings.SESSION_ENGINE != "django.contrib.sessions.backends.db":
+        logger.warning("Guest cart will be reconciled on the browser's next visit")
+        return
+    with transaction.atomic():
+        snapshot = CheckoutCartSnapshot.objects.select_for_update().filter(
+            stripe_session_id=session_id, user__isnull=True,
+            guest_session_key=session_key, order_id=order.pk,
+        ).first()
+        if not snapshot:
+            logger.warning("Guest cart ownership could not be verified")
+            return
+        session_record = Session.objects.select_for_update().filter(
+            session_key=session_key, expire_date__gt=timezone.now()
+        ).first()
+        if not session_record:
+            logger.warning("Guest checkout session is unavailable for cart reconciliation")
+            return
+        clear_cart_snapshot(session_id, order, None, SessionStore(session_key=session_key))
+
+
 def clear_cart_snapshot(session_id, order, user_id, session=None):
     with transaction.atomic():
         snapshot = CheckoutCartSnapshot.objects.select_for_update().filter(
             stripe_session_id=session_id, user_id=user_id
         ).first()
-        if not snapshot or snapshot.cleared:
+        if not snapshot or (user_id is not None and snapshot.cleared):
+            return
+        if snapshot.order_id is not None and snapshot.order_id != order.pk:
+            logger.warning("Checkout order does not match the persisted association")
             return
         order = Order.objects.select_for_update().filter(
             pk=order.pk, stripe_session_id=session_id,
@@ -189,6 +217,12 @@ def clear_cart_snapshot(session_id, order, user_id, session=None):
             if not isinstance(cart, dict):
                 logger.warning("Cannot clear an invalid guest cart")
                 return
+            cleared = session.get("cleared_checkout_snapshots", [])
+            if not isinstance(cleared, list):
+                logger.warning("Cannot clear a cart with invalid checkout history")
+                return
+            if snapshot.pk in cleared:
+                return
             if any(not isinstance(line.get("token"), str) or not line["token"] for line in snapshot.lines):
                 logger.warning("Cannot clear a cart without guest ownership tokens")
                 return
@@ -214,6 +248,7 @@ def clear_cart_snapshot(session_id, order, user_id, session=None):
                     data["quantity"] = quantity - amount
                     data["removed"] += amount
             session["cart"] = cart
+            session["cleared_checkout_snapshots"] = cleared + [snapshot.pk]
             session.save()
         else:
             records = []

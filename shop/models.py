@@ -181,6 +181,7 @@ class CheckoutCartSnapshot(models.Model):
     reservation_status = models.CharField(max_length=16, default="legacy")
     stripe_request = models.JSONField(null=True, blank=True)
     reservation_created_at = models.DateTimeField(null=True, blank=True)
+    guest_session_key = models.CharField(max_length=40, null=True, blank=True)
 
 
 class StockReservationLine(models.Model):

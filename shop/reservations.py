@@ -100,6 +100,7 @@ def reserve_checkout(request, items):
             user=request.user if request.user.is_authenticated else None,
             lines=lines, reservation_key=key, reservation_status="creating",
             stripe_request=payload, reservation_created_at=created_at,
+            guest_session_key=request.session.session_key if not request.user.is_authenticated else None,
         )
         for (product_id, variant_id), quantity in sorted(totals.items()):
             StockReservationLine.objects.create(
@@ -138,4 +139,5 @@ def release_reservation(snapshot):
         model.objects.filter(pk=line.variant_id or line.product_id).update(stock=F("stock") + line.quantity)
     snapshot.stock_lines.all().delete()
     snapshot.reservation_status = "released"
-    snapshot.save(update_fields=["reservation_status"])
+    snapshot.guest_session_key = None
+    snapshot.save(update_fields=["reservation_status", "guest_session_key"])

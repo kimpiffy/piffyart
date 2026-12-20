@@ -18,7 +18,7 @@ from config import settings
 from pages.seo import build_seo, build_project_seo_title
 from shop.cart import (
     MAX_ID, MAX_QUANTITY, cart_items, cart_total,
-    clear_cart_snapshot, clear_purchased_cart, item_error, positive_integer,
+    clear_cart_snapshot, clear_purchased_cart, clear_stored_guest_cart, item_error, positive_integer,
 )
 from shop.forms import CategoryForm, ProductForm, VariantForm
 from shop.order_email import send_order_confirmation
@@ -192,10 +192,23 @@ def success(request):
                 logger.warning("Could not verify checkout payment with Stripe", exc_info=True)
             else:
                 if checkout.payment_status == "paid":
-                    order = Order.objects.filter(
+                    orders = Order.objects.filter(
                         stripe_session_id=session_id,
                         status__in=["paid", "shipped", "delivered"],
-                    ).prefetch_related("items__product").first()
+                    ).prefetch_related("items__product")
+                    snapshot = CheckoutCartSnapshot.objects.filter(
+                        stripe_session_id=session_id
+                    ).first()
+                    if snapshot and snapshot.order_id:
+                        order = orders.filter(
+                            pk=snapshot.order_id, user_id=snapshot.user_id
+                        ).first()
+                    elif not snapshot or not snapshot.reservation_key:
+                        matches = list(orders[:2])
+                        if len(matches) == 1 and (
+                            not snapshot or matches[0].user_id == snapshot.user_id
+                        ):
+                            order = matches[0]
                     if order:
                         clear_purchased_cart(request, session_id, order)
         else:
@@ -768,7 +781,11 @@ def process_verified_checkout(session_id, checkout, event_type):
         if snapshot.reservation_status == "released":
             logger.error("Paid checkout was already released; manual review required")
             return 503
-        existing = Order.objects.filter(stripe_session_id=session_id).first()
+        existing_orders = list(Order.objects.filter(stripe_session_id=session_id)[:2])
+        if len(existing_orders) > 1:
+            logger.error("Multiple existing orders match this checkout; review required")
+            return 503
+        existing = existing_orders[0] if existing_orders else None
         if existing:
             if existing.user_id != snapshot.user_id:
                 logger.error("Existing order has a different customer from its checkout")
@@ -821,6 +838,10 @@ def process_verified_checkout(session_id, checkout, event_type):
         snapshot.save(update_fields=["order", "email_status", "reservation_status"])
         if snapshot.user_id is not None:
             clear_cart_snapshot(session_id, order, snapshot.user_id)
+        elif snapshot.guest_session_key:
+            clear_stored_guest_cart(session_id, order, snapshot.guest_session_key)
+            snapshot.guest_session_key = None
+            snapshot.save(update_fields=["guest_session_key"])
         transaction.on_commit(lambda: send_order_confirmation(snapshot.pk))
 
     return 200
