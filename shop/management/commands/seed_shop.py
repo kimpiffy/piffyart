@@ -191,17 +191,18 @@ class Command(BaseCommand):
                 defaults={"slug": slugify(category_name), "description": ""},
             )
 
+            product_defaults = {
+                "title": item["title"],
+                "category": category,
+                "description": item.get("description", ""),
+                "price": item["price"],
+                "featured": bool(item.get("featured", False)),
+                "is_active": True,
+            }
             product, created_flag = Product.objects.update_or_create(
                 slug=slug,
-                defaults={
-                    "title": item["title"],
-                    "category": category,
-                    "description": item.get("description", ""),
-                    "price": item["price"],
-                    "stock": item.get("stock", 1),
-                    "featured": bool(item.get("featured", False)),
-                    "is_active": True,
-                },
+                defaults=product_defaults,
+                create_defaults={**product_defaults, "stock": item.get("stock", 1)},
             )
             if created_flag:
                 created += 1
