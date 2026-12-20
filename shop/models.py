@@ -177,6 +177,21 @@ class CheckoutCartSnapshot(models.Model):
     email_status = models.CharField(
         max_length=16, choices=EMAIL_STATUS_CHOICES, default="pending"
     )
+    reservation_key = models.CharField(max_length=32, unique=True, null=True, blank=True)
+    reservation_status = models.CharField(max_length=16, default="legacy")
+    stripe_request = models.JSONField(null=True, blank=True)
+    reservation_created_at = models.DateTimeField(null=True, blank=True)
+
+
+class StockReservationLine(models.Model):
+    snapshot = models.ForeignKey(
+        CheckoutCartSnapshot, related_name="stock_lines", on_delete=models.PROTECT
+    )
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    variant = models.ForeignKey(
+        ProductVariant, on_delete=models.PROTECT, null=True, blank=True
+    )
+    quantity = models.PositiveIntegerField()
 
 
 # ============================

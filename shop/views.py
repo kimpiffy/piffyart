@@ -17,11 +17,14 @@ import stripe
 from config import settings
 from pages.seo import build_seo, build_project_seo_title
 from shop.cart import (
-    MAX_ID, MAX_QUANTITY, cart_items, cart_total, checkout_cart_lines,
+    MAX_ID, MAX_QUANTITY, cart_items, cart_total,
     clear_purchased_cart, item_error, positive_integer,
 )
 from shop.forms import CategoryForm, ProductForm, VariantForm
 from shop.order_email import send_order_confirmation
+from shop.reservations import (
+    ReservationUnavailable, create_provider_session, release_reservation, reserve_checkout,
+)
 
 from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
@@ -355,8 +358,6 @@ def create_checkout_session(request):
         )
         return redirect("shop:cart")
 
-    stripe.api_key = settings.STRIPE_SECRET_KEY
-
     items = cart_items(request)
     if not items:
         messages.error(request, "Your cart is empty.")
@@ -365,48 +366,18 @@ def create_checkout_session(request):
         messages.error(request, "An item in your cart is no longer available or has an invalid quantity. Please review it before checkout.")
         return redirect("shop:cart")
 
-    snapshot_lines = checkout_cart_lines(request, items)
-    line_items = []
-    for item in items:
-        product_data = {"name": item["product"].title}
-        if item["variant"]:
-            product_data["description"] = item["variant"].name
-        line_items.append({
-            "price_data": {
-                "currency": "gbp",
-                "product_data": product_data,
-                "unit_amount": int(item["unit_price"] * 100),
-            },
-            "quantity": item["quantity"],
-        })
+    try:
+        snapshot = reserve_checkout(request, items)
+        session = create_provider_session(snapshot)
+    except ReservationUnavailable as exc:
+        logger.warning("Cannot start checkout: %s", exc)
+        messages.error(request, str(exc))
+        return redirect("shop:cart")
+    except stripe.error.StripeError:
+        logger.exception("Stripe checkout creation is uncertain; reservation retained for review")
+        messages.error(request, "Checkout is temporarily unavailable. Please contact the studio.")
+        return redirect("shop:cart")
 
-    # METADATA
-    metadata = {}
-    if request.user.is_authenticated:
-        metadata["user_id"] = request.user.id
-
-    customer_email = (
-        request.user.email if request.user.is_authenticated else None
-    )
-    session = stripe.checkout.Session.create(
-        payment_method_types=["card"],
-        mode="payment",
-        line_items=line_items,
-        customer_email=customer_email,
-        billing_address_collection="required",
-        shipping_address_collection={"allowed_countries": ["GB"]},
-        metadata=metadata,
-        success_url=request.build_absolute_uri(
-            reverse("shop:success")
-        ) + "?session_id={CHECKOUT_SESSION_ID}",
-        cancel_url=request.build_absolute_uri(reverse("shop:cancel")),
-    )
-
-    CheckoutCartSnapshot.objects.create(
-        stripe_session_id=session.id,
-        user=request.user if request.user.is_authenticated else None,
-        lines=snapshot_lines,
-    )
     checkout_session_ids = request.session.get("checkout_session_ids", [])
     request.session["checkout_session_ids"] = (checkout_session_ids + [session.id])[-20:]
 
@@ -715,7 +686,8 @@ def stripe_webhook(request):
         return HttpResponse(status=400)
 
     if event["type"] not in (
-        "checkout.session.completed", "checkout.session.async_payment_succeeded"
+        "checkout.session.completed", "checkout.session.async_payment_succeeded",
+        "checkout.session.async_payment_failed", "checkout.session.expired",
     ):
         return HttpResponse(status=200)
 
@@ -734,38 +706,69 @@ def stripe_webhook(request):
         logger.exception("Could not verify Stripe checkout payment")
         return HttpResponse(status=503)
 
+    return HttpResponse(status=process_verified_checkout(session_id, checkout, event["type"]))
+
+
+def process_verified_checkout(session_id, checkout, event_type):
     if checkout.get("id") != session_id:
         logger.error("Stripe checkout verification returned a different session")
-        return HttpResponse(status=503)
-    if checkout.get("payment_status") != "paid":
-        return HttpResponse(status=200)
+        return 503
     amount = checkout.get("amount_total")
     if (
         checkout.get("mode") != "payment" or checkout.get("currency") != "gbp"
         or type(amount) is not int or amount < 0
     ):
         logger.error("Stripe checkout has incomplete payment details")
-        return HttpResponse(status=503)
+        return 503
 
     with transaction.atomic():
         snapshot = CheckoutCartSnapshot.objects.select_for_update().filter(
             stripe_session_id=session_id
         ).first()
+        if not snapshot and checkout.get("client_reference_id"):
+            snapshot = CheckoutCartSnapshot.objects.select_for_update().filter(
+                reservation_key=checkout["client_reference_id"],
+                stripe_session_id=f"pending_{checkout['client_reference_id']}",
+                reservation_status="creating",
+            ).first()
+            if snapshot:
+                snapshot.stripe_session_id = session_id
+                snapshot.reservation_status = "open"
+                snapshot.save(update_fields=["stripe_session_id", "reservation_status"])
         if not snapshot:
-            logger.error("Paid checkout has no cart snapshot")
-            return HttpResponse(status=503)
+            logger.error("Checkout has no cart snapshot")
+            return 503
+        if snapshot.reservation_key and checkout.get("client_reference_id") != snapshot.reservation_key:
+            logger.error("Stripe checkout does not match its reservation")
+            return 503
+        if checkout.get("payment_status") != "paid":
+            expired = checkout.get("status") == "expired"
+            failed = (
+                event_type == "checkout.session.async_payment_failed"
+                and checkout.get("status") == "complete"
+            )
+            if (
+                checkout.get("payment_status") == "unpaid"
+                and (expired or failed)
+                and snapshot.reservation_status in ("creating", "open")
+            ):
+                release_reservation(snapshot)
+            return 200
         if snapshot.order_id:
-            return HttpResponse(status=200)
+            return 200
+        if snapshot.reservation_status == "released":
+            logger.error("Paid checkout was already released; manual review required")
+            return 503
         existing = Order.objects.filter(stripe_session_id=session_id).first()
         if existing:
             if existing.user_id != snapshot.user_id:
                 logger.error("Existing order has a different customer from its checkout")
-                return HttpResponse(status=503)
+                return 503
             snapshot.order = existing
             snapshot.email_status = "legacy"
             snapshot.save(update_fields=["order", "email_status"])
             logger.warning("Existing order requires confirmation email review")
-            return HttpResponse(status=200)
+            return 200
 
         if not snapshot.lines or any(
             not isinstance(line, dict)
@@ -779,14 +782,14 @@ def stripe_webhook(request):
             for line in snapshot.lines
         ):
             logger.error("Paid checkout lacks reliable purchase-time details")
-            return HttpResponse(status=503)
+            return 503
         if sum(line["unit_amount"] * line["quantity"] for line in snapshot.lines) != amount:
             logger.error("Paid checkout amount does not match the checkout snapshot")
-            return HttpResponse(status=503)
+            return 503
         products = Product.objects.in_bulk({line["product"] for line in snapshot.lines})
         if not snapshot.lines or any(line["product"] not in products for line in snapshot.lines):
             logger.error("Paid checkout has missing product records")
-            return HttpResponse(status=503)
+            return 503
         customer_details = checkout.get("customer_details") or {}
         collected_info = checkout.get("collected_information") or {}
         shipping_details = collected_info.get("shipping_details") or checkout.get("shipping_details") or {}
@@ -813,10 +816,13 @@ def stripe_webhook(request):
             )
         snapshot.order = order
         snapshot.email_status = "sending"
-        snapshot.save(update_fields=["order", "email_status"])
+        if snapshot.reservation_key:
+            snapshot.stock_lines.all().delete()
+            snapshot.reservation_status = "paid"
+        snapshot.save(update_fields=["order", "email_status", "reservation_status"])
         transaction.on_commit(lambda: send_order_confirmation(snapshot.pk))
 
-    return HttpResponse(status=200)
+    return 200
 
 
 # ===========================================================
