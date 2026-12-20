@@ -189,6 +189,9 @@ def clear_cart_snapshot(session_id, order, user_id, session=None):
             if not isinstance(cart, dict):
                 logger.warning("Cannot clear an invalid guest cart")
                 return
+            if any(not isinstance(line.get("token"), str) or not line["token"] for line in snapshot.lines):
+                logger.warning("Cannot clear a cart without guest ownership tokens")
+                return
             for line in snapshot.lines:
                 data = cart.get(line["id"])
                 if not isinstance(data, dict) or data.get("token") != line["token"]:

@@ -160,7 +160,7 @@ class CartItem(models.Model):
 
 class CheckoutCartSnapshot(models.Model):
     stripe_session_id = models.CharField(max_length=255, unique=True)
-    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     lines = models.JSONField()
     cleared = models.BooleanField(default=False)
     order = models.OneToOneField(
@@ -200,7 +200,7 @@ class StockReservationLine(models.Model):
 
 
 class Order(models.Model):
-    user = models.ForeignKey('auth.User', on_delete=models.CASCADE, null=True, blank=True)
+    user = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True)
     email = models.EmailField(blank=True, null=True)
 
     total_price = models.DecimalField(max_digits=10, decimal_places=2)

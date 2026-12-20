@@ -1630,6 +1630,18 @@ class OrderConfirmationEmailTests(TestCase):
         self.assertEqual(order.items.count(), 2)
         self.assertIsNone(order.checkout_snapshot.user_id)
 
+    def test_deleted_customer_checkout_cannot_clear_an_unrelated_guest_cart(self):
+        self.prepare_checkout(authenticated=True)
+        snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id="cs_mail_fixture")
+        cart_key = snapshot.lines[0]["id"]
+        self.user.delete()
+        session = self.client.session
+        session["cart"] = {cart_key: {"quantity": 1, "token": "different", "removed": 0}}
+        session.save()
+        self.assertEqual(self.notify().status_code, 200)
+        self.client.get(reverse("shop:shop_index"))
+        self.assertEqual(self.client.session["cart"][cart_key]["quantity"], 1)
+
     def test_purchase_details_survive_catalogue_edits_and_deletion(self):
         variant = ProductVariant.objects.create(
             product=self.product, name="Framed", stock=5, price_adjust="2.50"
