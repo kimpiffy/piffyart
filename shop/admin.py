@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .forms import StockSafeModelForm
-from .models import Product, Category, ProductImage, ProductVariant
+from .models import Product, Category, ProductImage, ProductVariant, StockReservationLine
 
 
 class ProductAdminForm(StockSafeModelForm):
@@ -13,6 +13,16 @@ class VariantAdminForm(StockSafeModelForm):
     class Meta:
         model = ProductVariant
         fields = "__all__"
+
+    def clean(self):
+        cleaned = super().clean()
+        product = cleaned.get("product")
+        if (
+            self.instance.pk and product and product.pk != self.instance.product_id
+            and StockReservationLine.objects.filter(variant_id=self.instance.pk).exists()
+        ):
+            self.add_error("product", "Variants with active reservations cannot be moved.")
+        return cleaned
 
 
 class StockSafeAdmin(admin.ModelAdmin):

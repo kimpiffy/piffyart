@@ -672,10 +672,18 @@ def edit_variant(request, variant_id):
 
 @staff_required
 @require_POST
+@transaction.atomic
 def delete_variant(request, variant_id):
-    variant = get_object_or_404(ProductVariant, pk=variant_id)
-    product_id = variant.product.id
-    variant.delete()
+    product_id = get_object_or_404(ProductVariant.objects.only("product_id"), pk=variant_id).product_id
+    product = get_object_or_404(Product.objects.select_for_update(), pk=product_id)
+    variant = get_object_or_404(
+        ProductVariant.objects.select_for_update(), pk=variant_id, product=product
+    )
+    try:
+        variant.delete()
+    except ProtectedError:
+        messages.error(request, "Variants with active reservations cannot be deleted.")
+        return redirect("shop:edit_product", pk=product_id)
     messages.success(request, "Variant deleted.")
     return redirect("shop:edit_product", pk=product_id)
 
