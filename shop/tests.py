@@ -1370,6 +1370,37 @@ class CheckoutCartClearanceTests(TestCase):
         response = self.client.get(reverse("shop:cart"))
         self.assertEqual(response.context["items"][0]["quantity"], 1)
 
+    def test_guest_cart_clears_at_payment_and_recovers_from_a_stale_session_write(self):
+        self.client.post(
+            reverse("shop:add_to_cart", args=[self.product.pk]), {"quantity": 2}
+        )
+        self.checkout(self.client, "cs_guest_now")
+        self.client.post(
+            reverse("shop:add_to_cart", args=[self.product.pk]), {"quantity": 1}
+        )
+        stale = self.client.session
+        self.assertEqual(stale["cart"][str(self.product.pk)]["quantity"], 3)
+        snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id="cs_guest_now")
+        checkout = {
+            "id": snapshot.stripe_session_id, "payment_status": "paid", "mode": "payment",
+            "currency": "gbp", "amount_total": 2000, "customer_details": {},
+            "client_reference_id": snapshot.reservation_key,
+        }
+        event = {"type": "checkout.session.completed", "data": {"object": {"id": checkout["id"]}}}
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "test-secret"), \
+             patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=checkout):
+            self.assertEqual(Client().post(
+                reverse("shop:stripe_webhook"), data="{}", content_type="application/json"
+            ).status_code, 200)
+        self.assertEqual(self.client.session["cart"][str(self.product.pk)]["quantity"], 1)
+        stale.save()
+        response = self.client.get(reverse("shop:cart"))
+        self.assertEqual(response.context["items"][0]["quantity"], 1)
+        response = self.client.get(reverse("shop:cart"))
+        self.assertEqual(response.context["items"][0]["quantity"], 1)
+
     def test_migration_preserves_existing_cart(self):
         script = """
 import sys
