@@ -1645,6 +1645,22 @@ class OrderConfirmationEmailTests(TestCase):
         self.assertEqual(Order.objects.count(), 1)
         self.assertEqual(len(mail.outbox), 1)
 
+    def test_missing_webhook_secret_is_not_acknowledged(self):
+        with patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", ""), \
+             self.assertLogs("shop.views", level="ERROR"):
+            response = self.client.post(reverse("shop:stripe_webhook"), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_legacy_stripe_shipping_details_are_included(self):
+        self.prepare_checkout()
+        checkout = self.checkout_data()
+        checkout["shipping_details"] = checkout.pop("collected_information")["shipping_details"]
+        self.assertEqual(self.notify(checkout).status_code, 200)
+        self.assertIn("1 Fixture Street", mail.outbox[0].body)
+        self.assertIn("SW1A 1AA", mail.outbox[0].body)
+
     def test_existing_order_survives_email_migration(self):
         script = """
 import sys
