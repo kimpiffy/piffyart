@@ -922,8 +922,8 @@ class StripeCheckoutConfigurationTests(TestCase):
         with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
              patch("shop.views.stripe.checkout.Session.create") as create_session:
             create_session.return_value.url = "https://checkout.example.test/"
-            create_session.return_value.id = "cs_test_checkout"
             for user in (None, customer):
+                create_session.return_value.id = f"cs_test_checkout_{'user' if user else 'guest'}"
                 if user:
                     self.client.force_login(user)
                 response = self.client.post(reverse("shop:create_checkout_session"))
@@ -1132,6 +1132,20 @@ class CheckoutCartClearanceTests(TestCase):
                     {self.product.pk: 4, self.extra.pk: 1},
                 )
 
+    def test_completely_purchased_cart_has_no_quantity_badge(self):
+        for index, user in enumerate((None, self.user)):
+            with self.subTest(user=user):
+                client = Client()
+                if user:
+                    client.force_login(user)
+                self.add(client, self.product, 2)
+                session_id = f"cs_empty_{index}"
+                self.checkout(client, session_id)
+                self.persist_order(session_id)
+                response = self.confirm(client, session_id)
+                self.assertEqual(self.lines(client), [])
+                self.assertNotContains(response, 'class="cart-count-badge"')
+
     def test_reduced_then_increased_line_only_clears_remaining_original_units(self):
         for index, user in enumerate((None, self.user)):
             with self.subTest(user=user):
@@ -1296,6 +1310,45 @@ class CheckoutCartClearanceTests(TestCase):
             )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(CartItem.objects.filter(pk=item.pk, quantity=2).exists())
+
+    def test_migration_preserves_existing_cart(self):
+        script = """
+import sys
+from pathlib import Path
+from django.conf import settings
+settings.DATABASES["default"]["NAME"] = str(Path(sys.argv[1]) / "upgrade.sqlite3")
+settings.MEDIA_ROOT = Path(sys.argv[1]) / "media"
+import django
+django.setup()
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+before = [("shop", "0023_cartitem_variant_cartitem_variant_selected_and_more")]
+executor = MigrationExecutor(connection)
+executor.migrate(before)
+apps = executor.loader.project_state(before).apps
+user = apps.get_model("auth", "User").objects.create(username="clearance-migration")
+category = apps.get_model("shop", "Category").objects.create(name="Clearance migration")
+product = apps.get_model("shop", "Product").objects.create(
+    title="Migration print", slug="migration-print", category=category, price="5.00"
+)
+cart = apps.get_model("shop", "Cart").objects.create(user=user)
+item = apps.get_model("shop", "CartItem").objects.create(cart=cart, product=product, quantity=2)
+after = [("shop", "0024_cartitem_removed_quantity_checkoutcartsnapshot")]
+executor = MigrationExecutor(connection)
+executor.migrate(after)
+apps = executor.loader.project_state(after).apps
+item = apps.get_model("shop", "CartItem").objects.get(pk=item.pk)
+assert (item.cart_id, item.product_id, item.quantity, item.removed_quantity) == (
+    cart.pk, product.pk, 2, 0
+)
+"""
+        with tempfile.TemporaryDirectory() as root:
+            result = subprocess.run(
+                [sys.executable, "-c", script, root],
+                capture_output=True, text=True,
+                env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.test_settings"},
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 class ContactMessageTests(TestCase):
@@ -1915,7 +1968,7 @@ class CartValidationTests(TestCase):
                 with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
                      patch("shop.views.stripe.checkout.Session.create") as create_session:
                     create_session.return_value.url = "https://checkout.example.test/"
-                    create_session.return_value.id = "cs_test_checkout"
+                    create_session.return_value.id = f"cs_test_checkout_{'user' if user else 'guest'}"
                     response = client.post(reverse("shop:create_checkout_session"))
                     self.assertEqual(response.status_code, 302)
                     prices = sorted(
