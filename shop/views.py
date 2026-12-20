@@ -725,6 +725,7 @@ def process_verified_checkout(session_id, checkout, event_type):
         snapshot = CheckoutCartSnapshot.objects.select_for_update().filter(
             stripe_session_id=session_id
         ).first()
+        pending_association = False
         if not snapshot and checkout.get("client_reference_id"):
             snapshot = CheckoutCartSnapshot.objects.select_for_update().filter(
                 reservation_key=checkout["client_reference_id"],
@@ -732,15 +733,23 @@ def process_verified_checkout(session_id, checkout, event_type):
                 reservation_status="creating",
             ).first()
             if snapshot:
-                snapshot.stripe_session_id = session_id
-                snapshot.reservation_status = "open"
-                snapshot.save(update_fields=["stripe_session_id", "reservation_status"])
+                pending_association = True
         if not snapshot:
             logger.error("Checkout has no cart snapshot")
             return 503
         if snapshot.reservation_key and checkout.get("client_reference_id") != snapshot.reservation_key:
             logger.error("Stripe checkout does not match its reservation")
             return 503
+        if snapshot.reservation_key:
+            if not valid_purchase_lines(snapshot.lines) or sum(
+                line["unit_amount"] * line["quantity"] for line in snapshot.lines
+            ) != amount:
+                logger.error("Checkout amount does not match the reservation")
+                return 503
+            if pending_association:
+                snapshot.stripe_session_id = session_id
+                snapshot.reservation_status = "open"
+                snapshot.save(update_fields=["stripe_session_id", "reservation_status"])
         if checkout.get("payment_status") != "paid":
             expired = checkout.get("status") == "expired"
             failed = (
@@ -770,17 +779,7 @@ def process_verified_checkout(session_id, checkout, event_type):
             logger.warning("Existing order requires confirmation email review")
             return 200
 
-        if not snapshot.lines or any(
-            not isinstance(line, dict)
-            or type(line.get("unit_amount")) is not int
-            or line["unit_amount"] < 0
-            or type(line.get("quantity")) is not int
-            or line["quantity"] <= 0
-            or not isinstance(line.get("title"), str)
-            or not line["title"]
-            or "variant_description" not in line
-            for line in snapshot.lines
-        ):
+        if not valid_purchase_lines(snapshot.lines):
             logger.error("Paid checkout lacks reliable purchase-time details")
             return 503
         if sum(line["unit_amount"] * line["quantity"] for line in snapshot.lines) != amount:
@@ -825,6 +824,19 @@ def process_verified_checkout(session_id, checkout, event_type):
         transaction.on_commit(lambda: send_order_confirmation(snapshot.pk))
 
     return 200
+
+
+def valid_purchase_lines(lines):
+    return isinstance(lines, list) and bool(lines) and all(
+        isinstance(line, dict)
+        and type(line.get("product")) is int and line["product"] > 0
+        and type(line.get("unit_amount")) is int and line["unit_amount"] >= 0
+        and type(line.get("quantity")) is int and line["quantity"] > 0
+        and isinstance(line.get("title"), str) and bool(line["title"])
+        and "variant_description" in line
+        and (line["variant_description"] is None or isinstance(line["variant_description"], str))
+        for line in lines
+    )
 
 
 # ===========================================================
