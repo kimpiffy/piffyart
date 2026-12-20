@@ -1088,6 +1088,16 @@ class CheckoutConfirmationTests(TestCase):
         self.assertContains(response, "confirmation is pending")
         self.assertNotContains(response, "Payment successful")
 
+    def test_ambiguous_legacy_orders_do_not_show_any_customer_order(self):
+        Order.objects.create(user=None, stripe_session_id="cs_test_owner", total_price="9.00")
+        self.remember_checkout(self.client)
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve") as retrieve:
+            retrieve.return_value.payment_status = "paid"
+            response = self.client.get(self.url, {"session_id": "cs_test_owner"})
+        self.assertContains(response, "confirmation is pending")
+        self.assertNotContains(response, f"Order #{self.order.pk}")
+
 
 class CheckoutCartClearanceTests(TestCase):
     @classmethod
@@ -1400,6 +1410,25 @@ class CheckoutCartClearanceTests(TestCase):
         self.assertEqual(response.context["items"][0]["quantity"], 1)
         response = self.client.get(reverse("shop:cart"))
         self.assertEqual(response.context["items"][0]["quantity"], 1)
+
+    def test_confirmation_uses_linked_order_not_another_customer_duplicate(self):
+        self.add(self.client, self.product, 2)
+        self.checkout(self.client, "cs_duplicate_order")
+        other_order = Order.objects.create(
+            user=self.other, stripe_session_id="cs_duplicate_order", total_price="5.00"
+        )
+        OrderItem.objects.create(order=other_order, product=self.extra, quantity=1)
+        correct = Order.objects.create(
+            user=None, stripe_session_id="cs_duplicate_order", total_price="20.00"
+        )
+        OrderItem.objects.create(order=correct, product=self.product, quantity=2)
+        snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id="cs_duplicate_order")
+        snapshot.order = correct
+        snapshot.save(update_fields=["order"])
+        response = self.confirm(self.client, "cs_duplicate_order")
+        self.assertContains(response, f"Order #{correct.pk}")
+        self.assertNotContains(response, f"Order #{other_order.pk}")
+        self.assertNotContains(response, self.extra.title)
 
     def test_migration_preserves_existing_cart(self):
         script = """
