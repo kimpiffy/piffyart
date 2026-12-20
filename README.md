@@ -131,6 +131,7 @@ Named routes are maintained in `pages/urls.py` and `portfolio/urls.py`. Communit
 - Cart operations include add, update and remove; the server also supports session-based cart data.
 - Stripe Checkout session creation, webhook handling, cancellation and thank-you routes are present. Payment completion requires correct Stripe settings and webhook configuration.
 - On the initiating browser's confirmation visit, a verified paid session with a matching persisted order clears purchased cart quantities once; later additions remain. The webhook no longer deletes the entire cart. See [TESTING.md](TESTING.md#task-008-cart-clearance-following-successful-payment-2026-12-20) for evidence and limitations.
+- Signed payment notifications are verified against Stripe before guest or authenticated orders are persisted and a multipart confirmation email is attempted. Email status is visible on the staff order page; see [TESTING.md](TESTING.md#task-009-order-confirmation-email-delivery-2026-12-20).
 - Staff-only shop management includes product/category management, product duplication, bulk deletion, image upload/delete/reordering and order review. Variant endpoints exist, but variant management and variant checkout behavior are currently incomplete; see [Known issues and current limitations](#known-issues-and-current-limitations).
 - `seed_shop` loads catalogue records and associated images. Existing non-placeholder galleries are preserved; changing a gallery requires an explicit management action.
 
@@ -225,14 +226,14 @@ These items come from the code and the read-only Gateway Qualifications assessme
 
 - **Styles publication retired:** The standalone InDesign publication was intentionally removed after production-equivalent static collection reproduced a missing-font failure. Its old route and assets are no longer part of the application. The separate Industry brand-guidelines viewer and its original PDF asset have been preserved. Regression and collection evidence is recorded in [TESTING.md](TESTING.md).
 - **Product variants are incomplete:** variant routes are present, but the views refer to add/edit template names that are not in the repository (the available template is `shop/templates/shop/manage/variant_form.html`). Product detail variant selection is not connected to the add-to-cart submission; variant pricing/stock is not carried through the cart and checkout.
-- **Guest payment order creation is at risk:** the guest checkout path can reach webhook order creation without an authenticated user, while `Order.user` is a required foreign key. Successful guest payments may therefore fail to create an order.
-- **Cart clearance depends on confirmation:** clearance requires the initiating browser session, a verified paid status and a complete matching order. A lost session, pre-existing checkout without a snapshot, missing order, or abandoned confirmation visit leaves the cart unchanged; guest clearance depends on fixing guest order persistence.
-- **Webhook idempotency is not implemented:** repeated Stripe event delivery may create duplicate orders; the successful payment/webhook path has not been integration-tested.
+- **Guest orders:** Guest order persistence is supported for verified paid checkouts with a Task 008 snapshot, and was tested with isolated fixtures. Legacy checkouts without snapshots, live provider behavior and broader webhook reliability still require Task 010.
+- **Cart clearance depends on confirmation:** clearance requires the initiating browser session, a verified paid status and a complete matching order. A lost session, pre-existing checkout without a snapshot, missing order, or abandoned confirmation visit leaves the cart unchanged.
+- **Webhook and email reliability:** New snapshot-backed notifications are deduplicated; legacy orders require review and no automated email retry occurs after a failed or uncertain send. Live provider integration, historical reconciliation and PostgreSQL concurrency remain unverified.
 - **Cart validation is incomplete:** user-provided quantities and cart edge cases do not have comprehensive defensive validation or automated coverage.
 - **Mutation methods need review:** some destructive shop management actions are not consistently restricted to POST; test and secure each state-changing route.
 - **Checkout validation is incomplete:** the checkout form contains placeholder validation logic; verify the data passed to Stripe and the resulting transaction feedback.
 - **Account registration is absent:** users can log in/out, but there is no self-service registration workflow or anonymous-only restriction for authentication pages.
-- **Email delivery is unverified:** SMTP/order-email code exists, but no current delivery test is recorded; the historical log notes an unresolved Gmail issue.
+- **Email delivery is unverified live:** Isolated multipart email tests pass, but SMTP acceptance and final inbox delivery have not been tested with a real provider.
 - **Creative prompt API reliability is unverified:** historical commits report API generation problems; a fallback is present, but a successful external API response has not been evidenced.
 
 ### Security, deployment and assessment-evidence limitations
@@ -243,7 +244,7 @@ These items come from the code and the read-only Gateway Qualifications assessme
 - **Production secret configuration:** Code now forces `DEBUG=False` on Render, requires a configured secret when debug is disabled, reads `DJANGO_SECRET_KEY`, and temporarily accepts the existing `SECRET_KEY` name. Automated coverage is in `AUTO-CONFIG-SEC-001` through `AUTO-CONFIG-SEC-004`; the live Render environment has not been inspected or changed. Before the next manual Render deploy, set `DJANGO_SECRET_KEY` in the service environment to the existing secret value using Render's private dashboard, retain the previous variable until the new deployment is verified, and keep `DEBUG=False`. Do not paste the value into Git, logs or chat.
 - **Local environment history:** `.env.local` is now ignored and untracked, and tracked `.venv/` files have been removed from the Git index without deleting local copies. Historical revisions of `.env.local` were reviewed without displaying values; no secret-named variables or database URL credentials were detected. The local file still contains unresolved merge markers and remains on disk; review it privately before using it. Removing it from the current Git tree does not rewrite prior history.
 - **Deployment parity is not demonstrated:** Render build/deployment configuration exists, but matching local/production behavior, production database operation, persistent media and payment flows are not evidenced.
-- **Test coverage is limited:** the current 132-test suite does not comprehensively cover CRUD, cart edge cases, payment/webhook handling, responsive layouts or accessibility.
+- **Test coverage is limited:** the current 157-test suite does not comprehensively cover CRUD, cart edge cases, payment/webhook handling, responsive layouts or accessibility.
 - **Design and assessment records are incomplete:** approved user stories, wireframes, detailed model field documentation, an ERD, comprehensive manual test evidence, broader TDD evidence and external-source attribution records remain TODO.
 - **Code-quality/standards results are absent:** no repository-wide Python PEP 8, HTML, CSS or JavaScript validation result is documented.
 - **Other route/UI issues need review:** the Stripe webhook is registered at two paths, and no custom 404 redirect behavior is documented. Confirm intended routes and error-page behavior.
@@ -306,10 +307,19 @@ Open `http://127.0.0.1:8000/`.
 | `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_TEST_PUBLIC_KEY` | Checkout redirect/client configuration when used. |
 | `CLOUDINARY_URL` or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional remote media storage. |
 | `OPENAI_API_KEY`, `OPENAI_PROMPT_MODEL` | Optional creative-prompt integration. |
-| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | SMTP sender credentials. |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | STARTTLS SMTP endpoint, login credentials and verified sender address. |
 | `SEO_CANONICAL_BASE_URL`, `SEO_PRODUCTION_HOSTS` | Canonical URL and production SEO host configuration. |
 
 `.env.example` contains variable names and safe placeholders only. For local setup, copy it to `.env` and replace the development secret placeholder with a locally generated key. Never commit `.env` or `.env.local`; both are ignored. `.env.local` exists in earlier Git history and remains as an ignored local file, so review it privately before use. The repository history review found no secret-named assignments or database URL credentials in its recorded revisions; no credential rotation is indicated by that review.
+
+### Order email configuration on Render
+
+1. In the Render Dashboard, open the web service's **Environment** page. Privately configure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; configure Stripe to send signed `checkout.session.completed` and `checkout.session.async_payment_succeeded` events to `/shop/webhooks/stripe/`. Never put credential values in Git, logs or chat.
+2. Select an SMTP provider that supports STARTTLS on a port reachable from the service. Set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and the provider-verified `DEFAULT_FROM_EMAIL` in Render's environment. The defaults are Gmail and port 587; [Render blocks ports 25, 465 and 587 on free web services](https://render.com/docs/free#other-limitations), so a free service needs a provider supporting an allowed STARTTLS port such as 2525, or a suitable paid plan. Confirm the provider's actual port and authentication requirements.
+3. Use **Save only** if you are not ready to deploy; Render applies saved values on the next deployment. After an approved deployment, migration 0025 must be applied and the provider configuration verified with an explicitly authorized test recipient and test-mode checkout. See [Render environment-variable instructions](https://render.com/docs/configure-environment-variables).
+4. Review the staff order page and application logs for **Failed**, **Sending - review if stuck**, or **Existing order - review required**. **Accepted by mail server** means SMTP acceptance, not inbox delivery. Before any manual resend, check the provider's delivery records: a timeout or interrupted process can be ambiguous, and notifications are intentionally not retried automatically.
+
+No live email service, Render settings or payment transaction was changed or tested as part of Task 009.
 
 ### Seed shop data
 
