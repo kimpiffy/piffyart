@@ -1620,6 +1620,16 @@ class OrderConfirmationEmailTests(TestCase):
     def test_authenticated_order_sends_complete_multipart_email(self):
         self.assert_complete_email(authenticated=True)
 
+    def test_customer_deletion_preserves_paid_order_history(self):
+        self.prepare_checkout(authenticated=True)
+        self.assertEqual(self.notify().status_code, 200)
+        order_id = Order.objects.get(stripe_session_id="cs_mail_fixture").pk
+        self.user.delete()
+        order = Order.objects.get(pk=order_id)
+        self.assertIsNone(order.user_id)
+        self.assertEqual(order.items.count(), 2)
+        self.assertIsNone(order.checkout_snapshot.user_id)
+
     def test_purchase_details_survive_catalogue_edits_and_deletion(self):
         variant = ProductVariant.objects.create(
             product=self.product, name="Framed", stock=5, price_adjust="2.50"
@@ -2596,6 +2606,7 @@ class CartValidationTests(TestCase):
         self.assertIn('name="csrfmiddlewaretoken"', form)
 
     def test_guest_and_user_keep_distinct_variants_and_server_prices(self):
+        ProductVariant.objects.filter(pk=self.variant.pk).update(stock=4)
         for user in (None, self.user):
             with self.subTest(user=user):
                 client = Client()
