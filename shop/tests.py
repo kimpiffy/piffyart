@@ -1540,6 +1540,17 @@ class CheckoutReservationTests(TestCase):
         second_create.assert_not_called()
         self.assertEqual(CheckoutCartSnapshot.objects.count(), 1)
 
+    def test_zero_total_checkout_does_not_create_an_unverifiable_reservation(self):
+        self.product.price = "0.00"
+        self.product.save(update_fields=["price"])
+        self.add(self.client)
+        response, create = self.create(self.client)
+        self.assertEqual(response.status_code, 302)
+        create.assert_not_called()
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 1)
+        self.assertFalse(CheckoutCartSnapshot.objects.exists())
+
     def test_expired_session_releases_stock_once(self):
         self.add(self.client)
         self.create(self.client)
