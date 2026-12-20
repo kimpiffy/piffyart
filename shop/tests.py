@@ -1810,6 +1810,58 @@ class PostgreSQLCheckoutConcurrencyTests(TransactionTestCase):
         self.assertEqual(send.call_count, 1)
 
 
+class StockManagementConcurrencyTests(TestCase):
+    def test_stale_product_and_variant_forms_cannot_restore_reserved_stock(self):
+        from types import SimpleNamespace
+
+        manager = get_user_model().objects.create_superuser(
+            username="stock-manager", email="manager@example.test", password="fixture"
+        )
+        self.client.force_login(manager)
+        category = Category.objects.create(name="Stock management fixture")
+        for variant_case in (False, True):
+            for admin_case in (False, True):
+                with self.subTest(variant=variant_case, admin=admin_case):
+                    product = Product.objects.create(
+                        title=f"Stock {variant_case} {admin_case}", category=category,
+                        price="10.00", stock=1,
+                    )
+                    variant = ProductVariant.objects.create(
+                        product=product, name="Fixture", stock=1
+                    ) if variant_case else None
+                    if admin_case:
+                        model = "productvariant" if variant else "product"
+                        pk = variant.pk if variant else product.pk
+                        url = reverse(f"admin:shop_{model}_change", args=[pk])
+                    else:
+                        url = reverse(
+                            "shop:edit_variant" if variant else "shop:edit_product",
+                            args=[variant.pk if variant else product.pk],
+                        )
+                    self.assertEqual(self.client.get(url).status_code, 200)
+                    buyer = Client()
+                    buyer.post(reverse("shop:add_to_cart", args=[product.pk]), {
+                        "quantity": 1, **({"variant_id": variant.pk} if variant else {}),
+                    })
+                    with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+                         patch("shop.views.stripe.checkout.Session.create", return_value=SimpleNamespace(
+                             id=f"cs_stock_{variant_case}_{admin_case}",
+                             url="https://checkout.example.test/",
+                         )):
+                        buyer.post(reverse("shop:create_checkout_session"))
+                    if variant:
+                        data = {"name": "Changed", "stock": "1", "stock_at_load": "1",
+                                "price_adjust": "0", "product": product.pk}
+                    else:
+                        data = {"title": "Changed", "slug": product.slug, "category": category.pk,
+                                "price": "10.00", "stock": "1", "stock_at_load": "1"}
+                    response = self.client.post(url, data)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertContains(response, "Stock changed")
+                    (variant or product).refresh_from_db()
+                    self.assertEqual((variant or product).stock, 0)
+
+
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     DEFAULT_FROM_EMAIL="studio@example.test",
