@@ -62,6 +62,24 @@ class SeedShopCommandTests(TestCase):
         product.refresh_from_db()
         self.assertEqual(product.stock, 0)
 
+    def test_seed_retires_product_with_pending_reservation_without_deleting_it(self):
+        from types import SimpleNamespace
+
+        product = Product.objects.create(
+            slug="mudra-mandala-square-postcard", title="Reserved postcard",
+            category=Category.objects.get(slug="postcards"), price="2.00", stock=1,
+        )
+        self.client.post(reverse("shop:add_to_cart", args=[product.pk]), {"quantity": 1})
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+             patch("shop.views.stripe.checkout.Session.create", return_value=SimpleNamespace(
+                 id="cs_retired_reservation", url="https://checkout.example.test/"
+             )):
+            self.client.post(reverse("shop:create_checkout_session"))
+        call_command("seed_shop")
+        product.refresh_from_db()
+        self.assertFalse(product.is_active)
+        self.assertEqual(product.stock, 0)
+
     def test_seed_command_is_idempotent(self):
         call_command("seed_shop")
         first_count = Product.objects.count()
