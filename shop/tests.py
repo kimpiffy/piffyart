@@ -1554,6 +1554,26 @@ class CheckoutReservationTests(TestCase):
         snapshot.refresh_from_db()
         self.assertEqual((self.product.stock, snapshot.reservation_status), (1, "released"))
 
+    def test_expired_session_with_wrong_amount_does_not_release_stock(self):
+        self.add(self.client)
+        self.create(self.client)
+        snapshot = CheckoutCartSnapshot.objects.get()
+        checkout = {
+            "id": snapshot.stripe_session_id, "payment_status": "unpaid",
+            "status": "expired", "mode": "payment", "currency": "gbp",
+            "amount_total": 1, "client_reference_id": snapshot.reservation_key,
+        }
+        event = {"type": "checkout.session.expired", "data": {"object": {"id": checkout["id"]}}}
+        with patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=checkout):
+            response = self.client.post(
+                reverse("shop:stripe_webhook"), data="{}", content_type="application/json",
+                HTTP_STRIPE_SIGNATURE="fixture",
+            )
+        self.assertEqual(response.status_code, 503)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 0)
+
     def test_reconciliation_outage_keeps_reserved_stock(self):
         import stripe
 
