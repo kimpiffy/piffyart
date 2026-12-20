@@ -1357,6 +1357,124 @@ assert (item.cart_id, item.product_id, item.quantity, item.removed_quantity) == 
 
 
 @override_settings(
+    STRIPE_SECRET_KEY="fixture-key",
+    STRIPE_WEBHOOK_SECRET="fixture-secret",
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="studio@example.test",
+)
+class CheckoutReservationTests(TestCase):
+    def setUp(self):
+        self.enterContext(patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"))
+        self.enterContext(patch("shop.views.settings.STRIPE_WEBHOOK_SECRET", "fixture-secret"))
+        category = Category.objects.create(name="Reservation fixtures")
+        self.product = Product.objects.create(
+            title="Last print", category=category, price="10.00", stock=1
+        )
+
+    def add(self, client):
+        client.post(reverse("shop:add_to_cart", args=[self.product.pk]), {"quantity": 1})
+
+    def create(self, client, session_id="cs_reservation"):
+        from types import SimpleNamespace
+
+        with patch("shop.views.stripe.checkout.Session.create",
+                   return_value=SimpleNamespace(id=session_id, url="https://checkout.example.test/")) as create:
+            response = client.post(reverse("shop:create_checkout_session"))
+        return response, create
+
+    def notify(self, snapshot, event_type, payment_status, status):
+        event = {"type": event_type, "data": {"object": {"id": snapshot.stripe_session_id}}}
+        checkout = {
+            "id": snapshot.stripe_session_id, "payment_status": payment_status,
+            "status": status, "mode": "payment", "currency": "gbp",
+            "amount_total": 1000, "client_reference_id": snapshot.reservation_key,
+            "customer_details": {"email": "buyer@example.test"},
+        }
+        with patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
+             patch("shop.views.stripe.checkout.Session.retrieve", return_value=checkout), \
+             self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(
+                reverse("shop:stripe_webhook"), data="{}", content_type="application/json",
+                HTTP_STRIPE_SIGNATURE="fixture",
+            )
+
+    def test_last_item_is_reserved_before_provider_request_and_blocks_competitor(self):
+        from django.utils import timezone
+
+        other = Client()
+        self.add(self.client)
+        self.add(other)
+        before = timezone.now().timestamp()
+        response, create = self.create(self.client)
+        self.assertEqual(response.status_code, 302)
+        snapshot = CheckoutCartSnapshot.objects.get()
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 0)
+        self.assertEqual(snapshot.reservation_status, "open")
+        self.assertEqual(create.call_args.kwargs["idempotency_key"], snapshot.reservation_key)
+        self.assertEqual(create.call_args.kwargs["client_reference_id"], snapshot.reservation_key)
+        self.assertGreaterEqual(create.call_args.kwargs["expires_at"], int(before) + 1799)
+        self.assertLessEqual(create.call_args.kwargs["expires_at"], int(before) + 1801)
+        _, second_create = self.create(other, "cs_competitor")
+        second_create.assert_not_called()
+        self.assertEqual(CheckoutCartSnapshot.objects.count(), 1)
+
+    def test_expired_session_releases_stock_once(self):
+        self.add(self.client)
+        self.create(self.client)
+        snapshot = CheckoutCartSnapshot.objects.get()
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 0)
+        for _ in range(2):
+            self.assertEqual(self.notify(snapshot, "checkout.session.expired", "unpaid", "expired").status_code, 200)
+        self.product.refresh_from_db()
+        snapshot.refresh_from_db()
+        self.assertEqual(self.product.stock, 1)
+        self.assertEqual(snapshot.reservation_status, "released")
+        self.assertFalse(Order.objects.exists())
+
+    def test_delayed_payment_is_not_released_and_is_fulfilled_once(self):
+        self.add(self.client)
+        self.create(self.client)
+        snapshot = CheckoutCartSnapshot.objects.get()
+        self.assertEqual(self.notify(snapshot, "checkout.session.completed", "unpaid", "complete").status_code, 200)
+        self.assertEqual(self.notify(snapshot, "checkout.session.expired", "unpaid", "complete").status_code, 200)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 0)
+        for _ in range(2):
+            self.assertEqual(self.notify(snapshot, "checkout.session.async_payment_succeeded", "paid", "complete").status_code, 200)
+        snapshot.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(snapshot.reservation_status, "paid")
+        self.assertEqual(self.product.stock, 0)
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(OrderItem.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_creation_outage_retains_reservation_and_reuses_idempotency_key(self):
+        import stripe
+        from types import SimpleNamespace
+
+        self.add(self.client)
+        with patch("shop.views.stripe.checkout.Session.create",
+                   side_effect=stripe.error.APIConnectionError("offline")) as create:
+            response = self.client.post(reverse("shop:create_checkout_session"))
+        self.assertEqual(response.status_code, 302)
+        snapshot = CheckoutCartSnapshot.objects.get()
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 0)
+        self.assertEqual(snapshot.reservation_status, "creating")
+        original_call = create.call_args.kwargs
+        with patch("shop.reservations.stripe.checkout.Session.create",
+                   return_value=SimpleNamespace(id="cs_recovered", url="https://checkout.example.test/")) as retry:
+            call_command("reconcile_checkouts", stdout=io.StringIO())
+        self.assertEqual(retry.call_args.kwargs, original_call)
+        snapshot.refresh_from_db()
+        self.assertEqual(snapshot.stripe_session_id, "cs_recovered")
+        self.assertEqual(snapshot.reservation_status, "open")
+
+
+@override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     DEFAULT_FROM_EMAIL="studio@example.test",
 )
