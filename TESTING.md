@@ -402,6 +402,35 @@ Tests used Django's in-memory email backend and mocked Stripe/session data; they
 
 **Task 010 dependencies:** Migration 0025 and the new webhook path address the known guest null-user persistence defect for new snapshot-backed checkouts, superseding the Task 008 limitation above. Live guest payments, provider delivery, legacy orders without snapshots, deleted or renamed products, purchase-time product/variant/price snapshots, historical duplicate reconciliation, inventory and durable retry/monitoring remain unverified or unfinished. A failed or uncertain email must be reconciled with the provider before any manual resend; it is not retried by replaying the notification. No push, deployment or production migration was performed.
 
+### Task 010: checkout and order integrity
+
+The isolated SQLite baseline passed **157/157**. The following separately committed tests recorded genuine failures before their fixes:
+
+| Area | Red result and test commit | Implementation |
+|---|---|---|
+| Historical snapshots and payment totals | Three tests: one failure and two errors; a mismatched amount was accepted and purchase-time fields were absent. [`b3d66f0`](https://github.com/kimpiffy/piffyart/commit/b3d66f0) | [`1d7d2e6`](https://github.com/kimpiffy/piffyart/commit/1d7d2e6) |
+| Stock reservation and provider recovery | Four tests: two failures and two errors; stock was not reserved and uncertain creation lacked recovery. [`ac43d63`](https://github.com/kimpiffy/piffyart/commit/ac43d63); the 30-minute-plus-one-second expiry also failed its allowance test [`635e685`](https://github.com/kimpiffy/piffyart/commit/635e685). | [`708a4dc`](https://github.com/kimpiffy/piffyart/commit/708a4dc) |
+| Seed, account deletion and cart integration | Seeding restored zero stock [`56b50cf`](https://github.com/kimpiffy/piffyart/commit/56b50cf); customer deletion removed a paid order [`2fe5b3a`](https://github.com/kimpiffy/piffyart/commit/2fe5b3a); purchased cart items remained without a confirmation visit [`6f38b38`](https://github.com/kimpiffy/piffyart/commit/6f38b38), [`a0c7eb1`](https://github.com/kimpiffy/piffyart/commit/a0c7eb1). | [`27fd848`](https://github.com/kimpiffy/piffyart/commit/27fd848), [`f2cd4dd`](https://github.com/kimpiffy/piffyart/commit/f2cd4dd), [`06fe2a1`](https://github.com/kimpiffy/piffyart/commit/06fe2a1), [`0fb587a`](https://github.com/kimpiffy/piffyart/commit/0fb587a) |
+| Recovery and ownership | An incorrect expired amount released stock [`75c90dd`](https://github.com/kimpiffy/piffyart/commit/75c90dd); manual session recovery was unavailable [`94c4ec8`](https://github.com/kimpiffy/piffyart/commit/94c4ec8); ambiguous order associations displayed incorrect information [`d8da51a`](https://github.com/kimpiffy/piffyart/commit/d8da51a). | [`5143fa0`](https://github.com/kimpiffy/piffyart/commit/5143fa0), [`0fb587a`](https://github.com/kimpiffy/piffyart/commit/0fb587a) |
+| Inventory management | Four stale staff/admin forms overwrote reserved stock [`ef81f45`](https://github.com/kimpiffy/piffyart/commit/ef81f45); deleting a reserved variant raised `ProtectedError` and admin permitted moving it [`e445b5f`](https://github.com/kimpiffy/piffyart/commit/e445b5f). | [`c1a461d`](https://github.com/kimpiffy/piffyart/commit/c1a461d), [`8d294ea`](https://github.com/kimpiffy/piffyart/commit/8d294ea) |
+| Locked variant association | A variant moved between cart validation and reservation was accepted under its former product [`48c422c`](https://github.com/kimpiffy/piffyart/commit/48c422c). | [`7258581`](https://github.com/kimpiffy/piffyart/commit/7258581) |
+
+The final isolated SQLite suite ran **186 tests: 184 passed and two PostgreSQL-only tests were skipped** in 102.479 s. Branch coverage measured **1,843/2,264 statements (81.4%)**, **699/935 branches (74.8%)** and **79.5% combined**; migrations and subprocesses are excluded.
+
+Final isolated PostgreSQL 18 validation passed **82/82** checkout, cart, reservation, email, variant and concurrency tests. Two actual concurrent transactions competed for the last item and processed duplicate notifications; transaction rollback and stock recovery were also tested. `makemigrations --check --dry-run` reported no changes. An isolated PostgreSQL migration chain through 0024, 0025 and 0026–0029 preserved legacy order/item data and a guest order; unavailable historic title and price fields stayed null. No production database was accessed.
+
+Headless Chromium 161 with a disposable SQLite database, mocked Stripe and in-memory email passed guest and authenticated flows at **1440×900** and **375×667**, including a repeat after the variant-association fix. Each exercised checkout, verified webhook, later cart additions, confirmation, email and browser isolation. An unpaid mobile checkout stayed pending with stock reserved and no order. External browser requests were blocked; in the CSS-blocked mobile login fixture, Enter was used because the login button was obscured, and the fixture's placeholder image returned 404. This is not a real Stripe, SMTP, physical-device or screen-reader test.
+
+| Assessment area | Evidence | Limitation |
+|---|---|---|
+| Functionality and UX | Mocked browser flows exercised guest/member checkout, modal, cart and email together at desktop and mobile sizes. | No real provider or real-device verification. |
+| Validation, security and privacy | Tests cover signed notifications, authoritative payment status, amount/currency/session association, mismatches and another browser's confirmation access. | Provider API and signatures were mocked. |
+| Data and transactional integrity | PostgreSQL tests cover rollback, last-item contention and concurrent replay; purchase-time snapshots and legacy migration fixtures are preserved. | Unmanaged inventory writes bypass application locks; missing legacy data cannot be recovered from mutable catalogue values. |
+| Defensive programming and operations | Pending, failed, expired, repeated and uncertain sessions are handled conservatively; reconciliation and staff-facing email status support review. | Uncertain stock can remain reserved; failed/ambiguous email requires manual provider review. Exactly-once inbox delivery is not assured. |
+| TDD and testing | Separate red and implementation commits above; isolated SQLite/PostgreSQL and mocked browser evidence. | Coverage is not a guarantee of production reliability or accessibility. |
+
+Before approved deployment, follow [checkout operations and migration](README.md#checkout-operations-and-migration), including backup, draining legacy sessions, migrations, webhook events, reconciliation scheduling and staff inventory controls. The 31-minute expiry allows one minute for network/clock differences above the provider minimum. No production data, Cloudinary assets, real payments, customer emails, Render settings or deployment were changed.
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
@@ -524,7 +553,7 @@ Render configuration exists, but parity and successful production behavior have 
 | `DEPLOY-SMOKE-001` | Deployed route smoke test | Request home, contact, portfolio, shop, login, sitemap and robots routes; check browser console and internal links. | Intended routes return expected status/content and no material broken asset/internal links. | TODO | TODO — not evidenced | TODO |
 | `DEPLOY-STRIPE-001` | Deployed Stripe test mode | Use staging/test credentials and a test webhook endpoint. | Checkout, signature validation, idempotency, order persistence and success/cancel feedback match local expectations. | TODO | TODO — not evidenced | TODO |
 
-The checkout route, webhook, guest order persistence, and `DJANGO_SECRET_KEY`/Render `SECRET_KEY` configuration have known limitations. Resolve and test these findings before treating parity or production payment behavior as complete; see [README.md](README.md#known-issues-and-current-limitations).
+Checkout and guest-order regressions have isolated coverage, but provider and deployment parity remain unverified. Review reconciliation and `DJANGO_SECRET_KEY`/Render `SECRET_KEY` configuration before relying on production payment behavior; see [README.md](README.md#known-issues-and-current-limitations).
 
 ## 8. Validation and accessibility
 
