@@ -63,6 +63,9 @@ def reserve_checkout(request, items):
             item["unit_price"] = variant.final_price if variant else product.price
             totals[(product.pk, variant.pk if variant else None)] += item["quantity"]
 
+        if sum(item["unit_price"] * item["quantity"] for item in items) <= 0:
+            raise ReservationUnavailable("A zero-total order cannot be paid online. Please contact the studio.")
+
         for (product_id, variant_id), quantity in sorted(totals.items()):
             model = ProductVariant if variant_id else Product
             pk = variant_id or product_id
