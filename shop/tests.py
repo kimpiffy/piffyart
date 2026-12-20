@@ -1032,6 +1032,30 @@ class CheckoutConfirmationTests(TestCase):
         self.assertContains(response, "confirmation is pending")
         self.assertNotContains(response, "Payment successful")
 
+    def test_stripe_failure_remains_pending(self):
+        import stripe
+
+        self.remember_checkout(self.client)
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve",
+                   side_effect=stripe.error.APIConnectionError("offline")), \
+             self.assertLogs("shop.views", level="WARNING"):
+            response = self.client.get(self.url, {"session_id": "cs_test_owner"})
+        self.assertContains(response, "confirmation is pending")
+        self.assertNotContains(response, "Payment successful")
+        self.assertNotContains(response, self.product.title)
+
+    def test_cancelled_order_is_not_confirmed(self):
+        self.order.status = "cancelled"
+        self.order.save(update_fields=["status"])
+        self.remember_checkout(self.client)
+        with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
+             patch("shop.views.stripe.checkout.Session.retrieve") as retrieve:
+            retrieve.return_value.payment_status = "paid"
+            response = self.client.get(self.url, {"session_id": "cs_test_owner"})
+        self.assertNotContains(response, "Payment successful")
+        self.assertNotContains(response, self.product.title)
+
     def test_no_session_is_pending_not_success(self):
         response = self.client.get(self.url)
         self.assertContains(response, "confirmation is pending")
