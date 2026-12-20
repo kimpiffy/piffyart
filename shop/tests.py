@@ -54,6 +54,14 @@ class StaffAccessTests(TestCase):
 
 
 class SeedShopCommandTests(TestCase):
+    def test_seed_does_not_restore_sold_or_reserved_stock(self):
+        product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        product.stock = 0
+        product.save(update_fields=["stock"])
+        call_command("seed_shop")
+        product.refresh_from_db()
+        self.assertEqual(product.stock, 0)
+
     def test_seed_command_is_idempotent(self):
         call_command("seed_shop")
         first_count = Product.objects.count()
