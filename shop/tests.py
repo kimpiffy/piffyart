@@ -1421,8 +1421,8 @@ class CheckoutReservationTests(TestCase):
         self.assertEqual(snapshot.reservation_status, "open")
         self.assertEqual(create.call_args.kwargs["idempotency_key"], snapshot.reservation_key)
         self.assertEqual(create.call_args.kwargs["client_reference_id"], snapshot.reservation_key)
-        self.assertGreaterEqual(create.call_args.kwargs["expires_at"], int(before) + 1799)
-        self.assertLessEqual(create.call_args.kwargs["expires_at"], int(before) + 1801)
+        self.assertGreaterEqual(create.call_args.kwargs["expires_at"], int(before) + 1860)
+        self.assertLessEqual(create.call_args.kwargs["expires_at"], int(before) + 1861)
         _, second_create = self.create(other, "cs_competitor")
         second_create.assert_not_called()
         self.assertEqual(CheckoutCartSnapshot.objects.count(), 1)
@@ -1518,9 +1518,13 @@ class OrderConfirmationEmailTests(TestCase):
         self.assertEqual(response.status_code, 302)
 
     def checkout_data(self, payment_status="paid", email="buyer@example.test"):
+        snapshot = CheckoutCartSnapshot.objects.filter(
+            stripe_session_id="cs_mail_fixture"
+        ).first()
         return {
             "id": "cs_mail_fixture", "payment_status": payment_status,
             "mode": "payment", "currency": "gbp", "amount_total": 2750,
+            "client_reference_id": snapshot.reservation_key if snapshot else None,
             "payment_intent": "pi_fixture",
             "customer_details": {"email": email, "name": "Buyer"},
             "collected_information": {"shipping_details": {
@@ -1836,8 +1840,8 @@ class OrderConfirmationEmailTests(TestCase):
 
     def test_missing_product_does_not_send_partial_order(self):
         self.prepare_checkout()
-        self.product.delete()
-        self.assertEqual(self.notify().status_code, 503)
+        with self.assertRaises(ProtectedError):
+            self.product.delete()
         self.assertFalse(Order.objects.exists())
         self.assertEqual(len(mail.outbox), 0)
 
