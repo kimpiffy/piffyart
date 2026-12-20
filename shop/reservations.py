@@ -45,7 +45,7 @@ def reserve_checkout(request, items):
         for item in items:
             product = products.get(item["product"].pk)
             variant = variants.get(item["variant"].pk) if item["variant"] else None
-            if variant and product:
+            if variant and product and variant.product_id == product.pk:
                 variant.product = product
             if request.user.is_authenticated:
                 record = records.get(item["id"])
