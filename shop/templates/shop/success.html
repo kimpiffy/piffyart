@@ -1,43 +1,38 @@
 {% extends 'base.html' %}
+{% load static %}
+
+{% block body_class %}shop-page{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/checkout-confirmation.css' %}">
+{% endblock %}
 
 {% block content %}
-  <div class="thank-you">
-    <h1>Thank you for your order!</h1>
-    
-    <h2>Payment Successful</h2>
-
+  <dialog class="checkout-confirmation" open aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
+    <a class="confirmation-close" href="{% url 'shop:shop_index' %}" aria-label="Close confirmation and continue shopping">&times;</a>
     {% if order %}
-        <p><strong>Order Number:</strong> {{ order.id }}</p>
-
-        <p>Your order has been received! A confirmation email will be sent to {{ order.email }} shortly.</p>
-
-        <h3>Items</h3>
-        <ul>
-            {% for item in order.items.all %}
-                <li>
-                    <strong>{{ item.product.title }}</strong> – 
-                    {{ item.quantity }} × £{{ item.product.price }}
-                </li>
-            {% endfor %}
-        </ul>
-
-        <h3>Total:</h3>
-        <p>£{{ order.total_price }}</p>
-
-        <h3>Shipping To:</h3>
-        <p>
-            {{ order.shipping_name }}<br>
-            {{ order.shipping_address1 }}<br>
-            {% if order.shipping_address2 %}{{ order.shipping_address2 }}<br>{% endif %}
-            {{ order.shipping_city }} {{ order.shipping_postcode }}<br>
-            {{ order.shipping_country }}
-        </p>
-
+      <p class="confirmation-label">Order confirmed</p>
+      <h1 id="confirmation-title" tabindex="-1">Thank you!</h1>
+      <p id="confirmation-message">Payment successful. Your order has been received.</p>
+      <p class="confirmation-reference">Order #{{ order.id }}</p>
+      <h2>Items</h2>
+      <ul class="confirmation-items">
+        {% for item in order.items.all %}
+          <li><span>{{ item.product.title }}</span><span>Quantity: {{ item.quantity }}</span></li>
+        {% empty %}
+          <li>Item details are not available yet.</li>
+        {% endfor %}
+      </ul>
+      <p class="confirmation-total"><strong>Total</strong><strong>£{{ order.total_price }}</strong></p>
     {% else %}
-        <p>Your payment was successful, but we could not locate your order.</p>
-        <p>If this happens again, please contact support.</p>
+      <p class="confirmation-label">Checkout</p>
+      <h1 id="confirmation-title" tabindex="-1">Confirmation pending</h1>
+      <p id="confirmation-message">Your order confirmation is pending. Please refresh this page later or contact the studio if you need help.</p>
     {% endif %}
+    <a class="cart-checkout-btn confirmation-continue" href="{% url 'shop:shop_index' %}">Continue shopping</a>
+  </dialog>
+{% endblock %}
 
-    <a href="{% url 'shop:shop_index' %}">Continue Shopping</a>
-  </div>
+{% block extra_scripts %}
+  <script src="{% static 'js/shop/checkout-confirmation.js' %}"></script>
 {% endblock %}

@@ -1,4 +1,5 @@
 import json
+import logging
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
@@ -21,6 +22,7 @@ from shop.cart import MAX_ID, MAX_QUANTITY, cart_items, cart_total, item_error, 
 from shop.forms import CategoryForm, ProductForm, VariantForm
 
 from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
 from .models import ProductLike
 
 from .models import (
@@ -33,6 +35,8 @@ from .models import (
     Order,
     OrderItem,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # ===========================================================
@@ -163,15 +167,30 @@ def add_to_cart(request, product_id):
 # SUCCESS / CANCEL
 # ===========================================================
 
+@never_cache
 def success(request):
     session_id = request.GET.get("session_id")
     order = None
 
-    if session_id:
-        order = Order.objects.filter(stripe_session_id=session_id).first()
+    if session_id and session_id in request.session.get("checkout_session_ids", []):
+        if settings.STRIPE_SECRET_KEY:
+            try:
+                checkout = stripe.checkout.Session.retrieve(
+                    session_id, api_key=settings.STRIPE_SECRET_KEY
+                )
+            except stripe.error.StripeError:
+                logger.warning("Could not verify checkout payment with Stripe", exc_info=True)
+            else:
+                if checkout.payment_status == "paid":
+                    order = Order.objects.filter(
+                        stripe_session_id=session_id,
+                        status__in=["paid", "shipped", "delivered"],
+                    ).prefetch_related("items__product").first()
+        else:
+            logger.warning("Cannot verify checkout payment: Stripe is not configured")
 
     title = "Order Confirmation | Kim Piffy"
-    return render(
+    response = render(
         request,
         "shop/success.html",
         {
@@ -188,6 +207,8 @@ def success(request):
             ),
         },
     )
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def cancel(request):
@@ -358,6 +379,9 @@ def create_checkout_session(request):
         ) + "?session_id={CHECKOUT_SESSION_ID}",
         cancel_url=request.build_absolute_uri(reverse("shop:cancel")),
     )
+
+    checkout_session_ids = request.session.get("checkout_session_ids", [])
+    request.session["checkout_session_ids"] = (checkout_session_ids + [session.id])[-20:]
 
     return redirect(session.url)
 

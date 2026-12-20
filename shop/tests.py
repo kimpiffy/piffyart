@@ -1856,6 +1856,7 @@ class CartValidationTests(TestCase):
         with patch("shop.views.settings.STRIPE_SECRET_KEY", "test-key"), \
              patch("shop.views.stripe.checkout.Session.create") as create_session:
             create_session.return_value.url = "https://checkout.example.test/"
+            create_session.return_value.id = "cs_test_checkout"
             self.client.post(reverse("shop:create_checkout_session"))
             self.assertEqual(create_session.call_args.kwargs["line_items"][0]["price_data"]["unit_amount"], 1800)
 

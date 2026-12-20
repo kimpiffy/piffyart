@@ -1,0 +1,95 @@
+.checkout-confirmation {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  width: min(36rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  overflow: auto;
+  border: 2px solid var(--pink);
+  border-radius: 28px;
+  background: var(--site-ink);
+  color: var(--community-cream);
+  box-shadow: 0 0 32px rgba(255, 75, 179, .3);
+  font-family: "velvelyne-regular", ui-monospace, monospace;
+  font-size: 1rem;
+  letter-spacing: .04em;
+  line-height: 1.5;
+}
+
+.checkout-confirmation::backdrop {
+  background: rgba(3, 22, 36, .72);
+}
+
+.checkout-confirmation h1 {
+  margin: .25rem 2rem 1rem 0;
+  color: var(--uranium);
+  font-family: picnic, sans-serif;
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  line-height: 1.05;
+}
+
+.checkout-confirmation h2 {
+  margin: 1.5rem 0 .5rem;
+  font-size: 1.1rem;
+}
+
+.confirmation-label {
+  margin: 0;
+  color: var(--pink);
+  text-transform: uppercase;
+}
+
+.confirmation-reference {
+  color: var(--uranium);
+}
+
+.confirmation-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.confirmation-items li,
+.confirmation-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  padding: .75rem 0;
+  border-bottom: 1px solid var(--lilac);
+}
+
+.confirmation-items li span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.confirmation-total {
+  margin: 0 0 1.5rem;
+  border: 0;
+}
+
+.confirmation-close {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  color: var(--community-cream);
+  font-size: 2rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.confirmation-continue {
+  display: inline-block;
+  margin-top: 1rem;
+  text-align: center;
+  text-decoration: none;
+}
+
+.confirmation-close:focus-visible,
+.confirmation-continue:focus-visible {
+  outline: 3px solid var(--uranium);
+  outline-offset: 4px;
+}
