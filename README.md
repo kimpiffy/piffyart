@@ -145,15 +145,21 @@ Customers can register at `/accounts/register/`, log in at `/accounts/login/`, r
 
 Account history displays the recorded purchase-time title, variant, quantity and unit price rather than current catalogue values. Missing historical snapshots are labelled unavailable. Orders placed as a guest remain guest orders; matching an email address does not attach them to an account. When a guest signs in, their cart lines are transferred alongside their existing account cart. An open guest checkout remains a guest order, and its payment clears only the applicable transferred quantities. Invalid guest cart data must be resolved before login.
 
-Password reset uses Django's time-limited, single-use tokens and the configured email backend. Configure and verify SMTP and a valid `DEFAULT_FROM_EMAIL` before enabling customer resets in an approved environment; no actual email delivery was tested in Task 011. Email ownership verification is not implemented: someone can register another person's address, potentially preventing that person from registering and directing reset messages to that mailbox. The application has no login or reset-request throttling, increasing exposure to password guessing, credential stuffing and email abuse; any external controls have not been verified. These risks need an explicit release decision. Email uniqueness is validated at form submission but is not enforced by a database constraint.
+New customers enter an email address first, then follow a one-hour, single-use verification link to choose their password. No account or password is created before ownership is demonstrated; resending does not invalidate an earlier unexpired link. New customers sign in with their verified email; legacy customer and staff usernames continue to work. A generic registration/reset response avoids directly disclosing whether an address exists. Password reset uses Django's single-use tokens, also valid for one hour.
 
-**Rollout:** No new migration is required for Task 011, but all existing migrations through `shop.0029` must already be applied. Cart transfer uses database-backed Django sessions and records transfer metadata in existing checkout snapshots. Coordinate deployment so old and new application workers do not process pending guest checkouts simultaneously; drain/reconcile pending checkouts before rollback. Follow the existing [checkout operations and migration](#checkout-operations-and-migration) guidance.
+Database-backed limits apply across workers: five login attempts per identity and 60 per source address per 15 minutes; three registration or reset requests per address and 30 per source address per flow per 15 minutes; and 60 verification requests per source address per 15 minutes. A successful login clears the identity counter. Expired limiter and pending-verification records are periodically removed. Rate limits can temporarily deny legitimate users, particularly on shared networks.
+
+**Rollout:** Apply `accounts.0001` and `accounts.0002` alongside existing migrations through `shop.0029`. Existing accounts and sessions are not migrated to a verified state and continue to use their existing credentials; their historic email ownership remains unverified. Review duplicate or outdated legacy addresses before relying on password reset: Django's user email field has no global uniqueness constraint. If staff change a verified customer's address, the old address no longer authenticates; a password reset to the new address re-verifies it, provided it is not shared with another account. New verification records enforce uniqueness for this registration flow, not arbitrary staff/database edits.
+
+Set `AUTH_EMAIL_BASE_URL` to the canonical HTTPS origin used in email links, and configure reachable STARTTLS SMTP credentials and a verified `DEFAULT_FROM_EMAIL`. Test delivery only in an explicitly approved non-production environment. The default client address is `REMOTE_ADDR`; behind a proxy it may represent many customers. Set `AUTH_CLIENT_IP_HEADER` only to a **single-address WSGI header overwritten by a trusted proxy**, after verifying clients cannot bypass that proxy or supply the header. Never trust an unvalidated forwarded-for chain. Incorrect configuration can allow rate-limit bypass or lock out unrelated users. Redact token-bearing URLs from proxy/application logs and monitor email errors and database growth.
+
+**Release limitations:** Email sending is synchronous, so response timing may still reveal differences despite generic messages. Per-identity limits can be abused to temporarily deny service; distributed attacks and arbitrary legacy-email duplication need additional operational controls. Verify proxy identity, SMTP delivery, provider abuse controls and staging behavior, and obtain security/owner sign-off before deployment. No real email delivery was tested. Cart transfer uses database-backed Django sessions; follow the existing [checkout operations and migration](#checkout-operations-and-migration) guidance when coordinating mixed-worker rollout and rollback.
 
 Task 011 maps registration, validation, login and reset to assessment **3.1**; the customer dashboard, access control and guest-compatible cart to **3.2**; and owned order history with purchase-time details to **3.3**. These mappings reflect the task's requested scope; see [TESTING.md](TESTING.md#task-011-customer-accounts) for evidence and limitations.
 
 ### Staff dashboard
 
-Authenticated routes under `/accounts/` include a dashboard, contact-message and newsletter tools. The shop-management routes are under `/shop/manage/`. Management views use staff checks; login/logout use Django authentication views and a custom login form. There is no self-service account-registration flow in the current routes.
+Authenticated routes under `/accounts/` include a dashboard, contact-message and newsletter tools. The shop-management routes are under `/shop/manage/`. Management views use staff checks; login/logout use Django authentication views and a custom login form.
 
 ### Creative prompt endpoint
 
@@ -168,7 +174,7 @@ Authenticated routes under `/accounts/` include a dashboard, contact-message and
 | `pages` | Home, About, Contact, contact/newsletter models, SEO metadata, sitemap and robots support. |
 | `portfolio` | Art, Digital, Community and Industry portfolio views and project data. |
 | `shop` | Catalogue, cart, orders, product media, likes, Stripe integration and staff shop management. |
-| `accounts` | Login/logout, dashboard, contact-message and newsletter administration. |
+| `accounts` | Customer verification, login/logout, order history, rate limiting, dashboard and staff administration. |
 | `interactions` | Creative-prompt API endpoint and generation/fallback logic. |
 | `config` | Django settings, root URL configuration and WSGI/ASGI entry points. |
 
@@ -243,7 +249,7 @@ These items come from the code and the read-only Gateway Qualifications assessme
 - **Stock and cart clearance:** Reservation safety requires PostgreSQL row locking and controlled inventory edits. Direct database writes can invalidate stock; other session backends may require a guest's next visit for clearance. Lost sessions cannot be cleared.
 - **Webhook and email reliability:** New snapshot-backed notifications are deduplicated; failed or uncertain email attempts require manual review, not automatic retry. Exactly-once inbox delivery is not guaranteed.
 - **Mutation methods need review:** some destructive shop management actions are not consistently restricted to POST; test and secure each state-changing route.
-- **Account registration is absent:** users can log in/out, but there is no self-service registration workflow or anonymous-only restriction for authentication pages.
+- **Account security rollout:** legacy emails remain unverified; SMTP, proxy attribution, enumeration timing and operational abuse controls require staging and security review.
 - **Email delivery is unverified live:** Isolated multipart email tests pass, but SMTP acceptance and final inbox delivery have not been tested with a real provider.
 - **Creative prompt API reliability is unverified:** historical commits report API generation problems; a fallback is present, but a successful external API response has not been evidenced.
 
@@ -318,6 +324,8 @@ Open `http://127.0.0.1:8000/`.
 | `CLOUDINARY_URL` or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional remote media storage. |
 | `OPENAI_API_KEY`, `OPENAI_PROMPT_MODEL` | Optional creative-prompt integration. |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | STARTTLS SMTP endpoint, login credentials and verified sender address. |
+| `AUTH_EMAIL_BASE_URL` | Canonical origin for verification and reset links; HTTPS is required in production. Defaults to `SEO_CANONICAL_BASE_URL`. |
+| `AUTH_CLIENT_IP_HEADER` | Optional trusted, proxy-overwritten single-address WSGI header; otherwise `REMOTE_ADDR` is used. |
 | `SEO_CANONICAL_BASE_URL`, `SEO_PRODUCTION_HOSTS` | Canonical URL and production SEO host configuration. |
 
 `.env.example` contains variable names and safe placeholders only. For local setup, copy it to `.env` and replace the development secret placeholder with a locally generated key. Never commit `.env` or `.env.local`; both are ignored. `.env.local` exists in earlier Git history and remains as an ignored local file, so review it privately before use. The repository history review found no secret-named assignments or database URL credentials in its recorded revisions; no credential rotation is indicated by that review.

@@ -19,7 +19,19 @@ The 13 PostgreSQL errors were traced to the application reusing a row-locking qu
 
 The complete isolated PostgreSQL suite passed **208/208**; SQLite passed **204**, with four PostgreSQL-only skips. SQLite coverage was **81.8% statement, 75.5% branch, 80.0% combined**; PostgreSQL was **81.9%, 75.7%, 80.0%**. Fresh and legacy PostgreSQL migrations through `shop.0029` passed; repeated synthetic Render-style seeding preserved the order, reservation, 52 image rows and 52 media files. Compressed-manifest static collection copied 440 files and post-processed 858. See [TESTING.md](TESTING.md#task-011a-database-compatibility-verification) for scope and exclusions.
 
-**Outstanding security considerations:** email ownership is unverified, allowing another person's address to be registered and reset mail to reach that mailbox. The application lacks login and reset-request throttling, increasing exposure to password guessing, credential stuffing and email abuse. External rate controls and live delivery have not been verified; an owner/security release decision is still needed. The known seed/build failure is fixed in isolated testing, but live deployment and production integrations were not tested.
+**Security considerations at Task 011A:** email ownership was unverified, and login and reset-request throttling were absent. Task 011B below addresses these application controls; operational limitations and release review remain.
+
+## Task 011B: authentication security (21 December 2026)
+
+The original registration activated accounts before email verification, login and admin login had no attempt limits, reset requests had no limits, and reset links used the request host. Tests `681bd15` recorded 12 failures before `ca223e8` added email-first registration, generic responses, database-backed limits and a canonical email origin.
+
+Additional tests `317c5f5` found stale verified addresses could still log in, reset links retained Django's longer default expiry, and expired security records accumulated. Test `0010330` exposed failed recovery after an address change. `30a00cc` fixes these and `86b6231` corrects a cleanup-test assertion for a legitimately recreated IP bucket. Test `b6bf766` covers new-customer guest-cart transfer, email failure logging and spoofed forwarded headers.
+
+Browser testing exposed a confirmation CSRF failure: `no-referrer` caused Chromium to submit `Origin: null`. Tests `bfe97b7` failed before `d921cf5` retained token-URL privacy while allowing same-origin confirmation POSTs. Desktop and mobile verification and reset journeys then passed.
+
+Final isolated SQLite: **228 passed, six PostgreSQL-only skips**, with 82.9% statement, 76.3% branch and 80.9% combined coverage. PostgreSQL 18: **234 passed**, with 82.9%, 76.6% and 81.1%, respectively. An isolated PostgreSQL upgrade preserved existing sessions, customer/staff access and owned/guest orders without marking legacy addresses verified.
+
+Outstanding release considerations include synchronous email timing, potential rate-limit denial of service, legacy duplicate addresses, trusted proxy attribution, SMTP delivery and token redaction in logs. See [TESTING.md](TESTING.md#task-011b-authentication-security) for evidence and deployment limitations.
 
 ## About this record
 

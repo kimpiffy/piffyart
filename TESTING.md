@@ -451,7 +451,7 @@ Before approved deployment, follow [checkout operations and migration](README.md
 
 | Requested assessment mapping | Evidence | Limits |
 |---|---|---|
-| **3.1 — customer registration and authentication** | Validation, CSRF, invalid credentials, anonymous-only registration/login, POST logout and reset token use are tested; reset mail uses an in-memory backend. | No email ownership verification or login throttling; concurrent duplicate emails are not database-constrained. Real mail delivery is unverified. |
+| **3.1 — customer registration and authentication** | Validation, CSRF, invalid credentials, anonymous-only registration/login, POST logout and reset token use were tested; reset mail used an in-memory backend. | At Task 011, ownership verification and throttling were absent; see Task 011B for subsequent changes. Real mail delivery remains unverified. |
 | **3.2 — customer account, access and guest compatibility** | Customer and staff access tests, no-store account pages, guest checkout regressions, cart transfer and two real PostgreSQL lock orders. | Database-backed sessions are required for transfer; malformed carts must be resolved. Mixed old/new worker rollout and rollback with pending checkouts require operational coordination. |
 | **3.3 — owned order history** | Owned orders show stored sale title, variant, quantity and unit price; another customer's order is 404; guest email matches are not claimed. Missing legacy snapshots are labelled unavailable. | Historically absent details cannot be reconstructed, and guest orders are not automatically linked. |
 
@@ -476,7 +476,37 @@ An independent disposable PostgreSQL database applied every migration through `s
 
 The production-style check used a local database without SSL, local filesystem media and synthetic credentials; it did not run the entire deployment build or contact Render, Cloudinary, SMTP or Stripe. The observed PostgreSQL seed/build blocker is resolved in isolated testing, but staging and actual deployment remain unverified. No production data was accessed or changed.
 
-**Outstanding account security considerations:** Email addresses are not verified; an attacker can register someone else's address, potentially occupy it and cause reset messages to reach an unintended mailbox. The application has no login or reset-request throttling, increasing exposure to password guessing, credential stuffing and email abuse. External rate controls have not been verified. These are unresolved risks requiring an explicit owner/security release decision, not a claim that deployment is fully cleared.
+**Security considerations at Task 011A:** Email addresses were unverified and the application lacked login and reset-request throttling. Task 011B records the subsequent controls and remaining release considerations below.
+
+### Task 011B: authentication security
+
+**Baseline:** Before changes, isolated SQLite ran 208 tests: **204 passed, four PostgreSQL-only skips** in 79.717 s. A disposable PostgreSQL 18 instance passed **208/208** in 78.765 s. No production data or external email service was used.
+
+| Test-first stage | Observed result and change |
+|---|---|
+| Verification, throttling and trusted origin | Test commit `681bd15` produced **12 failures in 25 tests** before implementation, including unthrottled customer/admin login, reset email flooding, absent verification and a reset link using an attacker-controlled allowed host. `ca223e8` implemented the first stage. |
+| Expiry, recovery and concurrency | `317c5f5` exposed three failures: stale verified-email login, the longer default reset expiry and retained expired records. `0010330` exposed failed recovery after changing an address. `30a00cc` fixed these; `86b6231` corrected a test assertion because a current IP bucket can legitimately reuse the expired bucket's key. Two PostgreSQL concurrency tests passed, including simultaneous verification and atomic rate limits. |
+| Browser CSRF | Chromium sent `Origin: null` when posting the confirmation form served with `Referrer-Policy: no-referrer`, causing CSRF rejection. Tests `bfe97b7` first failed for both tokenless confirmation pages; `d921cf5` keeps `no-referrer` on token URLs and uses `same-origin` after redirect. Both verification and reset POSTs then passed in Chromium. |
+| Compatibility and abuse checks | `b6bf766` covers guest-cart transfer for newly verified customers, logged SMTP failure without response disclosure and refusal to trust an unsolicited forwarded-for header. Existing account, staff, checkout and cart tests remain in the full suites. |
+
+Final complete suites after the browser fix, with in-memory SQLite or disposable local PostgreSQL, temporary media, mocked Stripe and in-memory email:
+
+| Database | Result | Statement coverage | Branch coverage | Combined coverage |
+|---|---|---|---|---|
+| SQLite | 228 passed, six PostgreSQL-only skips; 234 discovered in 143.389 s | 2,161/2,608 (82.9%) | 822/1,078 (76.3%) | 80.9% |
+| PostgreSQL 18 | 234/234 passed in 144.804 s | 2,163/2,608 (82.9%) | 826/1,078 (76.6%) | 81.1% |
+
+Coverage excludes tests, migrations and subprocesses. `makemigrations --check --dry-run` found no changes. An independent PostgreSQL upgrade from a schema before the new account migrations through `accounts.0002` preserved a legacy session, customer and staff login, an owned order and a guest order; neither legacy address was marked verified.
+
+**Browser:** Isolated headless Chromium 161.0.8219.4 at **1440×900** and **375×667**, with disposable SQLite, an in-memory email fixture and external browser requests blocked, passed email-first activation, mismatched-password feedback, guest-cart transfer, used-link rejection and recovery link, password reset, legacy login and another customer's order returning 404. Page-width checks passed. This is not a physical-device, screen-reader, real SMTP, real payment or deployment test.
+
+| Assessment criterion | Evidence and limitation |
+|---|---|
+| **3.1 — registration and authentication** | New account creation requires email ownership before password selection. Invalid/expired/replayed verification links, reset expiry, CSRF, customer/admin throttling and generic responses are tested. Legacy emails remain unverified, and synchronous email delivery can still cause timing differences. |
+| **3.2 — customer access and guest compatibility** | Existing sessions and customer/staff credentials survive migration; access controls, new-user cart transfer and guest checkout regressions pass. Trusted client-IP attribution and shared-network thresholds still need staging validation. |
+| **3.3 — owned order history** | The complete suites and browser checks retain ownership restrictions; the upgrade test preserved an owned order and did not claim a matching guest order. Existing incomplete purchase snapshots remain unavailable. |
+
+**Deployment blockers / release decisions:** Apply both new account migrations; configure an approved HTTPS `AUTH_EMAIL_BASE_URL`, reachable SMTP and verified sender; verify delivery in approved staging. Confirm that client IP attribution cannot be spoofed or collapse all users behind a proxy before setting `AUTH_CLIENT_IP_HEADER`. Audit legacy duplicate/outdated emails, protect logs containing token URLs, monitor SMTP/limiter activity and approve controls for targeted lockout, distributed abuse and residual synchronous-email timing leakage. Legacy accounts are intentionally not labelled verified. No production data, real email, live payments, push or deployment was used.
 
 ### Dedicated isolated test configuration
 
