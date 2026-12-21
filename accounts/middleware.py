@@ -36,5 +36,9 @@ class AuthenticationThrottleMiddleware(MiddlewareMixin):
             AuthenticationThrottle.objects.filter(key=request.authentication_throttle_key).delete()
         match = getattr(request, "resolver_match", None)
         if match and match.view_name in ("verify_email", "verify_email_confirm", "password_reset_confirm"):
-            response["Referrer-Policy"] = "no-referrer"
+            tokenless_form = (
+                match.view_name == "verify_email_confirm"
+                or (match.view_name == "password_reset_confirm" and match.kwargs.get("token") == "set-password")
+            )
+            response["Referrer-Policy"] = "same-origin" if tokenless_form else "no-referrer"
         return response
