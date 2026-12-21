@@ -179,6 +179,24 @@ class AuthenticationSecurityTests(TestCase):
         self.assertFalse(self.client.login(username="new@example.test", password=self.password))
         self.assertFalse(self.client.login(username="changed@example.test", password=self.password))
 
+    def test_password_reset_can_reverify_a_changed_customer_email(self):
+        self.request_verification()
+        self.complete_verification(self.verification_link())
+        user = get_user_model().objects.get(email="new@example.test")
+        user.email = "changed@example.test"
+        user.save(update_fields=["email"])
+        self.client.post(reverse("password_reset"), {"email": user.email})
+        path = urlsplit(next(word for word in mail.outbox[-1].body.split() if "/reset/" in word)).path
+        confirmation = self.client.get(path)
+        new_password = "Different-strong-password-897!"
+        response = self.client.post(confirmation.url, {
+            "new_password1": new_password, "new_password2": new_password,
+        })
+        self.assertRedirects(response, reverse("password_reset_complete"))
+        self.assertTrue(self.client.login(username="changed@example.test", password=new_password))
+        self.client.logout()
+        self.assertFalse(self.client.login(username="new@example.test", password=new_password))
+
     def test_activation_does_not_claim_historical_guest_orders(self):
         order = Order.objects.create(email="new@example.test", total_price="12.00")
         self.request_verification()
