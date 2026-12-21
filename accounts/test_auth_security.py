@@ -237,12 +237,12 @@ class AuthenticationSecurityTests(TestCase):
     def test_expired_security_records_are_pruned_on_later_requests(self):
         self.request_verification("old@example.test")
         pending = PendingRegistration.objects.get(email="old@example.test")
-        old_bucket_ids = list(AuthenticationThrottle.objects.values_list("pk", flat=True))
         future = timezone.now() + timedelta(days=2)
         with patch("django.utils.timezone.now", return_value=future):
             self.request_verification("fresh@example.test")
         self.assertFalse(PendingRegistration.objects.filter(pk=pending.pk).exists())
-        self.assertFalse(AuthenticationThrottle.objects.filter(pk__in=old_bucket_ids).exists())
+        self.assertFalse(AuthenticationThrottle.objects.filter(expires_at__lte=future).exists())
+        self.assertEqual(AuthenticationThrottle.objects.count(), 2)
         self.assertTrue(PendingRegistration.objects.filter(email="fresh@example.test").exists())
 
 
