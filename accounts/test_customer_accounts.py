@@ -114,6 +114,12 @@ class CustomerAccountTests(TestCase):
                 self.assertNotEqual(self.client.get(path).status_code, 200)
         self.assertNotContains(self.client.get(reverse("dashboard")), "/shop/manage/")
 
+    def test_staff_dashboard_rejects_customer_without_login_redirect_loop(self):
+        self.client.force_login(self.user)
+        for name in ("dashboard_messages", "dashboard_newsletter"):
+            with self.subTest(name=name):
+                self.assertEqual(self.client.get(reverse(name)).status_code, 403)
+
     def test_password_reset_is_private_and_invalidates_used_token(self):
         response = self.client.post(reverse("password_reset"), {"email": self.user.email})
         self.assertRedirects(response, reverse("password_reset_done"))
