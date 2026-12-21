@@ -1,5 +1,17 @@
 # Piffy Studio Development and Bug Log
 
+## Task 011: customer accounts (21 December 2026)
+
+| Finding | Evidence and outcome |
+|---|---|
+| Customer registration, reset and owned order history were absent; the existing customer dashboard showed staff links. | Red tests `e567ae5` produced three failures and seven errors; implementation `82b297f` and cache protection `5d5b21a` passed the focused suite. |
+| Logging in left the guest cart in the session instead of combining it with the customer cart; a pending guest payment also needed to clear only its purchased transferred quantities. | Red tests `ea31927` produced two failures and one error. `5d5b21a` transfers lines and retains guest order ownership; PostgreSQL test `e54ed3c` passed with each transaction acquiring the checkout lock first. |
+| Account and order pages lacked no-store cache headers. | `da063fe` recorded two missing-header errors; `5d5b21a` adds no-cache headers. |
+| Authenticated customers requesting staff contact-management pages were redirected through login and could encounter a redirect loop. | `b3445b3` recorded two failed permission checks; `81371f1` returns 403 to authenticated non-staff users. |
+| **Open, unrelated:** the existing `seed_shop` command fails on PostgreSQL with `FOR UPDATE cannot be applied to the nullable side of an outer join`. | The full 203-test PostgreSQL run reported 13 seed/media errors at `shop/management/commands/seed_shop.py:181`. The command was not changed in this task; the focused 128-test account/checkout PostgreSQL suite passed. |
+
+Final isolated SQLite: 202 passed, three PostgreSQL-only skips; statement 81.8%, branch 75.4%, combined 79.9%. Desktop/mobile headless browser checks passed with external services blocked. See [TESTING.md](TESTING.md#task-011-customer-accounts) for the full evidence and limitations.
+
 ## About this record
 
 The historical record below has been reconstructed from the **206 Git commits on `main`**, from 22 November 2025 to 21 November 2026. Related commits are grouped for readability, but each listed hash is an individual commit link. Dates are Git committer dates in UTC.

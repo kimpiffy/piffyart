@@ -27,6 +27,7 @@ The application includes Stripe Checkout and optional Cloudinary/OpenAI integrat
 - Public pages and portfolio
 - Contact and newsletter
 - Shop and payments
+- Customer accounts
 - Staff dashboard
 - Creative prompt endpoint
 </details>
@@ -83,6 +84,7 @@ The following are journeys inferred from the current product and routes. They ar
 | Potential client or collaborator | Review the studio's work and submit a categorized contact message. |
 | Newsletter subscriber | Opt in through the contact form; the address is stored for staff review/export. |
 | Shop customer | Browse products, view a product, manage a cart and continue to Stripe Checkout when payment configuration is available. |
+| Account customer | Register, sign in, reset a password and review their own account orders. Guest checkout remains available. |
 | Staff member | Sign in to manage products and images, view orders and review contact/newsletter records. |
 
 **TODO:** Confirm these journeys with the project owner/assessment brief, then add approved user stories and acceptance criteria.
@@ -136,6 +138,18 @@ Named routes are maintained in `pages/urls.py` and `portfolio/urls.py`. Communit
 - `seed_shop` loads catalogue records and associated images. Existing non-placeholder galleries are preserved; changing a gallery requires an explicit management action.
 
 **Limit:** Stripe sandbox/live transactions and webhook delivery have not been independently evidenced in the historical record. See [TESTING.md](TESTING.md) before relying on payment behavior.
+
+### Customer accounts
+
+Customers can register at `/accounts/register/`, log in at `/accounts/login/`, request a password reset and view their own orders at `/accounts/dashboard/`. Registration and login redirect signed-in users to their dashboard. Logout requires a CSRF-protected POST. Staff retain their existing management dashboard; customers cannot access staff management views.
+
+Account history displays the recorded purchase-time title, variant, quantity and unit price rather than current catalogue values. Missing historical snapshots are labelled unavailable. Orders placed as a guest remain guest orders; matching an email address does not attach them to an account. When a guest signs in, their cart lines are transferred alongside their existing account cart. An open guest checkout remains a guest order, and its payment clears only the applicable transferred quantities. Invalid guest cart data must be resolved before login.
+
+Password reset uses Django's time-limited, single-use tokens and the configured email backend. Configure and verify SMTP and a valid `DEFAULT_FROM_EMAIL` before enabling customer resets in an approved environment; no actual email delivery was tested in Task 011. Email ownership verification and login rate limiting are not implemented. Email uniqueness is validated at form submission but is not enforced by a database constraint.
+
+**Rollout:** No new migration is required for Task 011, but all existing migrations through `shop.0029` must already be applied. Cart transfer uses database-backed Django sessions and records transfer metadata in existing checkout snapshots. Coordinate deployment so old and new application workers do not process pending guest checkouts simultaneously; drain/reconcile pending checkouts before rollback. Follow the existing [checkout operations and migration](#checkout-operations-and-migration) guidance.
+
+Task 011 maps registration, validation, login and reset to assessment **3.1**; the customer dashboard, access control and guest-compatible cart to **3.2**; and owned order history with purchase-time details to **3.3**. These mappings reflect the task's requested scope; see [TESTING.md](TESTING.md#task-011-customer-accounts) for evidence and limitations.
 
 ### Staff dashboard
 

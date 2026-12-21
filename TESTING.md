@@ -431,6 +431,31 @@ Headless Chromium 161 with a disposable SQLite database, mocked Stripe and in-me
 
 Before approved deployment, follow [checkout operations and migration](README.md#checkout-operations-and-migration), including backup, draining legacy sessions, migrations, webhook events, reconciliation scheduling and staff inventory controls. The 31-minute expiry allows one minute for network/clock differences above the provider minimum. No production data, Cloudinary assets, real payments, customer emails, Render settings or deployment were changed.
 
+### Task 011: customer accounts
+
+**Starting baseline:** isolated SQLite discovered 186 tests, with **184 passing and two PostgreSQL-only skips** in 108.319 s. No original audits were repeated.
+
+| Test-first stage | Genuine red result | Implementation and additional tests |
+|---|---|---|
+| Registration, authentication and history | Nine tests produced three failures and seven errors: missing account/reset/order routes, authenticated login remained visible, and the customer dashboard exposed staff links instead of order history. Tests: `e567ae5`. | `82b297f`; later no-cache/legacy tests `da063fe`. |
+| Guest cart transfer | Four tests produced two failures and one error: guest cart quantities were not transferred and no transferred cart row existed for a pending checkout. Tests: `ea31927`. | `5d5b21a`; `da063fe` adds logout, invalid cart, legacy-history and cache checks. The no-cache check initially produced two errors for missing headers. |
+| Concurrent login and guest settlement | Additional test `e54ed3c` observes PostgreSQL lock blocking in both lock orders and verifies only the purchased quantity clears, leaving the order unassociated with an account. | Both lock orders passed on PostgreSQL 18. |
+| Staff dashboard redirect | Test `b3445b3` produced two failures because signed-in customers were redirected back through the anonymous-only login page. | `81371f1` returns 403 to customers while keeping the anonymous login redirect. |
+
+**Final SQLite:** 205 tests discovered, **202 passed and three PostgreSQL-only tests skipped** in 68.429 s, with in-memory SQLite, temporary media, mocked Stripe and in-memory email. The new skip is the PostgreSQL login/settlement concurrency test. Coverage with tests, migrations and subprocesses excluded: **1,958/2,394 statements (81.8%)**, **760/1,008 branches (75.4%)**, **79.9% combined**. `makemigrations --check --dry-run` reported no changes.
+
+**PostgreSQL:** a disposable local PostgreSQL 18 container passed **128/128** selected account, permissions, cart, checkout, reservation, email, variant and concurrency tests. A broader run of all 203 tests before the additional concurrency and redirect tests produced **13 errors**, all in existing seed/media tests: `seed_shop` hits PostgreSQL's `FOR UPDATE cannot be applied to the nullable side of an outer join` at `shop/management/commands/seed_shop.py:181`. That command was unchanged in Task 011; the error remains open and the complete PostgreSQL suite is **not green**. The baseline's previous 82-test PostgreSQL result did not include these seed tests.
+
+**Browser:** isolated headless Chromium 161.0.8219.4 at **1440×900** and **375×667**, with disposable SQLite and all external browser requests blocked, exercised registration and mismatched-password feedback, guest cart transfer, login/logout, own order snapshots, another customer's 404, and the reset-request confirmation. Username-to-password keyboard Tab and page-width checks passed. Desktop and mobile account screenshots were inspected after the preloader closed. Password reset token use and checkout/provider behavior were exercised in automated tests, not in this browser fixture. This is not a physical-device, screen-reader, comprehensive accessibility, real SMTP or real Stripe test.
+
+| Requested assessment mapping | Evidence | Limits |
+|---|---|---|
+| **3.1 — customer registration and authentication** | Validation, CSRF, invalid credentials, anonymous-only registration/login, POST logout and reset token use are tested; reset mail uses an in-memory backend. | No email ownership verification or login throttling; concurrent duplicate emails are not database-constrained. Real mail delivery is unverified. |
+| **3.2 — customer account, access and guest compatibility** | Customer and staff access tests, no-store account pages, guest checkout regressions, cart transfer and two real PostgreSQL lock orders. | Database-backed sessions are required for transfer; malformed carts must be resolved. Mixed old/new worker rollout and rollback with pending checkouts require operational coordination. |
+| **3.3 — owned order history** | Owned orders show stored sale title, variant, quantity and unit price; another customer's order is 404; guest email matches are not claimed. Missing legacy snapshots are labelled unavailable. | Historically absent details cannot be reconstructed, and guest orders are not automatically linked. |
+
+No live email, live payments, production data or deployment were used. All changes remain local.
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
