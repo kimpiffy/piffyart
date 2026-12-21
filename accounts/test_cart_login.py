@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.urls import reverse
 
 from shop.models import Cart, CartItem, Category, CheckoutCartSnapshot, Order, Product, ProductVariant
@@ -109,3 +109,108 @@ class CartLoginTests(TestCase):
         self.assertContains(response, "Your cart is invalid")
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertEqual(self.client.session["cart"], {"invalid": {"quantity": 2}})
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class PostgreSQLCartLoginConcurrencyTests(TransactionTestCase):
+    def test_guest_payment_and_login_serialize_in_both_lock_orders(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from queue import Queue
+        from threading import Event
+        from time import monotonic, sleep
+
+        from django.contrib.sessions.models import Session
+        from django.db import close_old_connections, connection
+        from shop.cart import clear_stored_guest_cart
+
+        user = get_user_model().objects.create_user(
+            username="concurrent-owner", password="Concurrency-passphrase-47"
+        )
+        category = Category.objects.create(name="Concurrent login")
+        for login_first in (True, False):
+            with self.subTest(login_first=login_first):
+                product = Product.objects.create(
+                    category=category, title=f"Concurrent print {login_first}",
+                    price="10.00", stock=10,
+                )
+                client = Client()
+                client.post(reverse("shop:add_to_cart", args=[product.pk]), {"quantity": 2})
+                session_id = f"cs_login_{login_first}"
+                with patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture"), \
+                     patch("shop.views.stripe.checkout.Session.create") as create:
+                    create.return_value.id = session_id
+                    create.return_value.url = "https://checkout.example.test/"
+                    client.post(reverse("shop:create_checkout_session"))
+                client.post(reverse("shop:add_to_cart", args=[product.pk]), {"quantity": 1})
+                snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id=session_id)
+                checkout = {
+                    "id": session_id, "client_reference_id": snapshot.reservation_key,
+                    "mode": "payment", "currency": "gbp", "amount_total": 2000,
+                    "payment_status": "paid", "customer_details": {"email": "guest@example.test"},
+                }
+                locked, release = Event(), Event()
+                pids = Queue()
+                select_session = Session.objects.select_for_update
+
+                def hold_login(*args, **kwargs):
+                    locked.set()
+                    if not release.wait(10):
+                        raise TimeoutError("Timed out waiting to release login")
+                    return select_session(*args, **kwargs)
+
+                def hold_webhook(*args, **kwargs):
+                    locked.set()
+                    if not release.wait(10):
+                        raise TimeoutError("Timed out waiting to release webhook")
+                    return clear_stored_guest_cart(*args, **kwargs)
+
+                def login():
+                    close_old_connections()
+                    try:
+                        connection.ensure_connection()
+                        pids.put(connection.connection.info.backend_pid)
+                        return client.post(reverse("login"), {
+                            "username": user.username, "password": "Concurrency-passphrase-47",
+                        }).status_code
+                    finally:
+                        close_old_connections()
+
+                def webhook():
+                    close_old_connections()
+                    try:
+                        connection.ensure_connection()
+                        pids.put(connection.connection.info.backend_pid)
+                        return process_verified_checkout(session_id, checkout, "checkout.session.completed")
+                    finally:
+                        close_old_connections()
+
+                target = "accounts.views.Session.objects.select_for_update" if login_first else "shop.views.clear_stored_guest_cart"
+                wrapper = hold_login if login_first else hold_webhook
+                with patch(target, side_effect=wrapper), \
+                     patch("shop.views.send_order_confirmation"), \
+                     ThreadPoolExecutor(max_workers=2) as pool:
+                    first = pool.submit(login if login_first else webhook)
+                    self.assertTrue(locked.wait(10))
+                    pids.get(timeout=10)
+                    second = pool.submit(webhook if login_first else login)
+                    waiting_pid = pids.get(timeout=10)
+                    try:
+                        deadline = monotonic() + 8
+                        blocked = False
+                        while monotonic() < deadline:
+                            with connection.cursor() as cursor:
+                                cursor.execute("SELECT pg_blocking_pids(%s)", [waiting_pid])
+                                blocked = bool(cursor.fetchone()[0])
+                            if blocked:
+                                break
+                            sleep(0.05)
+                        self.assertTrue(blocked, "Expected the second transaction to wait on a lock")
+                    finally:
+                        release.set()
+                    self.assertEqual(first.result(timeout=10), 302 if login_first else 200)
+                    self.assertEqual(second.result(timeout=10), 200 if login_first else 302)
+                self.assertEqual(
+                    sum(CartItem.objects.filter(cart__user=user, product=product).values_list("quantity", flat=True)),
+                    1,
+                )
+                self.assertIsNone(Order.objects.get(stripe_session_id=session_id).user_id)
