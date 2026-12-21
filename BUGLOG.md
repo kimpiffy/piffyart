@@ -9,9 +9,17 @@
 | Account and order pages lacked no-store cache headers. | `da063fe` recorded two missing-header errors; `5d5b21a` adds no-cache headers. |
 | Authenticated customers requesting staff contact-management pages were redirected through login and could encounter a redirect loop. | `b3445b3` recorded two failed permission checks; `81371f1` returns 403 to authenticated non-staff users. |
 | An empty registration submission showed no required-field errors. | Test `fa0e332` failed before `a390662` bound empty POST data to the form. |
-| **Open, unrelated:** the existing `seed_shop` command fails on PostgreSQL with `FOR UPDATE cannot be applied to the nullable side of an outer join`. | The full 203-test PostgreSQL run reported 13 seed/media errors at `shop/management/commands/seed_shop.py:181`. The command was not changed in this task; the focused 129-test account/checkout PostgreSQL suite passed. |
+| PostgreSQL `seed_shop` failed with `FOR UPDATE cannot be applied to the nullable side of an outer join`. | The full 203-test PostgreSQL run reported 13 seed/media errors. Resolved and verified in Task 011A below. |
 
 Final isolated SQLite: 203 passed, three PostgreSQL-only skips; statement 81.8%, branch 75.4%, combined 79.9%. Desktop/mobile headless browser checks passed with external services blocked. See [TESTING.md](TESTING.md#task-011-customer-accounts) for the full evidence and limitations.
+
+## Task 011A: database compatibility (21 December 2026)
+
+The 13 PostgreSQL errors were traced to the application reusing a row-locking queryset in a nullable-join update. The original query failed again under synthetic Render-style settings, and the configured `build.sh` would stop at `seed_shop`. PostgreSQL tests `52ff6dc` first produced two errors; fix `b209df4` keeps the product lock inside the transaction but separates it from joined update/delete queries. A real PostgreSQL concurrency test confirms seeding waits for a reservation and preserves it.
+
+The complete isolated PostgreSQL suite passed **208/208**; SQLite passed **204**, with four PostgreSQL-only skips. SQLite coverage was **81.8% statement, 75.5% branch, 80.0% combined**; PostgreSQL was **81.9%, 75.7%, 80.0%**. Fresh and legacy PostgreSQL migrations through `shop.0029` passed; repeated synthetic Render-style seeding preserved the order, reservation, 52 image rows and 52 media files. Compressed-manifest static collection copied 440 files and post-processed 858. See [TESTING.md](TESTING.md#task-011a-database-compatibility-verification) for scope and exclusions.
+
+**Outstanding security considerations:** email ownership is unverified, allowing another person's address to be registered and reset mail to reach that mailbox. The application lacks login and reset-request throttling, increasing exposure to password guessing, credential stuffing and email abuse. External rate controls and live delivery have not been verified; an owner/security release decision is still needed. The known seed/build failure is fixed in isolated testing, but live deployment and production integrations were not tested.
 
 ## About this record
 

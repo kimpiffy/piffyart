@@ -445,7 +445,7 @@ Before approved deployment, follow [checkout operations and migration](README.md
 
 **Final SQLite:** 206 tests discovered, **203 passed and three PostgreSQL-only tests skipped** in 61.420 s, with in-memory SQLite, temporary media, mocked Stripe and in-memory email. The new skip is the PostgreSQL login/settlement concurrency test. Coverage with tests, migrations and subprocesses excluded: **1,958/2,394 statements (81.8%)**, **760/1,008 branches (75.4%)**, **79.9% combined**. `makemigrations --check --dry-run` reported no changes.
 
-**PostgreSQL:** a disposable local PostgreSQL 18 container passed **129/129** selected account, permissions, cart, checkout, reservation, email, variant and concurrency tests. A broader run of all 203 tests before the additional concurrency and redirect tests produced **13 errors**, all in existing seed/media tests: `seed_shop` hits PostgreSQL's `FOR UPDATE cannot be applied to the nullable side of an outer join` at `shop/management/commands/seed_shop.py:181`. That command was unchanged in Task 011; the error remains open and the complete PostgreSQL suite is **not green**. The baseline's previous 82-test PostgreSQL result did not include these seed tests.
+**PostgreSQL:** a disposable local PostgreSQL 18 container passed **129/129** selected account, permissions, cart, checkout, reservation, email, variant and concurrency tests. A broader run of all 203 tests before the additional concurrency and redirect tests produced **13 errors**, all in existing seed/media tests: `seed_shop` hit PostgreSQL's `FOR UPDATE cannot be applied to the nullable side of an outer join` at `shop/management/commands/seed_shop.py:181`. The baseline's previous 82-test PostgreSQL result did not include these seed tests. This was subsequently fixed and the complete PostgreSQL suite passed in Task 011A below.
 
 **Browser:** isolated headless Chromium 161.0.8219.4 at **1440×900** and **375×667**, with disposable SQLite and all external browser requests blocked, exercised registration and mismatched-password feedback, guest cart transfer, login/logout, own order snapshots, another customer's 404, and the reset-request confirmation. Username-to-password keyboard Tab and page-width checks passed. Desktop and mobile account screenshots were inspected after the preloader closed. Password reset token use and checkout/provider behavior were exercised in automated tests, not in this browser fixture. This is not a physical-device, screen-reader, comprehensive accessibility, real SMTP or real Stripe test.
 
@@ -456,6 +456,27 @@ Before approved deployment, follow [checkout operations and migration](README.md
 | **3.3 — owned order history** | Owned orders show stored sale title, variant, quantity and unit price; another customer's order is 404; guest email matches are not claimed. Missing legacy snapshots are labelled unavailable. | Historically absent details cannot be reconstructed, and guest orders are not automatically linked. |
 
 No live email, live payments, production data or deployment were used. All changes remain local.
+
+### Task 011A: database compatibility verification
+
+The 13 Task 011 PostgreSQL errors were a genuine application defect, not an isolated-test configuration issue. An existing idempotency test reproduced the exception, and the original ORM query also failed inside a rolled-back transaction against an isolated PostgreSQL 18 database using synthetic Render-style settings. The seed command reused a `select_for_update()` queryset in an update involving nullable outer joins; PostgreSQL rejects the resulting SQL. `build.sh` runs migrations and then `seed_shop` under `set -e`, so the defect would stop that configured deployment build before `collectstatic`.
+
+Tests `52ff6dc` were committed first: both the mixed historical-order/reservation test and the real concurrent-reservation test errored on PostgreSQL before the fix. `b209df4` locks retired product rows using a separate queryset inside the existing transaction; the later joined update and delete do not carry `FOR UPDATE`. The new concurrency test verifies seeding actually waits for a product lock and preserves a reservation committed while waiting. The focused seed/media suite passed **31/31 PostgreSQL** and **30 passed, one PostgreSQL-only skip on SQLite**.
+
+Final complete suites, with isolated databases, temporary media and mocked external services:
+
+| Database | Result | Statement coverage | Branch coverage | Combined coverage |
+|---|---|---|---|---|
+| SQLite | 204 passed, four PostgreSQL-only skips; 208 discovered in 184.246 s | 1,959/2,394 (81.8%) | 761/1,008 (75.5%) | 80.0% |
+| PostgreSQL 18 | 208/208 passed in 184.641 s | 1,960/2,394 (81.9%) | 763/1,008 (75.7%) | 80.0% |
+
+Coverage excludes tests, migrations and subprocesses. No existing test was weakened or removed.
+
+An independent disposable PostgreSQL database applied every migration through `shop.0029`; `makemigrations --check --dry-run` found no changes. A separate PostgreSQL upgrade from `0023` through `0024`, `0025` and `0029` preserved a legacy order and cart, a guest order and a checkout snapshot; deleting the fixture customer retained the order. Missing historic title and price remained null. Under synthetic Render-style settings, two seed runs preserved the fixture order and reservation, and left **52 media-file hashes and 52 image rows unchanged**. Production-style `collectstatic` with compressed manifest storage copied **440 files and post-processed 858** into a temporary directory.
+
+The production-style check used a local database without SSL, local filesystem media and synthetic credentials; it did not run the entire deployment build or contact Render, Cloudinary, SMTP or Stripe. The observed PostgreSQL seed/build blocker is resolved in isolated testing, but staging and actual deployment remain unverified. No production data was accessed or changed.
+
+**Outstanding account security considerations:** Email addresses are not verified; an attacker can register someone else's address, potentially occupy it and cause reset messages to reach an unintended mailbox. The application has no login or reset-request throttling, increasing exposure to password guessing, credential stuffing and email abuse. External rate controls have not been verified. These are unresolved risks requiring an explicit owner/security release decision, not a claim that deployment is fully cleared.
 
 ### Dedicated isolated test configuration
 

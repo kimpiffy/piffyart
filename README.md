@@ -145,7 +145,7 @@ Customers can register at `/accounts/register/`, log in at `/accounts/login/`, r
 
 Account history displays the recorded purchase-time title, variant, quantity and unit price rather than current catalogue values. Missing historical snapshots are labelled unavailable. Orders placed as a guest remain guest orders; matching an email address does not attach them to an account. When a guest signs in, their cart lines are transferred alongside their existing account cart. An open guest checkout remains a guest order, and its payment clears only the applicable transferred quantities. Invalid guest cart data must be resolved before login.
 
-Password reset uses Django's time-limited, single-use tokens and the configured email backend. Configure and verify SMTP and a valid `DEFAULT_FROM_EMAIL` before enabling customer resets in an approved environment; no actual email delivery was tested in Task 011. Email ownership verification and login rate limiting are not implemented. Email uniqueness is validated at form submission but is not enforced by a database constraint.
+Password reset uses Django's time-limited, single-use tokens and the configured email backend. Configure and verify SMTP and a valid `DEFAULT_FROM_EMAIL` before enabling customer resets in an approved environment; no actual email delivery was tested in Task 011. Email ownership verification is not implemented: someone can register another person's address, potentially preventing that person from registering and directing reset messages to that mailbox. The application has no login or reset-request throttling, increasing exposure to password guessing, credential stuffing and email abuse; any external controls have not been verified. These risks need an explicit release decision. Email uniqueness is validated at form submission but is not enforced by a database constraint.
 
 **Rollout:** No new migration is required for Task 011, but all existing migrations through `shop.0029` must already be applied. Cart transfer uses database-backed Django sessions and records transfer metadata in existing checkout snapshots. Coordinate deployment so old and new application workers do not process pending guest checkouts simultaneously; drain/reconcile pending checkouts before rollback. Follow the existing [checkout operations and migration](#checkout-operations-and-migration) guidance.
 
@@ -351,7 +351,7 @@ The deployment build runs migrations before this command. Seeding preserves exis
 
 This protection cannot restore previously deleted order items or reconstruct missing historical purchase-time details. New orders retain their purchase-time snapshots even after catalogue edits or deletion.
 
-Fresh migrations and seeding have been verified with an isolated temporary SQLite database; see [TESTING.md](TESTING.md). **TODO:** Document how to reset local development data safely.
+Fresh migrations, repeated seeding and historical-order preservation have been verified on isolated SQLite and PostgreSQL; see [TESTING.md](TESTING.md#task-011a-database-compatibility-verification). Live Render, Cloudinary and production data were not tested. **TODO:** Document how to reset local development data safely.
 
 ## Testing and assessment evidence
 
