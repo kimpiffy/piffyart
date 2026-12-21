@@ -1,14 +1,15 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model, views as auth_views
 from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 import csv
+from functools import wraps
 
 from pages.models import ContactMessage, NewsletterSubscriber
 from shop.cart import MAX_ID, MAX_QUANTITY, clear_cart_snapshot, positive_integer
@@ -98,11 +99,13 @@ class CustomerLoginView(auth_views.LoginView):
 
 
 def staff_required(view_func):
-    """
-    Staff-only pages for your custom dashboard sections.
-    You can loosen this to login_required later if you want.
-    """
-    return user_passes_test(lambda u: u.is_authenticated and u.is_staff)(view_func)
+    @wraps(view_func)
+    @login_required
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_staff:
+            return HttpResponseForbidden("Staff access required.")
+        return view_func(request, *args, **kwargs)
+    return wrapped
 
 
 @never_cache
