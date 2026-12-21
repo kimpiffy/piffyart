@@ -242,8 +242,16 @@ class AuthenticationSecurityTests(TestCase):
         self.assertIn("no-store", initial["Cache-Control"])
         self.assertNotIn(raw_token, str(dict(self.client.session)))
         confirm = self.client.get(initial.url)
-        self.assertEqual(confirm["Referrer-Policy"], "no-referrer")
+        self.assertEqual(confirm["Referrer-Policy"], "same-origin")
         self.assertIn("no-store", confirm["Cache-Control"])
+
+    def test_password_reset_referrer_policy_allows_same_origin_confirmation(self):
+        self.client.post(reverse("password_reset"), {"email": self.legacy.email})
+        path = urlsplit(next(word for word in mail.outbox[0].body.split() if "/reset/" in word)).path
+        initial = self.client.get(path)
+        self.assertEqual(initial["Referrer-Policy"], "no-referrer")
+        confirm = self.client.get(initial.url)
+        self.assertEqual(confirm["Referrer-Policy"], "same-origin")
 
     @override_settings(AUTH_VERIFY_IP_LIMIT=2)
     def test_verification_attempts_are_throttled(self):
