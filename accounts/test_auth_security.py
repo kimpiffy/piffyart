@@ -1,13 +1,18 @@
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 from django.utils import timezone
+
+from shop.models import Order
+
+from .models import AuthenticationThrottle, PendingRegistration, RegistrationToken
+from .security import allow_attempt
 
 
 @override_settings(
@@ -159,3 +164,121 @@ class AuthenticationSecurityTests(TestCase):
         self.assertEqual(client.post(confirmation.url, {
             "new_password1": self.password, "new_password2": self.password,
         }).status_code, 403)
+
+    def test_existing_model_backend_session_remains_valid(self):
+        self.client.force_login(self.legacy, backend="django.contrib.auth.backends.ModelBackend")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.legacy.pk)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_verified_email_cannot_authenticate_after_address_changes(self):
+        self.request_verification()
+        self.complete_verification(self.verification_link())
+        user = get_user_model().objects.get(email="new@example.test")
+        user.email = "changed@example.test"
+        user.save(update_fields=["email"])
+        self.assertFalse(self.client.login(username="new@example.test", password=self.password))
+        self.assertFalse(self.client.login(username="changed@example.test", password=self.password))
+
+    def test_activation_does_not_claim_historical_guest_orders(self):
+        order = Order.objects.create(email="new@example.test", total_price="12.00")
+        self.request_verification()
+        self.complete_verification(self.verification_link())
+        order.refresh_from_db()
+        self.assertIsNone(order.user_id)
+
+    def test_verification_token_is_not_stored_in_plaintext_or_referred(self):
+        self.request_verification()
+        path = self.verification_link()
+        raw_token = path.rstrip("/").rsplit("/", 1)[-1]
+        self.assertFalse(RegistrationToken.objects.filter(token_hash=raw_token).exists())
+        initial = self.client.get(path)
+        self.assertEqual(initial["Referrer-Policy"], "no-referrer")
+        self.assertIn("no-store", initial["Cache-Control"])
+        self.assertNotIn(raw_token, str(dict(self.client.session)))
+        confirm = self.client.get(initial.url)
+        self.assertEqual(confirm["Referrer-Policy"], "no-referrer")
+        self.assertIn("no-store", confirm["Cache-Control"])
+
+    @override_settings(AUTH_VERIFY_IP_LIMIT=2)
+    def test_verification_attempts_are_throttled(self):
+        self.request_verification()
+        link = self.verification_link()
+        self.client.get("/accounts/verify/invalid-one/")
+        self.client.get("/accounts/verify/invalid-two/")
+        self.assertContains(self.client.get(link), "try again")
+        self.assertFalse(get_user_model().objects.filter(email="new@example.test").exists())
+
+    def test_password_reset_link_expires_after_one_hour(self):
+        self.client.post(reverse("password_reset"), {"email": self.legacy.email})
+        path = urlsplit(next(word for word in mail.outbox[0].body.split() if "/reset/" in word)).path
+        future = datetime.now() + timedelta(seconds=3601)
+        with patch("django.contrib.auth.tokens.PasswordResetTokenGenerator._now", return_value=future):
+            self.assertContains(self.client.get(path, follow=True), "invalid")
+
+    @override_settings(AUTH_CLEANUP_EVERY=1)
+    def test_expired_security_records_are_pruned_on_later_requests(self):
+        self.request_verification("old@example.test")
+        pending = PendingRegistration.objects.get(email="old@example.test")
+        old_bucket_ids = list(AuthenticationThrottle.objects.values_list("pk", flat=True))
+        future = timezone.now() + timedelta(days=2)
+        with patch("django.utils.timezone.now", return_value=future):
+            self.request_verification("fresh@example.test")
+        self.assertFalse(PendingRegistration.objects.filter(pk=pending.pk).exists())
+        self.assertFalse(AuthenticationThrottle.objects.filter(pk__in=old_bucket_ids).exists())
+        self.assertTrue(PendingRegistration.objects.filter(email="fresh@example.test").exists())
+
+
+@skipUnlessDBFeature("has_select_for_update")
+@override_settings(
+    AUTH_LOGIN_ATTEMPT_LIMIT=2,
+    AUTH_RATE_LIMIT_SECONDS=900,
+    AUTH_EMAIL_BASE_URL="https://accounts.example.test",
+)
+class PostgreSQLAuthenticationConcurrencyTests(TransactionTestCase):
+    def test_concurrent_attempts_share_an_atomic_limit(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import close_old_connections
+
+        barrier = Barrier(4)
+
+        def attempt():
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                return allow_attempt("concurrent-test", "same-identity", 2)
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(lambda _: attempt(), range(4)))
+        self.assertEqual(results.count(True), 2)
+        self.assertEqual(results.count(False), 2)
+
+    def test_simultaneous_verification_can_create_only_one_account(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import close_old_connections
+
+        requester = Client()
+        requester.post(reverse("register"), {"email": "race@example.test"})
+        link = urlsplit(next(word for word in mail.outbox[0].body.split() if "/verify/" in word)).path
+        clients = [Client(), Client()]
+        confirm_paths = [client.get(link).url for client in clients]
+        barrier = Barrier(2)
+
+        def complete(index):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                return clients[index].post(confirm_paths[index], {
+                    "new_password1": "Unique-verified-passphrase-812!",
+                    "new_password2": "Unique-verified-passphrase-812!",
+                }).status_code
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = list(pool.map(complete, range(2)))
+        self.assertEqual(sorted(statuses), [200, 302])
+        self.assertEqual(get_user_model().objects.filter(email="race@example.test").count(), 1)
