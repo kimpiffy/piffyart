@@ -1,13 +1,14 @@
 import hashlib
 import ipaddress
+import secrets
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
-from .models import AuthenticationThrottle
+from .models import AuthenticationThrottle, PendingRegistration
 
 
 def email_key(email):
@@ -33,6 +34,8 @@ def throttle_key(scope, value):
 
 def allow_attempt(scope, value, limit):
     now = timezone.now()
+    if secrets.randbelow(settings.AUTH_CLEANUP_EVERY) == 0:
+        cleanup_expired_records(now)
     key = throttle_key(scope, value)
     with transaction.atomic():
         bucket, _ = AuthenticationThrottle.objects.select_for_update().get_or_create(
@@ -46,6 +49,16 @@ def allow_attempt(scope, value, limit):
         bucket.count += 1
         bucket.save(update_fields=["count", "expires_at"])
         return True
+
+
+def cleanup_expired_records(now):
+    AuthenticationThrottle.objects.filter(expires_at__lte=now).delete()
+    with transaction.atomic():
+        expired = PendingRegistration.objects.select_for_update(
+            skip_locked=connection.features.has_select_for_update_skip_locked
+        ).filter(expires_at__lte=now).order_by("pk")
+        ids = list(expired.values_list("pk", flat=True)[:100])
+        PendingRegistration.objects.filter(pk__in=ids, expires_at__lte=now).delete()
 
 
 def allow_email_request(request, scope, email):

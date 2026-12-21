@@ -1,10 +1,12 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class PendingRegistration(models.Model):
     email = models.EmailField()
     email_key = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField(default=timezone.now, db_index=True)
 
 
 class RegistrationToken(models.Model):

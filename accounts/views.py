@@ -150,15 +150,18 @@ def send_registration_email(email):
     if get_user_model().objects.filter(email__iexact=email).exists():
         return
     with transaction.atomic():
+        expires_at = timezone.now() + timedelta(seconds=settings.AUTH_VERIFICATION_TIMEOUT)
         pending, _ = PendingRegistration.objects.select_for_update().get_or_create(
-            email_key=key, defaults={"email": email}
+            email_key=key, defaults={"email": email, "expires_at": expires_at}
         )
         if get_user_model().objects.filter(email__iexact=email).exists():
             return
+        pending.expires_at = max(pending.expires_at, expires_at)
+        pending.save(update_fields=["expires_at"])
         token = secrets.token_urlsafe(32)
         RegistrationToken.objects.create(
             pending=pending, token_hash=token_hash(token),
-            expires_at=timezone.now() + timedelta(seconds=settings.AUTH_VERIFICATION_TIMEOUT),
+            expires_at=expires_at,
         )
     link = settings.AUTH_EMAIL_BASE_URL + resolve_url("verify_email", token=token)
     try:
@@ -237,6 +240,30 @@ class CustomerPasswordResetView(auth_views.PasswordResetView):
                 extra_email_context=self.extra_email_context,
             )
         return redirect(self.get_success_url())
+
+
+class CustomerPasswordResetConfirmView(auth_views.PasswordResetConfirmView):
+    def form_valid(self, form):
+        with transaction.atomic():
+            user = get_user_model().objects.select_for_update().get(pk=self.user.pk)
+            token = self.request.session.get(auth_views.INTERNAL_RESET_SESSION_TOKEN)
+            if not self.token_generator.check_token(user, token):
+                self.validlink = False
+                return self.render_to_response(self.get_context_data())
+            verified = VerifiedCustomerEmail.objects.select_for_update().filter(user=user).first()
+            if verified:
+                key = email_key(user.email)
+                if (
+                    get_user_model().objects.filter(email__iexact=user.email).exclude(pk=user.pk).exists()
+                    or VerifiedCustomerEmail.objects.filter(email_key=key).exclude(user=user).exists()
+                ):
+                    form.add_error(None, "We could not update this account. Please contact the studio.")
+                    return self.form_invalid(form)
+                verified.email_key = key
+                verified.save(update_fields=["email_key"])
+            form.user = user
+            self.user = user
+            return super().form_valid(form)
 
 
 @never_cache

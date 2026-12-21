@@ -15,6 +15,10 @@ class CustomerEmailBackend(ModelBackend):
         if verified is None:
             get_user_model()().set_password(password)
             return None
-        if verified.user.check_password(password) and self.user_can_authenticate(verified.user):
+        if (
+            verified.user.check_password(password)
+            and email_key(verified.user.email) == email_key(username)
+            and self.user_can_authenticate(verified.user)
+        ):
             return verified.user
         return None
