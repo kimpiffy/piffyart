@@ -520,6 +520,40 @@ On the second copy, the unmodified `./build.sh` completed, including migration, 
 
 **Limits:** npm and pip ran offline using copies of existing local dependencies, not fresh dependency provisioning; npm warned about install-script approvals. This was not a Render build or deployment, and Cloudinary, SMTP, Stripe and real HTTP traffic were not tested. The restored schema predated checkout snapshots, so their absence after migration does **not** establish that no Stripe payments are pending. Reconcile outstanding payments separately before release, verify provider integrations and the actual build environment, and compare the backup checksum with a trusted source if available. No production service or database was modified, and nothing was pushed or deployed.
 
+### 2026-12-21: fresh dependency check and provider-test preparation
+
+Using the release manifests, an empty npm project, empty cache and home, and a new Python 3.12.3 virtual environment, online `npm install --include=dev` and `pip install -r requirements.txt` succeeded. `pip check` and imports of Django, Stripe, PostgreSQL, Cloudinary and Pillow passed. The installed ffmpeg and ffprobe binaries ran, and sharp converted an image. npm 11.19.1 warned that two packages had install scripts not covered by `allowScripts`; despite the warning, those functional checks passed. This checks fresh installation on this local platform, not a clean Render build or dependency audit. The earlier rehearsal's offline-dependency limitation still describes that rehearsal.
+
+A separate, temporary snapshot of release `f56fb18` was initialized with a new SQLite database and seeded catalogue. It contained no users, orders or checkout snapshots, no provider credentials, and no production data. Its local-only configuration binds authentication links to `http://127.0.0.1:8000` and points SMTP at `127.0.0.1:9`. Stripe CLI 1.57.0 was downloaded to session storage, checked against its release checksum and started with `--version`, without authentication. The fixture is disposable, not production-equivalent PostgreSQL or HTTPS staging; session storage can expire. No provider API, real email or payment was exercised.
+
+#### Read-only review of legacy payments
+
+1. In the correct Stripe account, inspect the applicable test and live modes separately. Review Checkout Sessions and associated payments, including open, completed-but-unpaid, processing and paid cases across the relevant period. Record session/payment-intent identifiers privately, not in this file or chat.
+2. Compare identifiers, status, amount and creation time with `stripe_session_id` and `stripe_payment_intent` on `shop_order` in a **read-only restored copy**, not the production database. Look for missing and duplicate matches; an amount or email alone is not a unique match. A backup only reflects its creation time, so later payments require a current approved comparison.
+3. Keep paid-without-order, open/processing, duplicate, missing-identifier and uncertain cases for individual review. Recheck status before cutover. Do not replay events, run reconciliation, resend emails or change orders as part of this review.
+
+#### Prepared provider tests — not yet run
+
+1. Use a dedicated Stripe sandbox with no production or unrelated webhook destinations. Authenticate the prepared Stripe CLI privately using a private home and select that sandbox; use its test secret key only. Keep the existing production endpoint and signing secret untouched. Add the sandbox key privately as `STRIPE_SECRET_KEY` in the fixture's mode-600 `.env`; never put values in Git or chat.
+2. From the fixture directory, run Django with a clean environment, the isolated virtual environment and a private home; substitute the actual local paths:
+
+   ```sh
+   env -i HOME=/path/to/private-home PATH=/path/to/venv/bin:/usr/bin:/bin \
+     python manage.py runserver 127.0.0.1:8000 --noreload
+   ```
+
+   In a separate private terminal, start the sandbox listener using the same private CLI home (no `--live`):
+
+   ```sh
+   env -i HOME=/path/to/private-home PATH=/usr/bin:/bin STRIPE_NO_AUTO_UPDATE=1 \
+     /path/to/stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired --forward-to http://127.0.0.1:8000/shop/webhook/stripe/
+   ```
+
+   Privately add the listener's displayed signing secret to the fixture's `.env` as `STRIPE_WEBHOOK_SECRET`, then restart Django before testing. Create a checkout through the fixture with a Stripe test card, then verify the local order, reservation and stock. With SMTP still pointed to localhost port 9, confirmation delivery should fail locally rather than send email. Resend that **sandbox event** only to the CLI's local listener using `stripe events resend EVENT_ID` without `--live` or `--webhook-endpoint`; verify it does not create another order or decrement stock again. Test expiry with a separate unpaid fixture checkout and verify stock release. The app creates card-only sessions; generic `stripe trigger` events do not establish that a matching local snapshot exists and are not an end-to-end delayed-payment test.
+3. Only after explicit authorization to send, privately configure `EMAIL_HOST=smtp.resend.com`, `EMAIL_PORT=2587`, `EMAIL_HOST_USER=resend`, `EMAIL_HOST_PASSWORD` with a sending-only Resend key, and a verified `DEFAULT_FROM_EMAIL`. Use only an explicitly approved test mailbox and synthetic fixture accounts/orders. Test registration verification, password reset and a new sandbox checkout confirmation; confirm provider acceptance **and** inbox delivery, and verify links target the isolated site. Resend's simulated addresses test provider events but do not establish delivery to the mailbox. Restore the blocked SMTP setting afterward.
+
+The CLI login, sandbox credentials, verified sender and authorized mailbox must be configured privately by the operator. Stripe and Resend integration results, pending legacy payments, actual Render behavior and cutover decisions remain unverified. Provider references: [Stripe CLI listener](https://docs.stripe.com/cli/listen), [event resend](https://docs.stripe.com/cli/events/resend), [Stripe test cards](https://docs.stripe.com/testing), [Resend SMTP](https://resend.com/docs/send-with-smtp), and [Resend test addresses](https://resend.com/docs/dashboard/emails/send-test-emails).
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
