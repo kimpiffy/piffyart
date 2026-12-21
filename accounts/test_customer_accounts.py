@@ -33,19 +33,16 @@ class CustomerAccountTests(TestCase):
 
     def test_registration_validates_and_creates_customer_without_claiming_guest_orders(self):
         response = self.client.post(reverse("register"), {
-            "username": "newcustomer", "email": self.user.email.upper(),
-            "password1": "A-different-passphrase-39", "password2": "A-different-passphrase-39",
+            "email": self.user.email.upper(),
         })
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(get_user_model().objects.filter(username="newcustomer").exists())
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 0)
         response = self.client.post(reverse("register"), {
-            "username": "newcustomer", "email": "new@example.com",
-            "password1": "A-different-passphrase-39", "password2": "A-different-passphrase-39",
+            "email": "new@example.com",
         })
-        self.assertRedirects(response, reverse("login"))
-        created = get_user_model().objects.get(username="newcustomer")
-        self.assertTrue(created.check_password("A-different-passphrase-39"))
-        self.assertFalse(created.is_staff)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(get_user_model().objects.filter(email="new@example.com").exists())
+        self.assertEqual(len(mail.outbox), 1)
         self.guest_order.refresh_from_db()
         self.assertIsNone(self.guest_order.user_id)
 
