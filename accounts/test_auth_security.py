@@ -1,5 +1,6 @@
 import re
 from datetime import datetime, timedelta
+from smtplib import SMTPException
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
@@ -9,7 +10,7 @@ from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from shop.models import Order
+from shop.models import CartItem, Category, Order, Product
 
 from .models import AuthenticationThrottle, PendingRegistration, RegistrationToken
 from .security import allow_attempt
@@ -203,6 +204,33 @@ class AuthenticationSecurityTests(TestCase):
         self.complete_verification(self.verification_link())
         order.refresh_from_db()
         self.assertIsNone(order.user_id)
+
+    def test_verified_customer_login_transfers_existing_guest_cart(self):
+        category = Category.objects.create(name="Verification cart")
+        product = Product.objects.create(category=category, title="Print", price="12.00", stock=5)
+        self.client.post(reverse("shop:add_to_cart", args=[product.pk]), {"quantity": 2})
+        self.request_verification()
+        self.complete_verification(self.verification_link())
+        response = self.client.post(reverse("login"), {
+            "username": "new@example.test", "password": self.password,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(CartItem.objects.get(cart__user__email="new@example.test").quantity, 2)
+
+    def test_email_failure_is_logged_without_disclosing_account_state(self):
+        with patch("accounts.views.send_mail", side_effect=SMTPException("offline")):
+            with self.assertLogs("accounts.views", level="ERROR"):
+                new = self.request_verification()
+        known = self.request_verification(self.legacy.email)
+        self.assertEqual((new.status_code, new.url), (known.status_code, known.url))
+        self.assertFalse(get_user_model().objects.filter(email="new@example.test").exists())
+
+    @override_settings(AUTH_EMAIL_IP_LIMIT=2, AUTH_CLIENT_IP_HEADER="")
+    def test_untrusted_forwarded_for_cannot_bypass_ip_limit(self):
+        for number in range(3):
+            self.client.post(reverse("register"), {"email": f"client{number}@example.test"},
+                             HTTP_X_FORWARDED_FOR=f"192.0.2.{number + 1}")
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_verification_token_is_not_stored_in_plaintext_or_referred(self):
         self.request_verification()
