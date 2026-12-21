@@ -1,0 +1,127 @@
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from shop.models import Category, Order, OrderItem, Product
+
+
+class CustomerAccountTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(
+            username="customer", email="customer@example.com", password="A-strong-passphrase-47"
+        )
+        cls.other = get_user_model().objects.create_user(
+            username="other", email="other@example.com", password="Another-strong-passphrase-84"
+        )
+        category = Category.objects.create(name="Account artwork")
+        cls.product = Product.objects.create(
+            category=category, title="Current title", price=Decimal("45.00")
+        )
+        cls.order = Order.objects.create(user=cls.user, total_price=Decimal("24.00"))
+        OrderItem.objects.create(
+            order=cls.order, product=cls.product, product_title="Original title",
+            variant_description="Original variant", unit_price=Decimal("12.00"), quantity=2,
+        )
+        cls.other_order = Order.objects.create(user=cls.other, total_price=Decimal("7.00"))
+        cls.guest_order = Order.objects.create(
+            email=cls.user.email, total_price=Decimal("9.00")
+        )
+
+    def test_registration_validates_and_creates_customer_without_claiming_guest_orders(self):
+        response = self.client.post(reverse("register"), {
+            "username": "newcustomer", "email": self.user.email.upper(),
+            "password1": "A-different-passphrase-39", "password2": "A-different-passphrase-39",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(get_user_model().objects.filter(username="newcustomer").exists())
+        response = self.client.post(reverse("register"), {
+            "username": "newcustomer", "email": "new@example.com",
+            "password1": "A-different-passphrase-39", "password2": "A-different-passphrase-39",
+        })
+        self.assertRedirects(response, reverse("login"))
+        created = get_user_model().objects.get(username="newcustomer")
+        self.assertTrue(created.check_password("A-different-passphrase-39"))
+        self.assertFalse(created.is_staff)
+        self.guest_order.refresh_from_db()
+        self.assertIsNone(self.guest_order.user_id)
+
+    def test_registration_rejects_bad_email_and_password(self):
+        response = self.client.post(reverse("register"), {
+            "username": "newcustomer", "email": "not-an-email",
+            "password1": "123", "password2": "different",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Enter a valid email address")
+        self.assertFalse(get_user_model().objects.filter(username="newcustomer").exists())
+
+    def test_authenticated_users_are_redirected_from_login_and_registration(self):
+        self.client.force_login(self.user)
+        for name in ("login", "register"):
+            with self.subTest(name=name):
+                self.assertRedirects(self.client.get(reverse(name)), reverse("dashboard"))
+
+    def test_login_invalid_credentials_and_post_only_logout(self):
+        response = self.client.post(reverse("login"), {
+            "username": self.user.username, "password": "wrong"
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.client.login(username=self.user.username, password="A-strong-passphrase-47")
+        self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
+        self.assertRedirects(self.client.post(reverse("logout")), reverse("login"))
+
+    def test_customer_dashboard_shows_only_owned_orders_and_purchase_snapshots(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, "Original title")
+        self.assertContains(response, "Original variant")
+        self.assertContains(response, "12.00")
+        self.assertNotContains(response, "Current title")
+        self.assertContains(response, f"Order #{self.order.pk}")
+        self.assertNotContains(response, f"Order #{self.other_order.pk}")
+        self.assertNotContains(response, f"Order #{self.guest_order.pk}")
+
+    def test_history_requires_login_and_other_customer_order_is_not_accessible(self):
+        detail = reverse("customer_order_detail", args=[self.other_order.pk])
+        self.assertEqual(self.client.get(detail).status_code, 302)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+        self.assertEqual(self.client.get(reverse("customer_order_detail", args=[self.order.pk])).status_code, 200)
+
+    def test_customer_cannot_reach_staff_management(self):
+        self.client.force_login(self.user)
+        for path in ("/shop/manage/products/", "/shop/manage/categories/", "/shop/manage/orders/",
+                     "/accounts/dashboard/messages/", "/accounts/dashboard/newsletter/"):
+            with self.subTest(path=path):
+                self.assertNotEqual(self.client.get(path).status_code, 200)
+        self.assertNotContains(self.client.get(reverse("dashboard")), "/shop/manage/")
+
+    def test_password_reset_is_private_and_invalidates_used_token(self):
+        response = self.client.post(reverse("password_reset"), {"email": self.user.email})
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        url = next(word for word in mail.outbox[0].body.split() if "/reset/" in word)
+        path = url.split("testserver", 1)[1]
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 302)
+        confirm_path = response.url
+        response = self.client.post(confirm_path, {
+            "new_password1": "A-new-strong-passphrase-58",
+            "new_password2": "A-new-strong-passphrase-58",
+        })
+        self.assertRedirects(response, reverse("password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("A-new-strong-passphrase-58"))
+        self.assertContains(self.client.get(path, follow=True), "invalid")
+        self.client.post(reverse("password_reset"), {"email": "unknown@example.com"})
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_authentication_forms_require_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        for name in ("register", "login", "password_reset"):
+            with self.subTest(name=name):
+                self.assertEqual(client.post(reverse(name), {}).status_code, 403)
