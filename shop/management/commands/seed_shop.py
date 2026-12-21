@@ -174,8 +174,9 @@ class Command(BaseCommand):
             products = json.load(fh)
 
         with transaction.atomic():
-            retired = Product.objects.select_for_update().filter(slug__in=RETIRED_PRODUCT_SLUGS)
-            list(retired.order_by("pk"))
+            retired = Product.objects.filter(slug__in=RETIRED_PRODUCT_SLUGS)
+            # Keep the row lock off the later nullable-join update/delete queries.
+            list(retired.select_for_update().order_by("pk"))
             preserved = retired.filter(
                 Q(orderitem__isnull=False) | Q(stockreservationline__isnull=False)
             ).update(is_active=False)
