@@ -210,6 +210,37 @@ def clear_cart_snapshot(session_id, order, user_id, session=None):
             return
 
         if user_id is None:
+            if snapshot.lines and all(
+                "transfer_user_id" in line and "transfer_item_id" in line
+                for line in snapshot.lines
+            ):
+                records = []
+                for line in snapshot.lines:
+                    if line["transfer_item_id"] is None:
+                        continue
+                    item = CartItem.objects.select_for_update().filter(
+                        pk=line["transfer_item_id"], cart__user_id=line["transfer_user_id"],
+                        product_id=line["product"], variant_id=line["variant"],
+                        variant_selected=line["variant"] is not None,
+                    ).first()
+                    if not item:
+                        continue
+                    if item.removed_quantity < line["removed"]:
+                        logger.warning("Cannot clear an invalid transferred guest cart line")
+                        return
+                    records.append((line, item))
+                for line, item in records:
+                    available = max(0, line["quantity"] - (item.removed_quantity - line["removed"]))
+                    amount = min(item.quantity, available)
+                    if amount == item.quantity:
+                        item.delete()
+                    elif amount:
+                        item.quantity -= amount
+                        item.removed_quantity += amount
+                        item.save(update_fields=["quantity", "removed_quantity"])
+                snapshot.cleared = True
+                snapshot.save(update_fields=["cleared"])
+                return
             if session is None:
                 logger.warning("Cannot clear a guest cart without its browser session")
                 return

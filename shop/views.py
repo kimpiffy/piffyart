@@ -857,6 +857,8 @@ def process_verified_checkout(session_id, checkout, event_type):
             clear_stored_guest_cart(session_id, order, snapshot.guest_session_key)
             snapshot.guest_session_key = None
             snapshot.save(update_fields=["guest_session_key"])
+        elif snapshot.lines and all("transfer_user_id" in line for line in snapshot.lines):
+            clear_cart_snapshot(session_id, order, None)
         transaction.on_commit(lambda: send_order_confirmation(snapshot.pk))
 
     return 200

@@ -1,13 +1,100 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth import get_user_model, views as auth_views
+from django.contrib.sessions.models import Session
+from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 import csv
 
 from pages.models import ContactMessage, NewsletterSubscriber
-from shop.models import Order
+from shop.cart import MAX_ID, MAX_QUANTITY, clear_cart_snapshot, positive_integer
+from shop.models import Cart, CartItem, CheckoutCartSnapshot, Order, Product, ProductVariant
 from .forms import RegistrationForm
+
+
+class CustomerLoginView(auth_views.LoginView):
+    def form_valid(self, form):
+        with transaction.atomic():
+            session_key = self.request.session.session_key
+            session_ids = self.request.session.get("checkout_session_ids", [])
+            if not isinstance(session_ids, list):
+                form.add_error(None, "Your cart could not be transferred. Please contact the studio.")
+                return self.form_invalid(form)
+            snapshots = list(CheckoutCartSnapshot.objects.select_for_update().filter(
+                Q(guest_session_key=session_key) | Q(stripe_session_id__in=session_ids),
+                user__isnull=True, cleared=False,
+            ).order_by("pk")) if session_key else []
+            if any(
+                not isinstance(snapshot.lines, list)
+                or any(not isinstance(line, dict) for line in snapshot.lines)
+                for snapshot in snapshots
+            ):
+                form.add_error(None, "Your checkout needs review. Please contact the studio.")
+                return self.form_invalid(form)
+            if session_key:
+                session = Session.objects.select_for_update().filter(session_key=session_key).first()
+                if session is None:
+                    form.add_error(None, "Your session expired. Please try again.")
+                    return self.form_invalid(form)
+                self.request.session.clear()
+                self.request.session.update(session.get_decoded())
+            guest_cart = self.request.session.get("cart", {})
+            if not isinstance(guest_cart, dict):
+                form.add_error(None, "Your cart is invalid. Please contact the studio before logging in.")
+                return self.form_invalid(form)
+            entries = []
+            for key, data in guest_cart.items():
+                parts = key.split("-") if isinstance(key, str) else []
+                product_id = positive_integer(parts[0], MAX_ID) if parts else None
+                variant_id = positive_integer(parts[1], MAX_ID) if len(parts) == 2 else None
+                quantity = positive_integer(data.get("quantity"), MAX_QUANTITY) if isinstance(data, dict) else None
+                removed = data.get("removed", 0) if isinstance(data, dict) else None
+                if (
+                    len(parts) not in (1, 2) or not product_id or parts[0] != str(product_id)
+                    or (len(parts) == 2 and (not variant_id or parts[1] != str(variant_id)))
+                    or not quantity or type(removed) is not int or removed < 0
+                    or removed > 9223372036854775807
+                ):
+                    form.add_error(None, "Your cart is invalid. Please contact the studio before logging in.")
+                    return self.form_invalid(form)
+                product = Product.objects.filter(pk=product_id).first()
+                variant = ProductVariant.objects.filter(pk=variant_id, product_id=product_id).first() if variant_id else None
+                if not product:
+                    form.add_error(None, "Please remove unavailable items from your cart before logging in.")
+                    return self.form_invalid(form)
+                entries.append((key, data, product, variant, bool(variant_id), quantity, removed))
+            user = get_user_model().objects.select_for_update().get(pk=form.get_user().pk)
+            cart = Cart.objects.filter(user=user).first()
+            if entries and cart is None:
+                cart = Cart.objects.create(user=user)
+            transferred = {}
+            for key, data, product, variant, selected, quantity, removed in entries:
+                item = CartItem.objects.create(
+                    cart=cart, product=product, variant=variant, variant_selected=selected,
+                    quantity=quantity, removed_quantity=removed,
+                )
+                transferred[key] = (data, item)
+            for snapshot in snapshots:
+                for line in snapshot.lines:
+                    match = transferred.get(line.get("id"))
+                    item = match[1] if (
+                        match and match[0].get("token") == line.get("token")
+                        and isinstance(line.get("token"), str) and line["token"]
+                        and match[1].product_id == line.get("product")
+                        and match[1].variant_id == line.get("variant")
+                    ) else None
+                    line["transfer_item_id"] = item.pk if item else None
+                    line["transfer_user_id"] = user.pk
+                snapshot.guest_session_key = None
+                snapshot.save(update_fields=["lines", "guest_session_key"])
+                if snapshot.order_id:
+                    clear_cart_snapshot(snapshot.stripe_session_id, snapshot.order, None)
+            self.request.session.pop("cart", None)
+            return super().form_valid(form)
 
 
 def staff_required(view_func):
@@ -18,6 +105,7 @@ def staff_required(view_func):
     return user_passes_test(lambda u: u.is_authenticated and u.is_staff)(view_func)
 
 
+@never_cache
 @login_required
 def dashboard(request):
     if request.user.is_staff:
@@ -37,6 +125,7 @@ def register(request):
     return render(request, "registration/register.html", {"form": form})
 
 
+@never_cache
 @login_required
 def customer_order_detail(request, pk):
     order = get_object_or_404(
