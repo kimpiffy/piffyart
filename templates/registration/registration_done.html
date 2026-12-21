@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Check your email | Kim Piffy{% endblock %}
+{% block content %}
+<section class="account-shell">
+  <h1>Check your email</h1>
+  <p>If this email can be registered, a verification link has been sent. Please also check your spam folder.</p>
+  <p>Links expire after one hour. <a href="{% url 'register' %}">Request another link</a> if needed.</p>
+  <p><a href="{% url 'login' %}">Log in</a> or <a href="{% url 'shop:shop_index' %}">continue shopping as a guest</a>.</p>
+</section>
+{% endblock %}

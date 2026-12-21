@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Please try again later | Kim Piffy{% endblock %}
+{% block content %}
+<section class="account-shell">
+  <h1>Please try again later</h1>
+  <p>Too many attempts. Please wait a few minutes and try again.</p>
+  <p><a href="{% url 'shop:shop_index' %}">Continue shopping</a> — guest checkout is available.</p>
+</section>
+{% endblock %}

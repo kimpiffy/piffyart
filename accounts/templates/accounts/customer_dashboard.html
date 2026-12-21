@@ -3,7 +3,7 @@
 {% block content %}
 <section class="account-shell account-shell--wide">
   <h1>Your account</h1>
-  <p>Signed in as {{ user.username }} ({{ user.email }}).</p>
+  <p>Signed in as {{ user.email|default:user.username }}.</p>
   <p><a href="{% url 'shop:shop_index' %}">Continue shopping</a></p>
   <form method="post" action="{% url 'logout' %}" class="account-form">{% csrf_token %}<button type="submit">Log out</button></form>
   <h2>Order history</h2>

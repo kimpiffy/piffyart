@@ -1,0 +1,58 @@
+import hashlib
+import ipaddress
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+from django.utils.crypto import salted_hmac
+
+from .models import AuthenticationThrottle
+
+
+def email_key(email):
+    return hashlib.sha256(email.strip().casefold().encode("utf-8")).hexdigest()
+
+
+def token_hash(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def client_address(request):
+    header = settings.AUTH_CLIENT_IP_HEADER
+    address = request.META.get(header if header else "REMOTE_ADDR", "")
+    try:
+        return str(ipaddress.ip_address(address))
+    except ValueError:
+        return "unknown"
+
+
+def throttle_key(scope, value):
+    return salted_hmac("accounts.authentication-throttle", f"{scope}:{value}").hexdigest()
+
+
+def allow_attempt(scope, value, limit):
+    now = timezone.now()
+    key = throttle_key(scope, value)
+    with transaction.atomic():
+        bucket, _ = AuthenticationThrottle.objects.select_for_update().get_or_create(
+            key=key, defaults={"expires_at": now + timedelta(seconds=settings.AUTH_RATE_LIMIT_SECONDS)}
+        )
+        if bucket.expires_at <= now:
+            bucket.count = 0
+            bucket.expires_at = now + timedelta(seconds=settings.AUTH_RATE_LIMIT_SECONDS)
+        if bucket.count >= limit:
+            return False
+        bucket.count += 1
+        bucket.save(update_fields=["count", "expires_at"])
+        return True
+
+
+def allow_email_request(request, scope, email):
+    client_allowed = allow_attempt(
+        f"{scope}-ip", client_address(request), settings.AUTH_EMAIL_IP_LIMIT
+    )
+    target_allowed = allow_attempt(
+        f"{scope}-email", email_key(email), settings.AUTH_EMAIL_REQUEST_LIMIT
+    )
+    return client_allowed and target_allowed

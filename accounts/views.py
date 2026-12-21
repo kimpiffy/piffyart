@@ -1,20 +1,35 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model, views as auth_views
+from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.sessions.models import Session
+from django.conf import settings
+from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import render, get_object_or_404, redirect
+from django.shortcuts import render, get_object_or_404, redirect, resolve_url
 from django.http import HttpResponse, HttpResponseForbidden
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 import csv
 from functools import wraps
+import logging
+import secrets
+from datetime import timedelta
+from smtplib import SMTPException
+from urllib.parse import urlsplit
 
 from pages.models import ContactMessage, NewsletterSubscriber
 from shop.cart import MAX_ID, MAX_QUANTITY, clear_cart_snapshot, positive_integer
 from shop.models import Cart, CartItem, CheckoutCartSnapshot, Order, Product, ProductVariant
 from .forms import RegistrationForm
+from .models import PendingRegistration, RegistrationToken, VerifiedCustomerEmail
+from .security import allow_email_request, email_key, token_hash
+
+
+logger = logging.getLogger(__name__)
+REGISTRATION_SESSION_KEY = "_registration_token_hash"
 
 
 class CustomerLoginView(auth_views.LoginView):
@@ -117,15 +132,111 @@ def dashboard(request):
     return render(request, "accounts/customer_dashboard.html", {"orders": orders})
 
 
+@never_cache
 def register(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
     form = RegistrationForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Your account has been created. Please log in.")
-        return redirect("login")
+        email = form.cleaned_data["email"].strip()
+        if allow_email_request(request, "registration", email):
+            send_registration_email(email)
+        return redirect("registration_done")
     return render(request, "registration/register.html", {"form": form})
+
+
+def send_registration_email(email):
+    key = email_key(email)
+    if get_user_model().objects.filter(email__iexact=email).exists():
+        return
+    with transaction.atomic():
+        pending, _ = PendingRegistration.objects.select_for_update().get_or_create(
+            email_key=key, defaults={"email": email}
+        )
+        if get_user_model().objects.filter(email__iexact=email).exists():
+            return
+        token = secrets.token_urlsafe(32)
+        RegistrationToken.objects.create(
+            pending=pending, token_hash=token_hash(token),
+            expires_at=timezone.now() + timedelta(seconds=settings.AUTH_VERIFICATION_TIMEOUT),
+        )
+    link = settings.AUTH_EMAIL_BASE_URL + resolve_url("verify_email", token=token)
+    try:
+        send_mail(
+            "Verify your Piffy Studio email",
+            f"Use this link to verify your email and choose a password:\n{link}\n"
+            "If you did not request an account, you can ignore this email.",
+            settings.DEFAULT_FROM_EMAIL, [pending.email],
+        )
+    except (OSError, SMTPException):
+        logger.exception("Could not send a registration verification email.")
+
+
+@never_cache
+def registration_done(request):
+    return render(request, "registration/registration_done.html")
+
+
+@never_cache
+def verify_email(request, token):
+    digest = token_hash(token) if len(token) <= 128 else ""
+    valid = RegistrationToken.objects.filter(token_hash=digest, expires_at__gt=timezone.now()).exists()
+    request.session.pop(REGISTRATION_SESSION_KEY, None)
+    if not valid:
+        return render(request, "registration/verify_email.html", {"validlink": False})
+    request.session[REGISTRATION_SESSION_KEY] = digest
+    return redirect("verify_email_confirm")
+
+
+@sensitive_post_parameters()
+@never_cache
+def verify_email_confirm(request):
+    digest = request.session.get(REGISTRATION_SESSION_KEY, "")
+    token = RegistrationToken.objects.select_related("pending").filter(
+        token_hash=digest, expires_at__gt=timezone.now()
+    ).first()
+    if token is None:
+        return render(request, "registration/verify_email.html", {"validlink": False})
+
+    user = get_user_model()(email=token.pending.email, username=f"customer_{secrets.token_hex(16)}")
+    form = SetPasswordForm(user, request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            pending = PendingRegistration.objects.select_for_update().filter(pk=token.pending_id).first()
+            if (
+                pending is None
+                or not RegistrationToken.objects.filter(
+                    pending=pending, token_hash=digest, expires_at__gt=timezone.now()
+                ).exists()
+                or get_user_model().objects.filter(email__iexact=token.pending.email).exists()
+            ):
+                return render(request, "registration/verify_email.html", {"validlink": False})
+            form.save()
+            VerifiedCustomerEmail.objects.create(user=user, email_key=pending.email_key)
+            pending.delete()
+        request.session.pop(REGISTRATION_SESSION_KEY, None)
+        messages.success(request, "Your email is verified and your account is ready. Please log in.")
+        return redirect("login")
+    return render(request, "registration/verify_email.html", {"validlink": True, "form": form})
+
+
+class CustomerPasswordResetView(auth_views.PasswordResetView):
+    def form_valid(self, form):
+        email = form.cleaned_data["email"].strip()
+        if allow_email_request(self.request, "reset", email):
+            origin = urlsplit(settings.AUTH_EMAIL_BASE_URL)
+            form.save(
+                use_https=origin.scheme == "https",
+                domain_override=origin.netloc,
+                token_generator=self.token_generator,
+                from_email=self.from_email,
+                email_template_name=self.email_template_name,
+                subject_template_name=self.subject_template_name,
+                request=self.request,
+                html_email_template_name=self.html_email_template_name,
+                extra_email_context=self.extra_email_context,
+            )
+        return redirect(self.get_success_url())
 
 
 @never_cache

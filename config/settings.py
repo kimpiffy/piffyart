@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+from urllib.parse import urlsplit
 
 import dj_database_url
 from dotenv import load_dotenv
@@ -114,6 +115,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.middleware.AuthenticationThrottleMiddleware",
     "shop.middleware.GuestCartReconciliationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -210,6 +212,33 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LOGIN_REDIRECT_URL = "/accounts/dashboard/"
 LOGOUT_REDIRECT_URL = "/accounts/login/"
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "accounts.backends.CustomerEmailBackend",
+]
+
+AUTH_LOGIN_ATTEMPT_LIMIT = 5
+AUTH_LOGIN_IP_LIMIT = 60
+AUTH_EMAIL_REQUEST_LIMIT = 3
+AUTH_EMAIL_IP_LIMIT = 30
+AUTH_VERIFY_IP_LIMIT = 60
+AUTH_RATE_LIMIT_SECONDS = 900
+AUTH_VERIFICATION_TIMEOUT = 3600
+# Set only when an authenticated proxy overwrites this single-address header.
+AUTH_CLIENT_IP_HEADER = os.getenv("AUTH_CLIENT_IP_HEADER", "").strip()
+AUTH_EMAIL_BASE_URL = os.getenv("AUTH_EMAIL_BASE_URL", SEO_CANONICAL_BASE_URL).strip().rstrip("/")
+_auth_email_url = urlsplit(AUTH_EMAIL_BASE_URL)
+if (
+    _auth_email_url.scheme not in ("http", "https")
+    or (not DEBUG and _auth_email_url.scheme != "https")
+    or not _auth_email_url.hostname
+    or _auth_email_url.username is not None
+    or _auth_email_url.password is not None
+    or _auth_email_url.path
+    or _auth_email_url.query
+    or _auth_email_url.fragment
+):
+    raise ImproperlyConfigured("AUTH_EMAIL_BASE_URL must be an absolute HTTPS origin in production.")
 
 # -------------------------------
 # INTERNATIONALIZATION

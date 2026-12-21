@@ -1,6 +1,5 @@
 from django import forms
-from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm
 
 
 class LoginForm(AuthenticationForm):
@@ -12,7 +11,7 @@ class LoginForm(AuthenticationForm):
                 "autocorrect": "off",
                 "spellcheck": "false",
                 "class": "form-control",
-                "placeholder": "Username",
+                "placeholder": "Username or email",
             }
         )
     )
@@ -27,16 +26,12 @@ class LoginForm(AuthenticationForm):
         )
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].label = "Username or email"
+        self.fields["username"].max_length = 254
+        self.fields["username"].widget.attrs["maxlength"] = 254
 
-class RegistrationForm(UserCreationForm):
-    email = forms.EmailField(required=True)
 
-    class Meta(UserCreationForm.Meta):
-        model = get_user_model()
-        fields = ("username", "email")
-
-    def clean_email(self):
-        email = self.cleaned_data["email"].strip()
-        if get_user_model().objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError("An account already uses this email address.")
-        return email
+class RegistrationForm(forms.Form):
+    email = forms.EmailField(max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "email"}))

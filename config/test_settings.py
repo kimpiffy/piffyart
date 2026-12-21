@@ -32,6 +32,7 @@ os.environ.pop("RENDER", None)
 
 DEBUG = True
 SECRET_KEY = "test-only-not-for-production"
+AUTH_EMAIL_BASE_URL = "http://testserver"
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 SECURE_SSL_REDIRECT = False
 SESSION_COOKIE_SECURE = False
