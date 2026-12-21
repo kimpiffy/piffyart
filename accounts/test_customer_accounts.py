@@ -92,6 +92,20 @@ class CustomerAccountTests(TestCase):
         self.assertEqual(self.client.get(detail).status_code, 404)
         self.assertEqual(self.client.get(reverse("customer_order_detail", args=[self.order.pk])).status_code, 200)
 
+    def test_customer_pages_are_not_cacheable(self):
+        self.client.force_login(self.user)
+        for url in (reverse("dashboard"), reverse("customer_order_detail", args=[self.order.pk])):
+            with self.subTest(url=url):
+                self.assertIn("no-store", self.client.get(url)["Cache-Control"])
+
+    def test_legacy_missing_sale_details_are_not_replaced_by_current_catalogue(self):
+        OrderItem.objects.create(order=self.order, product=self.product, quantity=1)
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("customer_order_detail", args=[self.order.pk]))
+        self.assertContains(response, "Historical product details unavailable")
+        self.assertContains(response, "price unavailable")
+        self.assertNotContains(response, "Current title")
+
     def test_customer_cannot_reach_staff_management(self):
         self.client.force_login(self.user)
         for path in ("/shop/manage/products/", "/shop/manage/categories/", "/shop/manage/orders/",

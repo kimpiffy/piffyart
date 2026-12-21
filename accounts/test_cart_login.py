@@ -90,3 +90,22 @@ class CartLoginTests(TestCase):
         })
         self.assertEqual(self.finish_checkout(snapshot), 200)
         self.assertEqual(sum(self.quantities()), 1)
+
+    def test_guest_checkout_can_settle_after_logout(self):
+        self.add_guest(2)
+        snapshot = self.start_guest_checkout()
+        self.add_guest(1)
+        self.login()
+        self.client.post(reverse("logout"))
+        self.assertEqual(self.finish_checkout(snapshot), 200)
+        self.assertEqual(sum(self.quantities()), 1)
+
+    def test_invalid_guest_data_does_not_discard_cart_or_log_customer_in(self):
+        session = self.client.session
+        session["cart"] = {"invalid": {"quantity": 2}}
+        session.save()
+        response = self.login()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Your cart is invalid")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertEqual(self.client.session["cart"], {"invalid": {"quantity": 2}})
