@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.pk }} | Kim Piffy{% endblock %}
+{% block content %}
+<section class="account-shell account-shell--wide">
+  <h1>Order #{{ order.pk }}</h1>
+  <p>{{ order.created_at|date:"j M Y" }} · {{ order.get_status_display }} · £{{ order.total_price }}</p>
+  {% include "accounts/order_items.html" %}
+  <h2>Delivery details</h2>
+  <p>{{ order.shipping_name|default:"Not available" }}<br>
+    {{ order.shipping_address1|default:"" }}<br>
+    {% if order.shipping_address2 %}{{ order.shipping_address2 }}<br>{% endif %}
+    {{ order.shipping_city|default:"" }} {{ order.shipping_postcode|default:"" }} {{ order.shipping_country|default:"" }}</p>
+  <p><a href="{% url 'dashboard' %}">Back to your account</a></p>
+</section>
+{% endblock %}

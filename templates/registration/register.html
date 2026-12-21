@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Create an account | Kim Piffy{% endblock %}
+{% block content %}
+<section class="account-shell">
+  <h1>Create an account</h1>
+  <form method="post" class="account-form">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Create account</button>
+  </form>
+  <p>Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+  <p><a href="{% url 'shop:shop_index' %}">Continue shopping</a> — guest checkout is available.</p>
+</section>
+{% endblock %}

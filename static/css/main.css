@@ -2,6 +2,35 @@
    FONTS
 ------------------------------------ */
 
+.account-shell {
+  width: min(100% - 2rem, 36rem);
+  margin: 7rem auto 4rem;
+  color: #f4f1e6;
+  overflow-wrap: anywhere;
+}
+.account-shell--wide { width: min(100% - 2rem, 56rem); }
+.account-shell a { color: #e0ff9a; }
+.account-shell h1, .account-shell h2 { font-family: "picnic", sans-serif; }
+.account-form input {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  padding: .6rem;
+  color: #031624;
+}
+.account-form button {
+  background: #e0ff9a;
+  color: #031624;
+  border: 0;
+  border-radius: .4rem;
+  padding: .7rem 1.2rem;
+  font-weight: bold;
+}
+.account-shell :focus-visible { outline: 3px solid #ff4bb3; outline-offset: 3px; }
+.account-form .helptext { display: block; }
+.account-form .errorlist { color: #ff9acf; }
+.account-order { border-top: 1px solid #7B6CF6; padding: 1rem 0; }
+
 /* Body / menu font */
 
 @font-face {

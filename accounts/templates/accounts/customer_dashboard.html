@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Your account | Kim Piffy{% endblock %}
+{% block content %}
+<section class="account-shell account-shell--wide">
+  <h1>Your account</h1>
+  <p>Signed in as {{ user.username }} ({{ user.email }}).</p>
+  <p><a href="{% url 'shop:shop_index' %}">Continue shopping</a></p>
+  <form method="post" action="{% url 'logout' %}" class="account-form">{% csrf_token %}<button type="submit">Log out</button></form>
+  <h2>Order history</h2>
+  {% for order in orders %}
+    <article class="account-order">
+      <h3><a href="{% url 'customer_order_detail' order.pk %}">Order #{{ order.pk }}</a></h3>
+      <p>{{ order.created_at|date:"j M Y" }} · {{ order.get_status_display }} · £{{ order.total_price }}</p>
+      {% include "accounts/order_items.html" %}
+    </article>
+  {% empty %}
+    <p>You have no orders yet. Guest orders are not automatically linked to an account.</p>
+  {% endfor %}
+</section>
+{% endblock %}

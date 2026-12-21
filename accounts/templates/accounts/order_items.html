@@ -1,0 +1,5 @@
+<ul>
+  {% for item in order.items.all %}
+  <li>{{ item.product_title|default:"Historical product details unavailable" }}{% if item.variant_description %} — {{ item.variant_description }}{% endif %}: {{ item.quantity }} × {% if item.unit_price is not None %}£{{ item.unit_price }}{% else %}price unavailable{% endif %}</li>
+  {% empty %}<li>Item details unavailable.</li>{% endfor %}
+</ul>

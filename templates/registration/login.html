@@ -1,27 +1,16 @@
-{% extends "dashboard_base.html" %}
-{% load static %}
-
+{% extends "base.html" %}
+{% block title %}Log in | Kim Piffy{% endblock %}
 {% block content %}
-
-<div class="d-flex justify-content-center align-items-center" style="min-height: 70vh;">
-    <div class="card p-4 shadow-sm" style="max-width: 420px; width: 100%; text-align: center; background: white; border-radius: 12px;">
-
-        <!-- LOGO -->
-        <img src="{% static 'img/logo.png' %}" 
-             alt="Logo"
-             class="mb-4 img-fluid mx-auto d-block"
-             style="width:300px; height:auto;">
-
-        <h2 class="mb-3" style="color: var(--accent);">Login</h2>
-
-        <form method="post" class="text-center">
-            {% csrf_token %}
-            {{ form.as_p }}
-
-            <button type="submit" class="btn-accent mt-3">Log In</button>
-        </form>
-
-    </div>
-</div>
-
+<section class="account-shell">
+  <h1>Log in</h1>
+  {% include "components/messages.html" %}
+  <form method="post" class="account-form">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Log in</button>
+  </form>
+  <p><a href="{% url 'password_reset' %}">Forgot your password?</a></p>
+  <p>New here? <a href="{% url 'register' %}">Create an account</a></p>
+  <p><a href="{% url 'shop:shop_index' %}">Continue shopping</a> — guest checkout is available.</p>
+</section>
 {% endblock %}
