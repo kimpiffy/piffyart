@@ -26,7 +26,7 @@ from django.urls import reverse
 from PIL import Image
 
 from shop.management.commands.seed_shop import Command as SeedShopCommand
-from shop.models import Cart, CartItem, Category, CheckoutCartSnapshot, Order, OrderItem, Product, ProductImage, ProductVariant
+from shop.models import Cart, CartItem, Category, CheckoutCartSnapshot, Order, OrderItem, Product, ProductImage, ProductVariant, StockReservationLine
 
 
 class StaffAccessTests(TestCase):
@@ -54,6 +54,54 @@ class StaffAccessTests(TestCase):
 
 
 class SeedShopCommandTests(TestCase):
+    def test_seed_preserves_mixed_order_and_reservation_references(self):
+        category = Category.objects.get(slug="postcards")
+        products = {}
+        for slug in ("division", "communion", "antagony", "mudra-mandala-square-postcard"):
+            products[slug], _ = Product.objects.update_or_create(
+                slug=slug,
+                defaults={"title": slug, "category": category, "price": "9.00", "is_active": True},
+            )
+        order = Order.objects.create(total_price="21.00", email="guest@example.test")
+        first = OrderItem.objects.create(
+            order=order, product=products["division"], product_title="Historic title",
+            variant_description="Historic edition", unit_price="7.00", quantity=2,
+        )
+        second = OrderItem.objects.create(
+            order=order, product=products["antagony"], product_title="Other title",
+            unit_price="7.00", quantity=1,
+        )
+        OrderItem.objects.create(
+            order=order, product=products["division"], product_title="Second line",
+            unit_price="0.00", quantity=1,
+        )
+        snapshot = CheckoutCartSnapshot.objects.create(
+            stripe_session_id="cs_seed_mixed", lines=[], reservation_status="open"
+        )
+        for slug in ("communion", "antagony"):
+            StockReservationLine.objects.create(
+                snapshot=snapshot, product=products[slug], quantity=1,
+            )
+
+        with patch.dict(os.environ, {"RENDER": "1"}):
+            for _ in range(2):
+                output = io.StringIO()
+                call_command("seed_shop", stdout=output)
+                self.assertIn("Preserved 3 retired products", output.getvalue())
+                for slug in ("division", "communion", "antagony"):
+                    products[slug].refresh_from_db()
+                    self.assertFalse(products[slug].is_active)
+                self.assertFalse(Product.objects.filter(pk=products["mudra-mandala-square-postcard"].pk).exists())
+                first.refresh_from_db()
+                second.refresh_from_db()
+                self.assertEqual(
+                    (first.order_id, first.product_id, first.product_title,
+                     first.variant_description, str(first.unit_price), first.quantity),
+                    (order.pk, products["division"].pk, "Historic title", "Historic edition", "7.00", 2),
+                )
+                self.assertEqual((second.product_id, second.product_title), (products["antagony"].pk, "Other title"))
+                self.assertEqual(snapshot.stock_lines.count(), 2)
+
     def test_seed_does_not_restore_sold_or_reserved_stock(self):
         product = Product.objects.get(slug="try-and-stop-me-t-shirt")
         product.stock = 0
@@ -400,6 +448,73 @@ assert (item.order_id, item.product_id, item.quantity) == (order.pk, product.pk,
         )
         self.assertEqual(management_response.status_code, 200)
         self.assertContains(management_response, "Products")
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class PostgreSQLSeedConcurrencyTests(TransactionTestCase):
+    def test_seed_waits_for_reservation_and_preserves_retired_product(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from queue import Queue
+        from threading import Event
+        from time import monotonic, sleep
+
+        from django.db import close_old_connections
+
+        category, _ = Category.objects.get_or_create(name="Seed concurrency", defaults={"slug": "seed-concurrency"})
+        product, _ = Product.objects.update_or_create(
+            slug="division", defaults={"title": "Reserved print", "category": category, "price": "10.00"}
+        )
+        snapshot = CheckoutCartSnapshot.objects.create(
+            stripe_session_id="cs_seed_concurrency", lines=[], reservation_status="open",
+        )
+        reserved, release = Event(), Event()
+        pids = Queue()
+
+        def reserve():
+            close_old_connections()
+            try:
+                with transaction.atomic():
+                    Product.objects.select_for_update().get(pk=product.pk)
+                    StockReservationLine.objects.create(snapshot_id=snapshot.pk, product_id=product.pk, quantity=1)
+                    reserved.set()
+                    if not release.wait(10):
+                        raise TimeoutError("Timed out waiting to release reservation")
+            finally:
+                close_old_connections()
+
+        def seed():
+            close_old_connections()
+            try:
+                connection.ensure_connection()
+                pids.put(connection.connection.info.backend_pid)
+                call_command("seed_shop", stdout=io.StringIO())
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            reservation = pool.submit(reserve)
+            self.assertTrue(reserved.wait(10))
+            seeding = pool.submit(seed)
+            waiting_pid = pids.get(timeout=10)
+            try:
+                deadline = monotonic() + 8
+                blocked = False
+                while monotonic() < deadline:
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT pg_blocking_pids(%s)", [waiting_pid])
+                        blocked = bool(cursor.fetchone()[0])
+                    if blocked:
+                        break
+                    sleep(0.05)
+                self.assertTrue(blocked, "Expected seeding to wait for the product lock")
+            finally:
+                release.set()
+            reservation.result(timeout=10)
+            seeding.result(timeout=20)
+
+        product.refresh_from_db()
+        self.assertFalse(product.is_active)
+        self.assertTrue(StockReservationLine.objects.filter(snapshot=snapshot, product=product).exists())
 
 
 class MigrationMediaRegressionTests(TestCase):
