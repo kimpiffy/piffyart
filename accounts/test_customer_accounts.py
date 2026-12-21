@@ -58,6 +58,11 @@ class CustomerAccountTests(TestCase):
         self.assertContains(response, "Enter a valid email address")
         self.assertFalse(get_user_model().objects.filter(username="newcustomer").exists())
 
+    def test_empty_registration_shows_required_field_errors(self):
+        response = self.client.post(reverse("register"), {})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "This field is required")
+
     def test_authenticated_users_are_redirected_from_login_and_registration(self):
         self.client.force_login(self.user)
         for name in ("login", "register"):
