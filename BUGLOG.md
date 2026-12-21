@@ -8,9 +8,10 @@
 | Logging in left the guest cart in the session instead of combining it with the customer cart; a pending guest payment also needed to clear only its purchased transferred quantities. | Red tests `ea31927` produced two failures and one error. `5d5b21a` transfers lines and retains guest order ownership; PostgreSQL test `e54ed3c` passed with each transaction acquiring the checkout lock first. |
 | Account and order pages lacked no-store cache headers. | `da063fe` recorded two missing-header errors; `5d5b21a` adds no-cache headers. |
 | Authenticated customers requesting staff contact-management pages were redirected through login and could encounter a redirect loop. | `b3445b3` recorded two failed permission checks; `81371f1` returns 403 to authenticated non-staff users. |
-| **Open, unrelated:** the existing `seed_shop` command fails on PostgreSQL with `FOR UPDATE cannot be applied to the nullable side of an outer join`. | The full 203-test PostgreSQL run reported 13 seed/media errors at `shop/management/commands/seed_shop.py:181`. The command was not changed in this task; the focused 128-test account/checkout PostgreSQL suite passed. |
+| An empty registration submission showed no required-field errors. | Test `fa0e332` failed before `a390662` bound empty POST data to the form. |
+| **Open, unrelated:** the existing `seed_shop` command fails on PostgreSQL with `FOR UPDATE cannot be applied to the nullable side of an outer join`. | The full 203-test PostgreSQL run reported 13 seed/media errors at `shop/management/commands/seed_shop.py:181`. The command was not changed in this task; the focused 129-test account/checkout PostgreSQL suite passed. |
 
-Final isolated SQLite: 202 passed, three PostgreSQL-only skips; statement 81.8%, branch 75.4%, combined 79.9%. Desktop/mobile headless browser checks passed with external services blocked. See [TESTING.md](TESTING.md#task-011-customer-accounts) for the full evidence and limitations.
+Final isolated SQLite: 203 passed, three PostgreSQL-only skips; statement 81.8%, branch 75.4%, combined 79.9%. Desktop/mobile headless browser checks passed with external services blocked. See [TESTING.md](TESTING.md#task-011-customer-accounts) for the full evidence and limitations.
 
 ## About this record
 
