@@ -570,6 +570,18 @@ The local release fixture used a fresh SQLite database, loopback-only Django ser
 
 These are real Stripe **sandbox** results, not a live payment or Render deployment test. The listener is not the deployed webhook, and the fixture does not establish PostgreSQL concurrency behavior, asynchronous-payment or expiry handling, Resend delivery, or production configuration. The operator reported no pending payments in either account's transaction list; Checkout Session and existing-order matching remain unverified and must be reviewed before cutover. No production service was modified, and nothing was pushed or deployed.
 
+### 2026-12-21: isolated Resend integration
+
+The existing synthetic SQLite fixture used a private HTTPS forwarding endpoint and a recipient guard restricted to the operator-approved test inbox. One registration message was accepted by Resend SMTP and received by the operator. Following its link initially encountered a CSRF origin error; after adjusting the isolated fixture's forwarding configuration, the same link completed verification and account creation. A subsequent stale-CSRF login error was resolved by reloading the login form, and the operator confirmed successful login. The fixture database contained one verified account and no pending registration. No registration email was resent.
+
+One password-reset message was accepted by SMTP, but its receipt, link use and reset completion were not confirmed before interruption. A later account login invalidated that reset link. On resumption, one fresh reset request redirected successfully and SMTP accepted one message. The operator confirmed receiving it, following the link, changing the test password and logging in successfully. The Stripe sandbox order above was created with SMTP blocked; its failed email is not evidence of Resend order-confirmation delivery. A new sandbox order-confirmation email test was outstanding at this point; see the later result below.
+
+### 2026-12-27: isolated sandbox order confirmation
+
+The existing synthetic SQLite fixture and private Stripe listener were restored. Read-only Stripe checks confirmed that the fixture's test key and CLI used the same sandbox and that the sandbox had no configured webhook endpoints. The fixture used a private forwarded port and restricted outgoing email to the operator-approved inbox. An initial cart request failed CSRF origin checking because the browser submitted from a localhost preview; a temporary fixture-only trusted-origin setting allowed that preview while keeping CSRF protection enabled.
+
+The operator completed one new sandbox checkout for one synthetic £1.00 item. The `checkout.session.completed` event reached the local listener and received HTTP 200. The fixture recorded a paid £1.00 order, paid reservation and cleared cart. Resend SMTP accepted one confirmation for the approved inbox, and the fixture recorded the email as sent. The operator confirmed receiving it and that its order details were correct. Provider delivery-event records were not independently checked. No live payment or production service was used.
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
