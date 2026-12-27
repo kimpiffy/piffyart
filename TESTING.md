@@ -582,6 +582,16 @@ The existing synthetic SQLite fixture and private Stripe listener were restored.
 
 The operator completed one new sandbox checkout for one synthetic £1.00 item. The `checkout.session.completed` event reached the local listener and received HTTP 200. The fixture recorded a paid £1.00 order, paid reservation and cleared cart. Resend SMTP accepted one confirmation for the approved inbox, and the fixture recorded the email as sent. The operator confirmed receiving it and that its order details were correct. Provider delivery-event records were not independently checked. No live payment or production service was used.
 
+### 2026-12-27: read-only legacy payment review
+
+The retained backup matched the checksum recorded above and was restored into a disposable PostgreSQL instance without network access. The backup directory was labelled 21 December 2026 10:32 UTC; it is not evidence of changes after that snapshot. The restored pre-migration database contained four paid orders totalling £17.50. All four had distinct live-mode Checkout Session IDs and distinct payment-intent IDs; neither identifier was missing or duplicated among those orders.
+
+The operator compared the four live payments privately with the restored orders and confirmed matching payment-intent IDs, Checkout Session IDs and payment details, with no reported mismatches, refunds or disputes. The operator's checkout dashboard view showed four succeeded and two expired sessions, no open sessions, and no complete sessions with another status. The operator also reported no pending or processing transactions. The checkout view's coverage of every possible live integration or session was not independently established, and the screenshot's expired status alone does not establish payment status.
+
+Read-only sandbox API listing found five historical succeeded payment intents before the backup's labelled time; each matched exactly one complete, paid sandbox Checkout Session by payment-intent ID, amount and currency. None of those five payment intents or sessions matched an order in the restored backup. Their test-mode identifiers differ from the four live-mode order identifiers, and the operator identified the payments as historical test purchases; do not create production orders for them. The sandbox also had two later succeeded integration-test payments, five expired unpaid sessions and no open or complete-unpaid sessions or processing payment intents at the time of review.
+
+The reviewer did not directly query the live Stripe API or access the production database or configuration; live dashboard checks were performed by the operator. No event was replayed, and no order, refund or reconciliation was created. Before cutover, recheck live sessions and payments using a complete all-status view and compare any activity after the backup with a current approved read-only copy. Investigate any unmatched paid, processing, duplicate or uncertain record individually before taking separately approved action. The prior staging, actual Render deployment and production-configuration checks remain unverified; this review alone does not establish deployment readiness.
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
