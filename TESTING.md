@@ -592,6 +592,39 @@ Read-only sandbox API listing found five historical succeeded payment intents be
 
 The reviewer did not directly query the live Stripe API or access the production database or configuration; live dashboard checks were performed by the operator. No event was replayed, and no order, refund or reconciliation was created. Before cutover, recheck live sessions and payments using a complete all-status view and compare any activity after the backup with a current approved read-only copy. Investigate any unmatched paid, processing, duplicate or uncertain record individually before taking separately approved action. The prior staging, actual Render deployment and production-configuration checks remain unverified; this review alone does not establish deployment readiness.
 
+### 2026-12-27: deployment readiness review
+
+The operator reported no live Stripe transactions since 21 December and no open sessions in the dashboard checkout view; that view's coverage of all integrations remains unverified. A fresh Render export labelled 27 December 10:25 UTC passed gzip verification and restored successfully alongside the earlier export in network-isolated PostgreSQL. No trusted external checksum was supplied. The fresh copy retained the same four paid orders and their existing column values and had no checkout snapshots or reservation lines. Comparing shared columns across both copies found six added contact messages and timestamp-only changes to 12 products; the remaining row changes were migration-related permissions and content types. The fresh copy also contained the nine shop and accounts migrations absent from the older backup. All locally present `accounts`, `shop` and `pages` migration files had matching records in the fresh copy. The fresh backup is a snapshot, not proof of later production state.
+
+The Render dashboard showed commit `401f90a` live with automatic deployment off; the subsequent local commits change only `TESTING.md`. Dashboard settings showed the build uses `build.sh`, the pre-deploy command runs `migrate --noinput`, and the start command runs Gunicorn. The operator privately confirmed the intended database host and name, presence of the Django secret and live Stripe settings, matching webhook signing secrets, Resend settings and verified sender domain, HTTPS settings, and Cloudinary configuration. Saved dashboard settings and sandbox tests do not independently establish the running service's provider behavior.
+
+The active live Stripe destination uses the supported singular webhook path but was subscribed only to `checkout.session.completed`; the expiry and asynchronous success and failure events were not subscribed. No reconciliation cron job was visible in the Render service list reviewed by the operator; another scheduler was not ruled out. Both gaps require an approved operational decision: expiry events and monitored reconciliation protect against stranded reservations, while asynchronous events cover supported delayed-payment outcomes. No destination, scheduler, production data or application setting was changed.
+
+Later on 27 December, the operator reported updating that existing live destination to subscribe to all four checkout session events, without changing its URL or signing secret. This update was not independently inspected or tested; no event was replayed.
+
+Render showed a rollback option for the previous `f56fb18` deploy, which contains the same application code as `401f90a`. A rollback restores a prior service artifact and selected configuration, not the database; the configured pre-deploy migration command may run again. Database recovery, post-backup writes, credentials and pending checkouts need a separately approved recovery plan. Do not treat rollback as an automatic reversal of migrations or payments.
+
+### 2026-12-27: isolated checkout reconciliation
+
+The deployed revision `401f90a` and the local test fixture have identical reconciliation command, reservation, checkout-processing, model, settings and dependency files. Tests used Python 3.12.3, a private copy of the synthetic SQLite fixture, a Stripe test key, and Django's file-based email backend. The test key and Stripe CLI identified the same sandbox; its webhook endpoint list was empty. No SMTP email was sent. The original fixture database and production were not changed.
+
+- A previously paid £1 sandbox session was retrieved from Stripe after reconstructing its unreconciled reservation state in the database copy. The command created one order and one locally captured confirmation, marked the reservation paid and retained the correct stock level. A second run made no further database changes or email.
+- A new synthetic sandbox checkout reserved the remaining item. An injected Stripe connection error caused reconciliation to report failure while retaining the open reservation and reserved stock. This was a simulated API failure, not a real Stripe outage.
+- The new sandbox session was explicitly expired through Stripe. Reconciliation released the reserved item without creating an order or email; a subsequent run did not release it again.
+- `--list` reported the unresolved reservation, produced no email and left the copied database's logical dump unchanged. Inspection of its early-return branch confirms it makes no Stripe request.
+
+These are isolated SQLite and sandbox results, not a PostgreSQL concurrency test, real mail-delivery test, or production cron run. The paid test reconstructed a failure state rather than taking a new payment. File-backend `sent` status does not demonstrate Resend delivery. A successful cron exit alone also does not prove that every reservation or confirmation has been resolved: complete-but-unpaid sessions can remain open, and email failures or stuck `sending` states need separate review. Creating reservations older than 20 hours require manual Stripe review. At the conclusion of these isolated tests, no Render job had been created or scheduled, and no production data, live payment or deployment had been changed.
+
+### 2026-12-27: production reservation listing
+
+The operator reported running `python manage.py reconcile_checkouts --list` in the live Render web service shell. It produced no output and exited with code 0; this result was not independently observed. The command at the previously identified deployed revision `401f90a` prints every snapshot with reservation status exactly `creating` or `open` and returns without contacting Stripe or modifying reservations. Assuming the shell used the intended production database and revision, the result indicates there were no such snapshots at the time of the query.
+
+This is a point-in-time database check, not a Stripe session or payment audit. It does not cover legacy checkouts without snapshots, other reservation statuses, payment or order discrepancies, or failed or stuck confirmation emails; new reservations may appear immediately afterwards. The listing itself does not establish that a scheduled reconciliation job exists or that a production reconciliation has run.
+
+### 2026-12-27: production reconciliation cron build
+
+The operator reported that the production reconciliation cron build succeeded. The build logs, effective job configuration and deployed revision were not independently inspected. A successful build does not verify execution or reconciliation behavior. The first scheduled production execution remains **pending verification**; review the run status and logs, unresolved reservations and confirmation email states when it occurs.
+
 ### Dedicated isolated test configuration
 
 Install the development dependencies once from the repository root:
