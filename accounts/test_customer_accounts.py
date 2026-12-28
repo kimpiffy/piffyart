@@ -1,4 +1,5 @@
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -157,3 +158,38 @@ class CustomerAccountTests(TestCase):
         for name in ("register", "login", "password_reset"):
             with self.subTest(name=name):
                 self.assertEqual(client.post(reverse(name), {}).status_code, 403)
+
+    def test_account_views_share_contact_styling(self):
+        self.client.post(reverse("register"), {"email": "new-visual@example.test"})
+        verification_path = urlsplit(next(
+            word for word in mail.outbox[-1].body.split() if "/verify/" in word
+        )).path
+        verification = self.client.get(verification_path)
+        self.client.post(reverse("password_reset"), {"email": self.user.email})
+        reset_path = urlsplit(next(
+            word for word in mail.outbox[-1].body.split() if "/reset/" in word
+        )).path
+        reset = self.client.get(reset_path)
+        urls = [
+            reverse("login"), reverse("staff_login"), reverse("register"),
+            reverse("registration_done"), verification.url,
+            "/accounts/verify/invalid-token/", reverse("password_reset"),
+            reverse("password_reset_done"), reset.url,
+            reverse("password_reset_complete"),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "account-page")
+                self.assertContains(response, "css/login.css")
+                if url != reverse("staff_login"):
+                    self.assertContains(response, 'class="contact-title"')
+
+        self.client.force_login(self.user)
+        for url in (reverse("dashboard"), reverse("customer_order_detail", args=[self.order.pk])):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, "account-page")
+                self.assertContains(response, "css/login.css")
+                self.assertContains(response, 'class="contact-title"')
