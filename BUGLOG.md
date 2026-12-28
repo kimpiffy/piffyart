@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Staff customer-login journey (28 December 2026)
+
+Staff using customer login were sent to the staff dashboard instead of their customer account. The customer-login default and shop Account link now lead staff to their own order history, with a link back to the staff dashboard; the separate staff login and non-staff customer destinations are unchanged. Safe requested redirects continue to work, while external redirect targets are rejected. Only orders already linked to the account are displayed.
+
+Four initial regression tests produced three failures before the fix. The final isolated SQLite suite ran **268 tests: 262 passed, six PostgreSQL-only skipped**; focused account, staff-permission and navigation tests also passed. PostgreSQL, a real browser and production were not tested. See [TESTING.md](TESTING.md#2026-12-28-staff-customer-login-journey).
+
 ## Legacy email login and staff order history (28 December 2026)
 
 The owner-provided read-only diagnostic found an active staff account with no verified-email record, a username different from the exact email entered, three linked orders and one unlinked matching-email order. The unlinked order's original ownership is unknown. The diagnostic alone did not prove which account a particular reset changed or confirm the deployed code version.

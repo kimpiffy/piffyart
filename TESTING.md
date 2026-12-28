@@ -39,6 +39,14 @@ Validation used `.venv/bin/python manage.py test --settings=config.test_settings
 
 This run used in-memory SQLite, test accounts and an in-memory email backend. PostgreSQL concurrency, real SMTP delivery, physical devices, the deployed build and the live user's subsequent login were not tested. No production data was modified and no deployment was performed.
 
+### 2026-12-28: staff customer-login journey
+
+The customer-login route previously sent staff to the staff dashboard even when they intended to shop. Four initial regression tests produced three failures: the default staff customer-login destination and two unsafe-redirect fallback subcases went to the staff dashboard instead of customer history. Customer login now defaults staff to their own account history; staff login still defaults to the staff dashboard. The shop's Account link also leads staff to customer history, which links back to the staff dashboard. Existing non-staff destinations are unchanged. Django's validated local `next` redirect remains supported; external destinations are rejected.
+
+The isolated account and shop staff-access run discovered **87 tests: 84 passed, three PostgreSQL-only skipped**. Four shared navigation tests passed. The full isolated SQLite suite ran **268 tests: 262 passed, six PostgreSQL-only skipped** in 111.941 seconds. Tests cover both login routes, verified-email requirements, username login, local and external `next` values, staff access to both pages and management, non-staff denial of direct management URLs, and exclusion of other users' and unlinked orders. Expected mocked checkout errors appeared in the full-suite output.
+
+The tests used synthetic accounts and in-memory SQLite; PostgreSQL-only cases, real browser behavior and production were not tested. No accounts or historical orders were changed in production, and no deployment was performed.
+
 ## 2. Test identifiers
 
 Each existing automated test has a stable ID below. Use these IDs when discussing test coverage, creating bug-log entries, and recording relevant Git commits. For example, put `AUTO-SHOP-SEED-003` in the Verification column of an ongoing [BUGLOG.md](BUGLOG.md) entry and in the commit body as `Tests: AUTO-SHOP-SEED-003`.

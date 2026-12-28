@@ -1,5 +1,5 @@
 from decimal import Decimal
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -7,6 +7,9 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from shop.models import Category, Order, OrderItem, Product
+
+from .models import VerifiedCustomerEmail
+from .security import email_key
 
 
 class CustomerAccountTests(TestCase):
@@ -128,6 +131,117 @@ class CustomerAccountTests(TestCase):
         staff = get_user_model().objects.create_user(username="empty-staff", is_staff=True)
         self.client.force_login(staff)
         self.assertContains(self.client.get(reverse("customer_order_history")), "You have no orders yet")
+
+    def test_staff_customer_login_opens_own_account_and_keeps_staff_access(self):
+        staff = get_user_model().objects.create_user(
+            username="staff-customer", email="staff-customer@example.test",
+            password="Staff-customer-password-27!", is_staff=True,
+        )
+        own = Order.objects.create(user=staff, total_price=Decimal("15.00"))
+        guest = Order.objects.create(email=staff.email, total_price=Decimal("16.00"))
+        response = self.client.post(reverse("login"), {
+            "username": staff.username, "password": "Staff-customer-password-27!",
+        })
+        self.assertRedirects(response, reverse("customer_order_history"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), staff.pk)
+        history = self.client.get(response.url)
+        self.assertContains(history, f"Order #{own.pk}")
+        self.assertNotContains(history, f"Order #{self.order.pk}")
+        self.assertNotContains(history, f"Order #{guest.pk}")
+        self.assertContains(history, reverse("dashboard"))
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("shop:manage_products")).status_code, 200)
+        shop = self.client.get(reverse("shop:shop_index"))
+        self.assertContains(shop, f'href="{reverse("customer_order_history")}">Account</a>')
+        self.assertRedirects(self.client.get(reverse("login")), reverse("customer_order_history"))
+        guest.refresh_from_db()
+        self.assertIsNone(guest.user_id)
+
+    def test_staff_login_uses_dashboard_and_nonstaff_cannot_use_staff_login(self):
+        staff = get_user_model().objects.create_user(
+            username="staff-entry", password="Staff-entry-password-27!", is_staff=True,
+        )
+        rejected = self.client.post(reverse("staff_login"), {
+            "username": self.user.username, "password": "A-strong-passphrase-47",
+        })
+        self.assertContains(rejected, "Please enter a correct")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        response = self.client.post(reverse("staff_login"), {
+            "username": staff.username, "password": "Staff-entry-password-27!",
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertContains(self.client.get(response.url), reverse("customer_order_history"))
+        self.assertEqual(self.client.get(reverse("customer_order_history")).status_code, 200)
+
+    def test_login_routes_honor_safe_next_and_reject_external_redirects(self):
+        staff = get_user_model().objects.create_user(
+            username="redirect-staff", password="Redirect-staff-password-27!", is_staff=True,
+        )
+        for route, default in (("login", "customer_order_history"), ("staff_login", "dashboard")):
+            for next_url, destination in (
+                (reverse("shop:cart"), reverse("shop:cart")),
+                ("https://attacker.example/path", reverse(default)),
+                ("//attacker.example/path", reverse(default)),
+            ):
+                with self.subTest(route=route, next_url=next_url):
+                    client = Client()
+                    response = client.post(reverse(route), {
+                        "username": staff.username, "password": "Redirect-staff-password-27!",
+                        "next": next_url,
+                    })
+                    self.assertRedirects(response, destination)
+                    self.assertEqual(int(client.session["_auth_user_id"]), staff.pk)
+
+    def test_staff_email_login_requires_verification_for_both_routes(self):
+        staff = get_user_model().objects.create_user(
+            username="verified-staff", email="verified-staff@example.test",
+            password="Verified-staff-password-27!", is_staff=True,
+        )
+        for route in ("login", "staff_login"):
+            client = Client()
+            response = client.post(reverse(route), {
+                "username": staff.email, "password": "Verified-staff-password-27!",
+            })
+            self.assertContains(response, "Please enter a correct")
+            self.assertNotIn("_auth_user_id", client.session)
+        VerifiedCustomerEmail.objects.create(user=staff, email_key=email_key(staff.email))
+        for route, destination in (("login", "customer_order_history"), ("staff_login", "dashboard")):
+            with self.subTest(route=route):
+                client = Client()
+                response = client.post(reverse(route), {
+                    "username": staff.email.upper(), "password": "Verified-staff-password-27!",
+                })
+                self.assertRedirects(response, reverse(destination))
+                self.assertEqual(int(client.session["_auth_user_id"]), staff.pk)
+
+    def test_login_forms_preserve_safe_next_query_string(self):
+        staff = get_user_model().objects.create_user(
+            username="next-staff", password="Next-staff-password-27!", is_staff=True,
+        )
+        destination = reverse("shop:cart")
+        for route in ("login", "staff_login"):
+            with self.subTest(route=route):
+                client = Client()
+                url = f'{reverse(route)}?{urlencode({"next": destination})}'
+                self.assertEqual(client.get(url).status_code, 200)
+                response = client.post(url, {
+                    "username": staff.username, "password": "Next-staff-password-27!",
+                })
+                self.assertRedirects(response, destination)
+
+    def test_nonstaff_login_and_direct_staff_management_remain_restricted(self):
+        response = self.client.post(reverse("login"), {
+            "username": self.user.username, "password": "A-strong-passphrase-47",
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertContains(self.client.get(response.url), f"Order #{self.order.pk}")
+        for path in (
+            reverse("shop:manage_products"), reverse("shop:add_product"),
+            reverse("shop:manage_categories"), reverse("shop:manage_orders"),
+            reverse("dashboard_messages"), reverse("dashboard_newsletter"),
+        ):
+            with self.subTest(path=path):
+                self.assertIn(self.client.get(path).status_code, (302, 403))
 
     def test_history_requires_login_and_other_customer_order_is_not_accessible(self):
         detail = reverse("customer_order_detail", args=[self.other_order.pk])

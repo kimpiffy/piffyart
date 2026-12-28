@@ -67,6 +67,13 @@ def save_verified_email(user):
 
 
 class CustomerLoginView(auth_views.LoginView):
+    staff_default_redirect = "customer_order_history"
+
+    def get_default_redirect_url(self):
+        if self.staff_default_redirect and self.request.user.is_staff:
+            return resolve_url(self.staff_default_redirect)
+        return super().get_default_redirect_url()
+
     def form_valid(self, form):
         with transaction.atomic():
             session_key = self.request.session.session_key
@@ -148,6 +155,8 @@ class CustomerLoginView(auth_views.LoginView):
 
 
 class StaffLoginView(CustomerLoginView):
+    staff_default_redirect = None
+
     def get(self, request, *args, **kwargs):
         if request.user.is_authenticated and request.user.is_staff:
             return redirect("dashboard")
