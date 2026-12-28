@@ -63,8 +63,45 @@ Retrospective wireframes showing desktop and mobile layouts.
 | Digital | ![digital-portfolio desktop](docs/wireframes/webp/digital-portfolio-desktop.webp)<br><br>![digital-modal desktop](docs/wireframes/webp/digital-modal-desktop.webp) | ![digital-portfolio mobile](docs/wireframes/webp/digital-portfolio-mobile.webp)<br><br>![digital-modal mobile](docs/wireframes/webp/digital-modal-mobile.webp) |
 | Community | ![community-portfolio desktop](docs/wireframes/webp/community-portfolio-desktop.webp)<br><br>![community-modal desktop](docs/wireframes/webp/community-modal-desktop.webp)<br><br>![community-project desktop](docs/wireframes/webp/community-project-desktop.webp) | ![community-portfolio mobile](docs/wireframes/webp/community-portfolio-mobile.webp)<br><br>![community-modal mobile](docs/wireframes/webp/community-modal-mobile.webp)<br><br>![community-project mobile](docs/wireframes/webp/community-project-mobile.webp) |
 
-Digital projects open in external browser tabs. The mobile art portfolio uses a single-project carousel; the rectangular project hero remains an intended design change.
+Digital projects open in external browser tabs. The standardized mobile art carousel and rectangular project hero represent intended design changes; implementation must be verified separately.
 
-<!-- Further README sections and remaining wireframes to be added. -->
+<!-- Contact wireframes to be added to Main Site Views. -->
+
+### Shop and Checkout Views
+
+| Page | Desktop | Mobile |
+| --- | --- | --- |
+| Shop catalogue | ![Shop catalogue — desktop](docs/wireframes/webp/01-shop-listing-desktop.webp) | ![Shop catalogue — mobile](docs/wireframes/webp/01-shop-listing-mobile.webp) |
+| Standard product detail | ![Standard product detail — desktop](docs/wireframes/webp/02-standard-product-detail-desktop.webp) | ![Standard product detail — mobile](docs/wireframes/webp/02-standard-product-detail-mobile.webp) |
+| Product with variants | ![Product with variants — desktop](docs/wireframes/webp/03-variant-product-detail-desktop.webp) | ![Product with variants — mobile](docs/wireframes/webp/03-variant-product-detail-mobile.webp) |
+| Shopping cart | ![Shopping cart — desktop](docs/wireframes/webp/04-populated-cart-desktop.webp) | ![Shopping cart — mobile](docs/wireframes/webp/04-populated-cart-mobile.webp) |
+| Empty cart | ![Empty cart — desktop](docs/wireframes/webp/07-empty-cart-desktop.webp) | ![Empty cart — mobile](docs/wireframes/webp/07-empty-cart-mobile.webp) |
+| Stripe checkout | ![Stripe checkout — desktop](docs/wireframes/webp/06-stripe-checkout-desktop.webp) | ![Stripe checkout — mobile](docs/wireframes/webp/06-stripe-checkout-mobile.webp) |
+| Payment successful | ![Payment successful — desktop](docs/wireframes/webp/05-checkout-success-desktop.webp) | ![Payment successful — mobile](docs/wireframes/webp/05-checkout-success-mobile.webp) |
+
+Stripe checkout is an externally hosted interface. The mobile Stripe checkout and payment success wireframes are provisional.
+
+<!-- Add-to-cart confirmation and payment cancellation wireframes to be added. -->
+
+### Customer Account Views
+
+| Page | Desktop | Mobile |
+| --- | --- | --- |
+| Customer login | ![Customer login — desktop](docs/wireframes/webp/08-customer-login-desktop.webp) | ![Customer login — mobile](docs/wireframes/webp/08-customer-login-mobile.webp) |
+| Create an account | ![Create an account — desktop](docs/wireframes/webp/09-create-account-desktop.webp) | ![Create an account — mobile](docs/wireframes/webp/09-create-account-mobile.webp) |
+| Registration email sent | ![Registration email sent — desktop](docs/wireframes/webp/10-registration-email-sent-desktop.webp) | ![Registration email sent — mobile](docs/wireframes/webp/10-registration-email-sent-mobile.webp) |
+| Choose a password | ![Choose a password — desktop](docs/wireframes/webp/11-registration-password-setup-desktop.webp) | ![Choose a password — mobile](docs/wireframes/webp/11-registration-password-setup-mobile.webp) |
+| Email verified — login confirmation | ![Email verified — login confirmation — desktop](docs/wireframes/webp/12-email-verification-successful-desktop.webp) | ![Email verified — login confirmation — mobile](docs/wireframes/webp/12-email-verification-successful-mobile.webp) |
+| Reset password | ![Reset password — desktop](docs/wireframes/webp/13-password-reset-request-desktop.webp) | ![Reset password — mobile](docs/wireframes/webp/13-password-reset-request-mobile.webp) |
+| Password reset email sent | ![Password reset email sent — desktop](docs/wireframes/webp/14-password-reset-email-sent-desktop.webp) | ![Password reset email sent — mobile](docs/wireframes/webp/14-password-reset-email-sent-mobile.webp) |
+| Choose a new password | ![Choose a new password — desktop](docs/wireframes/webp/15-choose-new-password-desktop.webp) | ![Choose a new password — mobile](docs/wireframes/webp/15-choose-new-password-mobile.webp) |
+| Password changed | ![Password changed — desktop](docs/wireframes/webp/16-password-changed-desktop.webp) | ![Password changed — mobile](docs/wireframes/webp/16-password-changed-mobile.webp) |
+| Account — empty order history | ![Account — empty order history — desktop](docs/wireframes/webp/19-customer-account-empty-desktop.webp) | ![Account — empty order history — mobile](docs/wireframes/webp/19-customer-account-empty-mobile.webp) |
+| Account — populated order history | ![Account — populated order history — desktop](docs/wireframes/webp/17-customer-account-populated-desktop.webp) | ![Account — populated order history — mobile](docs/wireframes/webp/17-customer-account-populated-mobile.webp) |
+| Order details | ![Order details — desktop](docs/wireframes/webp/18-order-details-desktop.webp) | ![Order details — mobile](docs/wireframes/webp/18-order-details-mobile.webp) |
+
+### Staff Management Views
+
+<!-- Staff management wireframes to be added after review. -->
 
 <!-- Further README sections to be added. -->
