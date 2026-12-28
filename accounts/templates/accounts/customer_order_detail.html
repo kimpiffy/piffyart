@@ -1,15 +1,19 @@
 {% extends "registration/account_base.html" %}
+{% block body_class %}account-page{% endblock %}
+{% block page_background %}{% endblock %}
+{% block extra_scripts %}{% endblock %}
 {% block title %}Order #{{ order.pk }} | Kim Piffy{% endblock %}
 {% block content %}
 <section class="account-shell account-shell--wide login-shell">
   <h1 class="contact-title">Order #{{ order.pk }}</h1>
   <p>{{ order.created_at|date:"j M Y" }} · {{ order.get_status_display }} · £{{ order.total_price }}</p>
   {% include "accounts/order_items.html" %}
-  <h2>Delivery details</h2>
+  <h2 class="order-detail-heading">Delivery details</h2>
   <p>{{ order.shipping_name|default:"Not available" }}<br>
     {{ order.shipping_address1|default:"" }}<br>
     {% if order.shipping_address2 %}{{ order.shipping_address2 }}<br>{% endif %}
     {{ order.shipping_city|default:"" }} {{ order.shipping_postcode|default:"" }} {{ order.shipping_country|default:"" }}</p>
-  <p><a href="{% if user.is_staff %}{% url 'customer_order_history' %}{% else %}{% url 'dashboard' %}{% endif %}">Back to your account</a></p>
+  <p><a class="order-detail-link" href="{% url 'pages:contact' %}?return_order={{ order.pk }}">Request a return</a></p>
+  <p><a class="order-detail-link" href="{% if user.is_staff %}{% url 'customer_order_history' %}{% else %}{% url 'dashboard' %}{% endif %}">Back to your account</a></p>
 </section>
 {% endblock %}

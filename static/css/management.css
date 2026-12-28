@@ -1,0 +1,58 @@
+.staff-management {
+  background: #031624 !important;
+  color: #f4f1e6;
+}
+
+.staff-management .card {
+  background-color: #fff;
+  color: #031624;
+}
+
+.staff-management-content > p > a:not(.btn),
+.staff-management-content form > a:not(.btn) {
+  color: #e0ff9a;
+}
+
+.staff-management .btn-outline-secondary {
+  --bs-btn-color: #f4f1e6;
+  --bs-btn-border-color: #f4f1e6;
+}
+
+.staff-management-content .btn-link {
+  --bs-btn-color: #e0ff9a;
+  --bs-btn-hover-color: #e0ff9a;
+  --bs-btn-active-color: #e0ff9a;
+}
+
+.staff-management :is(.btn-primary, .btn-warning, .btn-success, .management-save) {
+  --management-button-bg: #e0ff9a;
+}
+
+.staff-management :is(.btn-danger, .management-delete) {
+  --management-button-bg: #ff4bb3;
+}
+
+.staff-management .management-duplicate {
+  --management-button-bg: #7b6cf6;
+}
+
+.staff-management :is(
+  .btn-primary, .btn-warning, .btn-success, .management-save,
+  .btn-danger, .management-delete, .management-duplicate
+) {
+  --bs-btn-color: #031624;
+  --bs-btn-bg: var(--management-button-bg);
+  --bs-btn-border-color: var(--management-button-bg);
+  --bs-btn-hover-color: #031624;
+  --bs-btn-hover-bg: var(--management-button-bg);
+  --bs-btn-hover-border-color: var(--management-button-bg);
+  --bs-btn-active-color: #031624;
+  --bs-btn-active-bg: var(--management-button-bg);
+  --bs-btn-active-border-color: var(--management-button-bg);
+  --bs-btn-disabled-color: #031624;
+  --bs-btn-disabled-bg: var(--management-button-bg);
+  --bs-btn-disabled-border-color: var(--management-button-bg);
+  color: #031624;
+  background-color: var(--management-button-bg);
+  border-color: var(--management-button-bg);
+}

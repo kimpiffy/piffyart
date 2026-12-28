@@ -27,12 +27,12 @@
   </label>
 
   <div>
-    <button type="submit">Save</button>
+    <button type="submit" class="management-save">Save</button>
   </div>
 </form>
 
 <form method="post" action="{% url 'dashboard_message_delete' msg.pk %}">
   {% csrf_token %}
-  <button type="submit">Delete</button>
+  <button type="submit" class="management-delete">Delete</button>
 </form>
 {% endblock %}

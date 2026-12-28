@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
-{% block body_class %}account-page{% endblock %}
+{% block body_class %}account-page account-auth-page{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/contact.css' %}">
 <link rel="stylesheet" href="{% static 'css/login.css' %}">
 {% endblock %}
+{% block page_background %}<div class="tessellated-bg" id="tessellatedBg" aria-hidden="true"></div>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/contact.js' %}"></script>{% endblock %}

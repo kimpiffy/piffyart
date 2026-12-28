@@ -1,4 +1,6 @@
-from django.http import HttpResponse
+import re
+
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render, redirect
 from django.contrib import messages
 
@@ -126,7 +128,13 @@ def contact(request):
                 extra_tags="contact-error"
             )
     else:
-        form = ContactMessageForm()
+        order_number = request.GET.get("return_order")
+        if order_number is not None and not re.fullmatch(r"[1-9][0-9]{0,18}", order_number):
+            return HttpResponseBadRequest("Invalid order number.")
+        initial = {}
+        if order_number is not None:
+            initial["message"] = f"Hello, I would like to request a return for order #{order_number}."
+        form = ContactMessageForm(initial=initial)
 
     return render(
         request,

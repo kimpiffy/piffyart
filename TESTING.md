@@ -31,7 +31,7 @@ The owner supplied results from a read-only production diagnostic: one matching 
 
 In an isolated test, a legacy account could reset its password and log in using its existing username, but email login returned HTTP 200 instead of redirecting. The genuine failing test was committed as `a99a482` before implementation. `16c4217` adds an existing-account email-verification request and confirmation that preserve the existing password, username, staff status and account ID. It uses a purpose-separated, expiring Django token, generic request responses, existing rate limits, a CSRF-protected tokenless confirmation, and the existing verified-email model. A successful password reset also verifies a unique legacy email. Ambiguous addresses are not verified; an unverified legacy account can still reset its password and is advised to use its username or contact the studio. `3c64f66` ensures unexpected database integrity failures are not suppressed.
 
-After review and deployment, an existing account holder can select **Verify email for an existing account** on the customer or staff login page, enter the account email, and confirm the emailed link. They can then use that email and their existing password to log in. The existing username remains valid. If no email arrives, they can use their username or contact the studio. The link does not itself change the password.
+An existing account holder can visit `/accounts/verify-existing/`, enter the account email, and confirm the emailed link. The customer and staff login pages no longer display links to this form, but the form remains available directly. After verification, the account holder can use that email and their existing password to log in. The existing username remains valid. If no email arrives, they can use their username or contact the studio. The link does not itself change the password.
 
 Staff order history tests initially produced two `NoReverseMatch` errors before `e3d7db7` added the history page and dashboard link. History and detail views filter by the authenticated account, excluding another user's and unlinked orders; staff retain the management dashboard. No order association is changed.
 
@@ -46,6 +46,34 @@ The customer-login route previously sent staff to the staff dashboard even when 
 The isolated account and shop staff-access run discovered **87 tests: 84 passed, three PostgreSQL-only skipped**. Four shared navigation tests passed. The full isolated SQLite suite ran **268 tests: 262 passed, six PostgreSQL-only skipped** in 111.941 seconds. Tests cover both login routes, verified-email requirements, username login, local and external `next` values, staff access to both pages and management, non-staff denial of direct management URLs, and exclusion of other users' and unlinked orders. Expected mocked checkout errors appeared in the full-suite output.
 
 The tests used synthetic accounts and in-memory SQLite; PostgreSQL-only cases, real browser behavior and production were not tested. No accounts or historical orders were changed in production, and no deployment was performed.
+
+### 2026-12-28: staff dashboard presentation
+
+The staff dashboard now uses the customer-account shell, with Shop and Contact in one column on mobile and two columns from 768 pixels. It retains its management and customer-history links and a CSRF-protected POST logout.
+
+The focused account, login and staff-access suite ran **84 tests: 82 passed and two PostgreSQL-only tests skipped**. Headless Chromium checks with a synthetic staff account covered **320 × 700, 375 × 812, 768 × 900 and 1440 × 900**. They verified the navy background, pink subheadings, uranium links, responsive columns, centred logout and fixed footer. The heading and logout typography matched the Contact page; mobile and desktop screenshots were visually checked. External requests were blocked and Bootstrap was served locally. Physical devices and production were not tested.
+
+### 2026-12-28: staff management colours
+
+The staff dashboard heading now reads Dashboard. Staff shop, order, message and newsletter management pages use a scoped navy theme with white cards, uranium add/edit/save actions, pink delete actions and purple Duplicate actions. Django admin and customer pages do not use this theme.
+
+The account and staff-management regression suite ran **100 tests: 98 passed and two PostgreSQL-only tests were skipped**. It included management mutation and CSRF tests. Headless Chromium checked rendered synthetic pages at **320, 768 and 1440 pixels**: 12 management pages had the navy background and their tested action buttons had the requested computed colours; product cards were white. The dashboard heading and theme isolation from customer and Django admin pages were also checked. Bootstrap was served locally and external requests were blocked. These colour checks do not replace physical-device testing. No deployment or production data changes were performed.
+
+### 2026-12-28: cart, biography, authentication background and 404
+
+The shop cart quantity appears beneath the icon and remains included in the accessible cart link. The biography modal separates the two requested phrases onto different lines. Authentication pages reuse the Contact page's animated background; customer and staff dashboards retain their previous backgrounds. A branded 404 page provides a home link when Django runs with debug disabled.
+
+The focused page, account and shop suite ran **220 tests: 217 passed and three PostgreSQL-only tests were skipped**; logged mocked checkout errors were expected test scenarios. With synthetic pages, headless Chromium checked **320, 768 and 1440 pixels**: cart alignment and accessible name, biography copy and line break, authentication and Contact backgrounds, login input interaction, background regeneration on resize, 404 heading and dashboard exclusion. Bootstrap was served locally and external requests were blocked. Physical devices and production were not tested.
+
+Before committing these changes, the full isolated Django suite ran **278 tests: 272 passed and six PostgreSQL-only tests were skipped**. Mocked checkout failures in the output were expected test scenarios.
+
+### 2026-12-28: customer order return enquiries
+
+The order detail page uses the existing pink brand colour for Delivery details and its navigation links. Request a return opens the existing contact form with an editable message containing the order number. It creates no enquiry until the customer submits the form and does not change order ownership or perform a refund. The number in the enquiry is user-editable and is not proof of ownership.
+
+Before implementation, three focused tests produced six failures: the return link was absent and five invalid order-number inputs were not rejected. Afterward, `.venv/bin/python manage.py test accounts.test_customer_accounts pages.tests.ContactInputTests shop.tests.ContactMessageTests --settings=config.test_settings --noinput` passed **31/31** tests. The tests cover the link, prefill, edited-message submission, invalid input, unchanged normal contact behavior, and existing account/order ownership restrictions.
+
+Headless Chromium checks with a synthetic account and locally served Bootstrap covered **320 × 700, 768 × 900 and 1440 × 900**. At each size, the heading and both links computed to `rgb(255, 75, 179)`, the heading used the existing Picnic font, navigation matched the customer account page, the footer did not overlap the content, no horizontal overflow was measured, and the return link populated the contact message. Screenshots were visually checked at all three sizes. External requests were blocked; this was not a physical-device or production check. No production data was modified or deployment performed.
 
 ## 2. Test identifiers
 

@@ -145,7 +145,11 @@ Customers can register at `/accounts/register/`, log in at `/accounts/login/` us
 
 Account history displays the recorded purchase-time title, variant, quantity and unit price rather than current catalogue values. Missing historical snapshots are labelled unavailable. Orders placed as a guest remain guest orders; matching an email address does not attach them to an account. When a guest signs in, their cart lines are transferred alongside their existing account cart. An open guest checkout remains a guest order, and its payment clears only the applicable transferred quantities. Invalid guest cart data must be resolved before login.
 
+An owned order's detail page links to the contact form with its order number in an editable return-enquiry message. Customers choose the relevant contact category and submit the enquiry; returns are handled manually, not automatically approved or refunded. The supplied order number is not proof of ownership.
+
 New customers enter an email address first, then follow a one-hour, single-use verification link to choose their password. No account or password is created before ownership is demonstrated; resending does not invalidate an earlier unexpired link. New customers sign in with their verified email; legacy customer and staff usernames continue to work. A generic registration/reset response avoids directly disclosing whether an address exists. Password reset uses Django's single-use tokens, also valid for one hour.
+
+Existing accounts can still request email verification directly at `/accounts/verify-existing/`; the login pages do not link to it.
 
 Database-backed limits apply across workers: five login attempts per identity and 60 per source address per 15 minutes; three registration or reset requests per address and 30 per source address per flow per 15 minutes; and 60 verification requests per source address per 15 minutes. A successful login clears the identity counter. Expired limiter and pending-verification records are periodically removed. Rate limits can temporarily deny legitimate users, particularly on shared networks.
 

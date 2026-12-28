@@ -24,11 +24,12 @@
 }
 
 .checkout-confirmation h1 {
-  margin: .25rem 2rem 1rem 0;
+  margin: .25rem 0 1rem;
   color: var(--uranium);
   font-family: picnic, sans-serif;
   font-size: clamp(2.5rem, 8vw, 4rem);
   line-height: 1.05;
+  text-align: center;
 }
 
 .checkout-confirmation h2 {
@@ -82,8 +83,10 @@
 }
 
 .confirmation-continue {
-  display: inline-block;
-  margin-top: 1rem;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 1rem auto 0;
   text-align: center;
   text-decoration: none;
 }

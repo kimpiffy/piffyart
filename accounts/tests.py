@@ -47,12 +47,39 @@ class DashboardMutationSecurityTests(TestCase):
     def setUp(self):
         self.client.force_login(self.staff)
 
+    def test_staff_dashboard_uses_account_layout_and_retains_all_links(self):
+        response = self.client.get(reverse("dashboard"))
+        self.assertTemplateUsed(response, "registration/account_base.html")
+        self.assertContains(response, '<h1 class="contact-title">Dashboard</h1>', html=True)
+        self.assertNotContains(response, 'id="tessellatedBg"')
+        for name in (
+            "shop:manage_products", "shop:manage_categories", "shop:manage_orders",
+            "dashboard_messages", "dashboard_newsletter", "customer_order_history",
+        ):
+            with self.subTest(name=name):
+                self.assertContains(response, f'href="{reverse(name)}"')
+
+    def test_message_and_newsletter_management_use_scoped_theme(self):
+        for name, args in (
+            ("dashboard_messages", []),
+            ("dashboard_message_detail", [self.message.pk]),
+            ("dashboard_message_delete", [self.message.pk]),
+            ("dashboard_newsletter", []),
+            ("dashboard_newsletter_delete", [self.subscriber.pk]),
+        ):
+            with self.subTest(name=name):
+                response = self.client.get(reverse(name, args=args))
+                self.assertContains(response, 'staff-management')
+                self.assertContains(response, 'css/management.css')
+                if name not in ("dashboard_messages",):
+                    self.assertContains(response, 'class="management-delete"')
+
     def test_dashboard_bottom_logout_uses_csrf_protected_post(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.staff)
         response = client.get(reverse("dashboard"))
         html = response.content.decode()
-        form = html.split(f'<form method="post" action="{reverse("logout")}" class="mt-4">', 1)[1].split("</form>", 1)[0]
+        form = html.split(f'<form method="post" action="{reverse("logout")}" class="contact-form account-logout">', 1)[1].split("</form>", 1)[0]
         self.assertIn('name="csrfmiddlewaretoken"', form)
         self.assertIn(">Log out</button>", form)
         self.assertEqual(client.post(reverse("logout")).status_code, 403)

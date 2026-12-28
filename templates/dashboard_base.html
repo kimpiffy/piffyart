@@ -14,9 +14,10 @@
     {% block extra_head %}
     <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
     {% endblock %}
+    <link rel="stylesheet" href="{% static 'css/management.css' %}">
 </head>
 
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100 staff-management">
 
     <!-- DASHBOARD TOP NAV -->
     <nav class="navbar navbar-dark bg-dark mb-4">
@@ -52,7 +53,7 @@
         </div>
     </nav>
 
-    <div class="container py-4 flex-grow-1">
+    <div class="container flex-grow-1 staff-management-content {% if request.resolver_match.namespace == 'shop' %}pt-4 shop-management-content{% else %}py-4{% endif %}">
         {% for message in messages %}
         <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags }}{% endif %}" role="alert">{{ message }}</div>
         {% endfor %}

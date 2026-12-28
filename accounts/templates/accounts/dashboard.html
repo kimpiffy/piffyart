@@ -1,31 +1,33 @@
-{% extends 'dashboard_base.html' %}
+{% extends "registration/account_base.html" %}
 
+{% block title %}Dashboard | Kim Piffy{% endblock %}
+{% block body_class %}account-page staff-dashboard-page{% endblock %}
+{% block page_background %}{% endblock %}
+{% block extra_scripts %}{% endblock %}
 {% block content %}
-<h1>Your Dashboard</h1>
-
-<p><a href="{% url 'customer_order_history' %}">My order history</a></p>
-
-<ul>
-  <li>
-    <strong>Shop</strong>
-    <ul>
-      <li><a href="/shop/manage/products/">Products</a></li>
-      <li><a href="/shop/manage/categories/">Categories</a></li>
-      <li><a href="/shop/manage/orders/">Orders</a></li>
-    </ul>
-  </li>
-
-  <li>
-    <strong>Contact</strong>
-    <ul>
-      <li><a href="{% url 'dashboard_messages' %}">Messages</a></li>
-      <li><a href="{% url 'dashboard_newsletter' %}">Newsletter</a></li>
-    </ul>
-  </li>
-</ul>
-
-<form method="post" action="{% url 'logout' %}" class="mt-4">
-  {% csrf_token %}
-  <button type="submit" class="btn btn-link p-0">Log out</button>
-</form>
+<section class="account-shell account-shell--wide login-shell staff-dashboard">
+  <h1 class="contact-title">Dashboard</h1>
+  <div class="staff-dashboard-groups">
+    <section class="staff-dashboard-group" aria-labelledby="staff-shop-heading">
+      <h2 id="staff-shop-heading">Shop</h2>
+      <ul>
+        <li><a href="{% url 'shop:manage_products' %}">Products</a></li>
+        <li><a href="{% url 'shop:manage_categories' %}">Categories</a></li>
+        <li><a href="{% url 'shop:manage_orders' %}">Orders</a></li>
+      </ul>
+    </section>
+    <section class="staff-dashboard-group" aria-labelledby="staff-contact-heading">
+      <h2 id="staff-contact-heading">Contact</h2>
+      <ul>
+        <li><a href="{% url 'dashboard_messages' %}">Messages</a></li>
+        <li><a href="{% url 'dashboard_newsletter' %}">Newsletter</a></li>
+      </ul>
+    </section>
+  </div>
+  <p class="staff-dashboard-history"><a href="{% url 'customer_order_history' %}">My order history</a></p>
+  <form method="post" action="{% url 'logout' %}" class="contact-form account-logout">
+    {% csrf_token %}
+    <div class="actions"><button type="submit" class="contact-btn">Log out</button></div>
+  </form>
+</section>
 {% endblock %}

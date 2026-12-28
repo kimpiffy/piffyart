@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Customer order return enquiries (28 December 2026)
+
+The customer order detail page now uses the brand pink for Delivery details and its navigation links, and offers an editable order-number-prefilled return enquiry through the existing contact form. No automatic return, refund or order association is created. The supplied number is not proof of ownership.
+
+The focused isolated suite passed **31/31** tests, including order ownership and contact submission. Headless Chromium checks and screenshot reviews passed at mobile, tablet and desktop widths with synthetic data. See [TESTING.md](TESTING.md#2026-12-28-customer-order-return-enquiries) for evidence and limitations.
+
 ## Staff customer-login journey (28 December 2026)
 
 Staff using customer login were sent to the staff dashboard instead of their customer account. The customer-login default and shop Account link now lead staff to their own order history, with a link back to the staff dashboard; the separate staff login and non-staff customer destinations are unchanged. Safe requested redirects continue to work, while external redirect targets are rejected. Only orders already linked to the account are displayed.

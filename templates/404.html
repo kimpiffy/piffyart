@@ -1,0 +1,10 @@
+{% extends "registration/account_base.html" %}
+
+{% block title %}Page not found | Kim Piffy{% endblock %}
+{% block content %}
+<section class="account-shell login-shell error-page">
+  <h1 class="contact-title">404</h1>
+  <p>Sorry, this page could not be found.</p>
+  <p><a class="contact-btn" href="{% url 'pages:home' %}">Back to home</a></p>
+</section>
+{% endblock %}

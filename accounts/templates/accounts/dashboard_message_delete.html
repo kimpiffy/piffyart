@@ -4,7 +4,7 @@
 <p>{{ msg.full_name }} — {{ msg.email }}</p>
 <form method="post">
   {% csrf_token %}
-  <button type="submit">Confirm delete</button>
+  <button type="submit" class="management-delete">Confirm delete</button>
   <a href="{% url 'dashboard_message_detail' msg.pk %}">Cancel</a>
 </form>
 {% endblock %}

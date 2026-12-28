@@ -2,7 +2,7 @@ from pathlib import Path
 import re
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from shop.models import Category, Product
@@ -18,8 +18,36 @@ class ContactInputTests(TestCase):
         self.assertEqual(attrs.get("spellcheck"), "false")
         self.assertEqual(attrs.get("autocomplete"), "email")
 
+    def test_return_prefill_accepts_only_positive_order_numbers(self):
+        response = self.client.get(reverse("pages:contact"))
+        self.assertIsNone(response.context["form"]["message"].value())
+        for value in ("0", "-1", "12abc", "<script>alert(1)</script>", "9" * 20):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    self.client.get(reverse("pages:contact"), {"return_order": value}).status_code,
+                    400,
+                )
+
+    def test_invalid_contact_post_preserves_entered_message_with_return_query(self):
+        response = self.client.post(
+            reverse("pages:contact") + "?return_order=123",
+            {"message": "My edited return request"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["form"]["message"].value(), "My edited return request")
+
 
 class HomepageNavigationTests(TestCase):
+    def test_cart_quantity_is_in_the_accessible_cart_link(self):
+        session = self.client.session
+        session["cart"] = {"fixture": {"quantity": 2}}
+        session.save()
+        response = self.client.get(reverse("shop:shop_index"))
+        html = response.content.decode()
+        cart_link = html.split('class="cart-icon-fixed"', 1)[1].split("</a>", 1)[0]
+        self.assertIn('aria-label="Cart, 2 items"', cart_link)
+        self.assertIn('class="cart-count-badge">2</span>', cart_link)
+
     def test_footer_navigation_contains_requested_links(self):
         response = self.client.get(reverse("pages:home"))
         html = response.content.decode()
@@ -114,3 +142,13 @@ class HomepageNavigationTests(TestCase):
             source = (project_root / script).read_text()
             self.assertNotIn("/work/styles/", source)
             self.assertNotIn("styleLink", source)
+
+
+class NotFoundPageTests(TestCase):
+    @override_settings(DEBUG=False)
+    def test_unknown_url_renders_branded_404_with_home_link(self):
+        response = self.client.get("/page-that-does-not-exist/")
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, "404.html")
+        self.assertContains(response, '<h1 class="contact-title">404</h1>', status_code=404, html=True)
+        self.assertContains(response, f'href="{reverse("pages:home")}"', status_code=404)

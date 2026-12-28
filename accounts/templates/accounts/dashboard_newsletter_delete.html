@@ -4,7 +4,7 @@
 <p>{{ sub.email }}</p>
 <form method="post">
   {% csrf_token %}
-  <button type="submit">Confirm delete</button>
+  <button type="submit" class="management-delete">Confirm delete</button>
   <a href="{% url 'dashboard_newsletter' %}">Cancel</a>
 </form>
 {% endblock %}

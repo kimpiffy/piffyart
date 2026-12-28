@@ -1,3 +1,13 @@
+body.account-auth-page {
+  background-image: none !important;
+}
+
+body.account-auth-page .site-content {
+  position: relative;
+  z-index: 2;
+  background: transparent !important;
+}
+
 .login-shell {
   padding-bottom: var(--footer-bar-h, 52px);
 }
@@ -33,6 +43,71 @@
   margin-top: 2rem;
 }
 
+.account-logout {
+  margin-top: 2rem;
+}
+
+.account-logout .actions {
+  justify-content: center;
+}
+
+body.staff-dashboard-page .site-content {
+  padding-bottom: 0;
+}
+
+.staff-dashboard {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 7rem);
+  margin-bottom: 0;
+  padding-bottom: calc(var(--footer-bar-h, 52px) + 1.5rem);
+}
+
+.staff-dashboard-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+}
+
+.staff-dashboard-group,
+.staff-dashboard-history {
+  text-align: center;
+}
+
+.staff-dashboard-group h2 {
+  color: var(--pink);
+}
+
+.staff-dashboard-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.staff-dashboard-group li + li {
+  margin-top: .75rem;
+}
+
+.staff-dashboard-history {
+  margin: 2rem 0 0;
+}
+
+.staff-dashboard .account-logout {
+  margin-top: auto;
+  padding-top: 2rem;
+}
+
+@media (max-width: 767.98px) {
+  .staff-dashboard-groups {
+    grid-template-columns: 1fr;
+  }
+}
+
+.account-shell .order-detail-heading,
+.account-shell .order-detail-link {
+  color: var(--pink);
+}
+
 .login-shell .password-help,
 .login-shell .errorlist {
   color: #ff9acf;
@@ -55,4 +130,13 @@
   background: #e0ff9a;
   border: 1px solid #ff4bb3;
   border-radius: 12px;
+}
+
+.error-page {
+  text-align: center;
+}
+
+.error-page .contact-title {
+  font-size: clamp(7rem, 25vw, 16rem);
+  line-height: 1;
 }

@@ -16,7 +16,7 @@
       <td>
         <form method="post" action="{% url 'dashboard_newsletter_delete' s.pk %}">
           {% csrf_token %}
-          <button type="submit">Delete</button>
+          <button type="submit" class="management-delete">Delete</button>
         </form>
       </td>
     </tr>

@@ -1438,6 +1438,10 @@ body.nav-expanded #navbar {
 }
 
 .cart-count-badge {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
   min-width: 0;
   height: auto;
   padding: 0;

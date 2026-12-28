@@ -172,10 +172,9 @@ class ContactAnimationController {
 
   init() {
     // Always keep form logic working
-    this.setupFormLogic();
+    if (this.contactContent) this.setupFormLogic();
 
-    // If the page doesn't include the animation DOM, do nothing else (prevents crashes)
-    if (!this.tessellatedBg || !this.contactContent) return;
+    if (!this.tessellatedBg) return;
 
     // Your current behaviour: skip intro animation and go straight to background + form
     if (this.introStage) this.introStage.style.display = "none";
@@ -183,8 +182,10 @@ class ContactAnimationController {
     this.tessellatedBg.style.opacity = "1";
     this.generateTessellatedDots();
 
-    this.contactContent.style.opacity = "1";
-    this.contactContent.style.pointerEvents = "auto";
+    if (this.contactContent) {
+      this.contactContent.style.opacity = "1";
+      this.contactContent.style.pointerEvents = "auto";
+    }
 
     // Keep dots filling viewport on resize (no visual change; just prevents gaps)
     window.addEventListener("resize", () => {
@@ -334,6 +335,7 @@ class ContactAnimationController {
     const CYCLE_DURATION = 4000 + Math.random() * 2000;
 
     const animate = () => {
+      if (!pathElement.isConnected) return;
       const elapsed = (performance.now() - startTime) % CYCLE_DURATION;
       const progress = elapsed / CYCLE_DURATION;
 
@@ -350,7 +352,7 @@ class ContactAnimationController {
       requestAnimationFrame(animate);
     };
 
-    animate();
+    requestAnimationFrame(animate);
   }
 
   setupFormLogic() {

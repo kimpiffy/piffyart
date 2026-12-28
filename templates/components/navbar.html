@@ -54,13 +54,13 @@
     {% else %}
       <a class="cart-login picnic-interactive" href="{% url 'login' %}">Log in</a>
     {% endif %}
-    {% if cart_count and cart_count > 0 %}
-      <span class="cart-count-badge">{{ cart_count }}</span>
-    {% endif %}
     <a href="{% url 'shop:cart' %}"
        class="cart-icon-fixed"
-       aria-label="Cart">
+       aria-label="Cart{% if cart_count and cart_count > 0 %}, {{ cart_count }} item{{ cart_count|pluralize }}{% endif %}">
       <span class="cart-icon" role="img" aria-hidden="true"></span>
+      {% if cart_count and cart_count > 0 %}
+        <span aria-hidden="true" class="cart-count-badge">{{ cart_count }}</span>
+      {% endif %}
     </a>
   </div>
 {% endif %}

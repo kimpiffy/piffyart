@@ -51,6 +51,8 @@
     {% include "components/navbar.html" %}
   </header>
 
+  {% block page_background %}{% endblock %}
+
   <main id="main-content" class="site-content flex-grow-1">
     {% block content %}{% endblock %}
   </main>

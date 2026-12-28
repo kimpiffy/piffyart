@@ -52,6 +52,29 @@ class StaffAccessTests(TestCase):
         response = self.client.get(reverse("shop:manage_products"))
         self.assertEqual(response.status_code, 200)
 
+    def test_shop_management_pages_use_scoped_theme(self):
+        self.client.force_login(self.staff_user)
+        category = Category.objects.create(name="Theme category")
+        product = Product.objects.create(
+            title="Theme product", category=category, price="5.00"
+        )
+        order = Order.objects.create(total_price="5.00")
+        for name, args in (
+            ("shop:manage_products", []),
+            ("shop:edit_product", [product.pk]),
+            ("shop:manage_categories", []),
+            ("shop:edit_category", [category.pk]),
+            ("shop:add_variant", [product.pk]),
+            ("shop:manage_orders", []),
+            ("shop:order_detail", [order.pk]),
+        ):
+            with self.subTest(name=name):
+                response = self.client.get(reverse(name, args=args))
+                self.assertContains(response, 'staff-management')
+                self.assertContains(response, 'css/management.css')
+        response = self.client.get(reverse("shop:manage_products"))
+        self.assertContains(response, 'class="btn btn-secondary btn-sm management-duplicate"')
+
 
 class SeedShopCommandTests(TestCase):
     def test_seed_preserves_mixed_order_and_reservation_references(self):
