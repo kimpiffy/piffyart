@@ -21,6 +21,10 @@ Headless Chromium checked the same two pages at **320, 390, 400, 420, 425, 480, 
 
 The staged snapshot was tested separately without unrelated worktree changes: the same browser checks passed, and the same Django selectors passed **67/67** tests (two additional tests existed only in the unstaged worktree).
 
+Task 01 route follow-up: the screenshot audit reported broken Messages and Newsletter paths. Commit `b1b0b11` included the existing worktree correction to the `dashboard_messages` and `dashboard_newsletter` named routes. The strengthened regression checks each menu label against its named route, HTTP 200 for all six destinations, and CSRF-protected logout. The baseline focused suite passed **15/15** tests; afterward `accounts.tests.DashboardMutationSecurityTests` and `shop.tests.StaffAccessTests` passed **17/17**.
+
+Headless Chromium repeated the destination checks at **390 × 900** with touch emulation and **1440 × 900** with mouse input, starting from both product management and message management. Dashboard, Products, Categories, Orders, Messages and Newsletter all reached their expected URLs with HTTP 200; logout redirected to login and cleared the session at both widths. These checks used an isolated SQLite database, a synthetic staff account and locally served Bootstrap 5.3.2, with other external requests blocked. Physical devices, other browsers and production were not tested.
+
 ### 2026-12-28: reported login failure after password reset
 
 An isolated SQLite reproduction found a concrete login defect: the custom login form stripped leading and trailing spaces from passwords, while registration and reset saved those spaces. A password set with surrounding spaces therefore could not be used to log in. Tests `dd2a2f8` failed for both customer reset/login and staff login before `c28be69` set `strip=False`; both passed afterward. Whether the reported production password contained such spaces is unknown, so this is not a confirmed explanation of that particular incident. No production account or credentials were inspected.

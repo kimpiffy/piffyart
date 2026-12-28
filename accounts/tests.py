@@ -87,11 +87,46 @@ class DashboardMutationSecurityTests(TestCase):
                         html=True,
                     )
                     self.assertContains(response, f'aria-labelledby="{dropdown_id}"')
-                for destination in (
-                    "shop:manage_products", "shop:manage_categories", "shop:manage_orders",
-                    "dashboard_messages", "dashboard_newsletter",
+                self.assertContains(
+                    response,
+                    f'<a class="navbar-brand" href="{reverse("dashboard")}">Dashboard</a>',
+                    html=True,
+                )
+                for destination, label in (
+                    ("shop:manage_products", "Products"),
+                    ("shop:manage_categories", "Categories"),
+                    ("shop:manage_orders", "Orders"),
+                    ("dashboard_messages", "Messages"),
+                    ("dashboard_newsletter", "Newsletter"),
                 ):
-                    self.assertContains(response, f'href="{reverse(destination)}"')
+                    self.assertContains(
+                        response,
+                        f'<a class="dropdown-item" href="{reverse(destination)}">{label}</a>',
+                        html=True,
+                    )
+
+    def test_shared_management_navigation_destinations_are_accessible(self):
+        for destination in (
+            "dashboard", "shop:manage_products", "shop:manage_categories",
+            "shop:manage_orders", "dashboard_messages", "dashboard_newsletter",
+        ):
+            with self.subTest(destination=destination):
+                self.assertEqual(self.client.get(reverse(destination)).status_code, 200)
+
+    def test_shared_management_logout_requires_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        response = client.get(reverse("shop:manage_products"))
+        self.assertContains(
+            response,
+            f'<form method="post" action="{reverse("logout")}">',
+        )
+        self.assertEqual(client.post(reverse("logout")).status_code, 403)
+        response = client.post(
+            reverse("logout"), HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value
+        )
+        self.assertRedirects(response, reverse("login"))
+        self.assertNotIn("_auth_user_id", client.session)
 
     def test_dashboard_bottom_logout_uses_csrf_protected_post(self):
         client = Client(enforce_csrf_checks=True)
