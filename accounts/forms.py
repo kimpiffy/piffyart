@@ -21,6 +21,7 @@ class LoginForm(AuthenticationForm):
         )
     )
     password = forms.CharField(
+        strip=False,
         widget=forms.PasswordInput(
             attrs={
                 "autocomplete": "current-password",

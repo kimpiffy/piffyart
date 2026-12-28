@@ -308,6 +308,9 @@ class AuthenticationSecurityTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.check_password(password))
         self.assertFalse(user.check_password(password.strip()))
+        self.assertContains(self.client.post(reverse("login"), {
+            "username": user.email, "password": password.strip(),
+        }), "Please enter a correct")
         self.assertRedirects(self.client.post(reverse("login"), {
             "username": user.email, "password": password,
         }), reverse("dashboard"))
