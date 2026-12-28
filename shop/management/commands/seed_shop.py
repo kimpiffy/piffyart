@@ -1,34 +1,17 @@
 import json
-import os
 import re
 from pathlib import Path
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from django.db.models import Q
 from django.utils.text import slugify
 
 from shop.migration_media import set_canonical_image
 from shop.models import Category, Product, ProductImage
 
 
-RETIRED_PRODUCT_SLUGS = (
-    "match-my-freak-badges",
-    "division",
-    "communion",
-    "antagony",
-    "solastalgia",
-    "paroxysm",
-    "goldberry-postcard",
-    "mudra-mandala-sticker",
-    "mudra-mandala-square-postcard",
-    "dragon-postcard",
-    "tantra-mandala-sticker",
-)
-
-
 class Command(BaseCommand):
-    help = "Seed the shop with the current product lineup from seed_data/shop_products.json."
+    help = "Create missing shop products from seed_data/shop_products.json."
 
     @staticmethod
     def resolve_image_source(base_dir, image_value, placeholder_source):
@@ -173,101 +156,69 @@ class Command(BaseCommand):
         with seed_file.open("r", encoding="utf-8") as fh:
             products = json.load(fh)
 
-        with transaction.atomic():
-            retired = Product.objects.filter(slug__in=RETIRED_PRODUCT_SLUGS)
-            # Keep the row lock off the later nullable-join update/delete queries.
-            list(retired.select_for_update().order_by("pk"))
-            preserved = retired.filter(
-                Q(orderitem__isnull=False) | Q(stockreservationline__isnull=False)
-            ).update(is_active=False)
-            retired.filter(orderitem__isnull=True, stockreservationline__isnull=True).delete()
-
         all_slugs = [(p.get("slug") or slugify(p["title"])).strip() for p in products]
 
         created = 0
-        updated = 0
+        existing = 0
 
         for item in products:
             slug = (item.get("slug") or slugify(item["title"])).strip()
             if not slug:
                 raise ValueError(f"Seed product missing a usable slug: {item}")
 
-            category_name = item.get("category") or "Uncategorized"
-            category, _ = Category.objects.get_or_create(
-                name=category_name,
-                defaults={"slug": slugify(category_name), "description": ""},
-            )
+            if Product.objects.filter(slug=slug).exists():
+                existing += 1
+                continue
 
-            product_defaults = {
-                "title": item["title"],
-                "category": category,
-                "description": item.get("description", ""),
-                "price": item["price"],
-                "featured": bool(item.get("featured", False)),
-                "is_active": True,
-            }
-            product, created_flag = Product.objects.update_or_create(
-                slug=slug,
-                defaults=product_defaults,
-                create_defaults={**product_defaults, "stock": item.get("stock", 1)},
-            )
-            if created_flag:
+            with transaction.atomic():
+                category_name = item.get("category") or "Uncategorized"
+                category = Category.objects.filter(name=category_name).first()
+                if category is None:
+                    category, _ = Category.objects.get_or_create(
+                        slug=slugify(category_name),
+                        defaults={"name": category_name, "description": ""},
+                    )
+
+                product, created_flag = Product.objects.get_or_create(
+                    slug=slug,
+                    defaults={
+                        "title": item["title"],
+                        "category": category,
+                        "price": item["price"],
+                        "featured": bool(item.get("featured", False)),
+                        "is_active": True,
+                        "description": item.get("description", ""),
+                        "stock": item.get("stock", 1),
+                    },
+                )
+                if not created_flag:
+                    existing += 1
+                    continue
                 created += 1
-            else:
-                updated += 1
 
-            if not created_flag and os.getenv("RENDER") is not None:
-                continue
-
-            if product.images.exclude(image__icontains="placeholder-product").exists():
-                continue
-
-            product.images.filter(image__icontains="placeholder-product").delete()
-
-            gallery_paths = self.find_gallery_paths(base_dir, slug, all_slugs)
-            if gallery_paths:
-                keep_ids = []
-                for position, image_path in enumerate(gallery_paths):
-                    product_image = product.images.filter(position=position).first()
-                    if product_image is None:
+                gallery_paths = self.find_gallery_paths(base_dir, slug, all_slugs)
+                if gallery_paths:
+                    for position, image_path in enumerate(gallery_paths):
                         product_image = ProductImage(product=product, position=position)
-                    self.save_canonical_image(product_image, image_path)
-                    product_image.position = position
-                    product_image.product = product
-                    product_image.save()
-                    keep_ids.append(product_image.pk)
+                        self.save_canonical_image(product_image, image_path)
+                        product_image.save()
+                    continue
 
-                product.images.exclude(pk__in=keep_ids).delete()
-                continue
+                image_source = self.resolve_image_source(
+                    base_dir,
+                    item.get("image"),
+                    placeholder_source,
+                )
 
-            image_source = self.resolve_image_source(
-                base_dir,
-                item.get("image"),
-                placeholder_source,
-            )
+                if not image_source.exists() or image_source == placeholder_source:
+                    continue
 
-            if not image_source.exists() or image_source == placeholder_source:
-                product.images.exclude(image__icontains="placeholder-product").delete()
-                continue
-
-            has_live_gallery = product.images.exclude(
-                image__icontains="placeholder-product"
-            ).exists()
-            if has_live_gallery:
-                continue
-
-            primary_image = product.images.order_by("position").first()
-            if primary_image is None:
                 primary_image = ProductImage(product=product, position=0)
-
-            self.save_canonical_image(primary_image, image_source)
-            primary_image.position = 0
-            primary_image.product = product
-            primary_image.save()
+                self.save_canonical_image(primary_image, image_source)
+                primary_image.save()
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seeded {created} new products. Refreshed {updated} existing products. "
-                f"Preserved {preserved} retired products with orders or reservations."
+                f"Seeded {created} new products. Left {existing} existing products unchanged."
             )
         )

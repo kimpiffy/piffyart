@@ -1,5 +1,13 @@
 # Piffy Studio Development and Bug Log
 
+## Product descriptions overwritten during seeding (28 December 2026)
+
+The configured build runs `seed_shop`, which previously replaced descriptions on existing seeded products with values from the bundled catalogue. Seven of the 12 catalogue entries have empty descriptions. An isolated Render-style reproduction confirmed that a synthetic staff edit was replaced with an empty value; the live incident's exact database and deployed revision were not inspected.
+
+The prior seed also refreshed titles, prices, category assignments, featured and active status, and could deactivate or delete products on its retirement list. Existing stock and variants were not directly refreshed; Render skipped image changes for existing products, while non-Render runs could replace placeholder galleries. Retirement could also remove related variants and images.
+
+Seeding now creates missing products only and leaves all existing products, categories, variants and images untouched, including products outside the seed catalogue. Focused SQLite tests passed **34/34**, focused PostgreSQL tests passed **35/35**, and the full isolated SQLite suite passed **281**, with six PostgreSQL-only skips. Previously unapplied data migrations remain a separate deployment concern. No deployment or production restore was performed. See [TESTING.md](TESTING.md#2026-12-28-product-description-preservation).
+
 ## Task 01: shared staff management navigation (28 December 2026)
 
 In the existing worktree, the shared management dropdowns opened 2 CSS pixels below their parent controls at each tested desktop and mobile width. The baseline already contained uncommitted navigation styling and corrected staff-section URLs; its controls and content did not move in the measured checks. The dropdown triggers were links with button roles rather than native buttons.

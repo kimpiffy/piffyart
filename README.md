@@ -135,7 +135,7 @@ Named routes are maintained in `pages/urls.py` and `portfolio/urls.py`. Communit
 - Verified payment and order persistence trigger one-time clearance of purchased quantities, including later additions protection. Guest database sessions can be cleared without a confirmation visit; other session backends require a subsequent visit. See [TESTING.md](TESTING.md#task-010-checkout-and-order-integrity) for evidence and limitations.
 - Signed payment notifications are verified against Stripe before guest or authenticated orders are persisted and a multipart confirmation email is attempted. Email status is visible on the staff order page; see [TESTING.md](TESTING.md#task-009-order-confirmation-email-delivery-2026-12-20).
 - Staff-only shop management includes product/category and variant management, product duplication, bulk deletion, image upload/delete/reordering and order review.
-- `seed_shop` loads catalogue records and associated images. Existing non-placeholder galleries are preserved; changing a gallery requires an explicit management action.
+- `seed_shop` creates missing catalogue products and their initial images; it does not change or remove existing products, variants or images. Edit existing catalogue content explicitly through staff management. Previously unapplied historical data migrations are separate from seeding and should be reviewed before deployment.
 
 **Limit:** Stripe sandbox/live transactions and webhook delivery have not been independently evidenced in the historical record. See [TESTING.md](TESTING.md) before relying on payment behavior.
 

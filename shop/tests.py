@@ -110,11 +110,9 @@ class SeedShopCommandTests(TestCase):
             for _ in range(2):
                 output = io.StringIO()
                 call_command("seed_shop", stdout=output)
-                self.assertIn("Preserved 3 retired products", output.getvalue())
-                for slug in ("division", "communion", "antagony"):
+                for slug in products:
                     products[slug].refresh_from_db()
-                    self.assertFalse(products[slug].is_active)
-                self.assertFalse(Product.objects.filter(pk=products["mudra-mandala-square-postcard"].pk).exists())
+                    self.assertTrue(products[slug].is_active)
                 first.refresh_from_db()
                 second.refresh_from_db()
                 self.assertEqual(
@@ -133,7 +131,7 @@ class SeedShopCommandTests(TestCase):
         product.refresh_from_db()
         self.assertEqual(product.stock, 0)
 
-    def test_seed_retires_product_with_pending_reservation_without_deleting_it(self):
+    def test_seed_preserves_active_product_with_pending_reservation(self):
         from types import SimpleNamespace
 
         product = Product.objects.create(
@@ -148,7 +146,7 @@ class SeedShopCommandTests(TestCase):
             self.client.post(reverse("shop:create_checkout_session"))
         call_command("seed_shop")
         product.refresh_from_db()
-        self.assertFalse(product.is_active)
+        self.assertTrue(product.is_active)
         self.assertEqual(product.stock, 0)
 
     def test_seed_command_is_idempotent(self):
@@ -194,9 +192,7 @@ class SeedShopCommandTests(TestCase):
             "Repeated seeding must not create, remove or modify media files.",
         )
 
-    def test_seed_command_deletes_retired_products(self):
-        call_command("seed_shop")
-
+    def test_seed_keeps_products_outside_seed_catalogue(self):
         retired_slugs = [
             "match-my-freak-badges",
             "division",
@@ -209,11 +205,16 @@ class SeedShopCommandTests(TestCase):
             "dragon-postcard",
             "tantra-mandala-sticker",
         ]
-        self.assertFalse(
-            Product.objects.filter(slug__in=retired_slugs).exists()
-        )
+        category = Category.objects.get(slug="postcards")
+        for slug in retired_slugs:
+            Product.objects.get_or_create(
+                slug=slug, defaults={"title": slug, "category": category, "price": "2.00"}
+            )
 
-    def test_seed_removes_mudra_postcard_and_does_not_recreate_it(self):
+        call_command("seed_shop")
+        self.assertEqual(Product.objects.filter(slug__in=retired_slugs).count(), len(retired_slugs))
+
+    def test_seed_keeps_existing_mudra_postcard(self):
         slug = "mudra-mandala-square-postcard"
         Product.objects.get_or_create(
             slug=slug,
@@ -225,11 +226,11 @@ class SeedShopCommandTests(TestCase):
         )
 
         call_command("seed_shop")
-        self.assertFalse(Product.objects.filter(slug=slug).exists())
+        self.assertTrue(Product.objects.filter(slug=slug).exists())
         call_command("seed_shop")
-        self.assertFalse(Product.objects.filter(slug=slug).exists())
+        self.assertTrue(Product.objects.filter(slug=slug).exists())
 
-    def test_seed_retires_purchased_product_without_losing_order_items(self):
+    def test_seed_keeps_purchased_product_and_order_items(self):
         category = Category.objects.get(slug="postcards")
         product = Product.objects.create(
             slug="mudra-mandala-square-postcard",
@@ -248,10 +249,8 @@ class SeedShopCommandTests(TestCase):
                              (order.pk, product.pk, 2))
             self.assertTrue(Order.objects.filter(pk=order.pk, total_price="4.00").exists())
             self.assertTrue(Product.objects.filter(pk=product.pk, title="Purchased postcard").exists())
-            self.assertNotContains(self.client.get(reverse("shop:shop_index")), product.title)
-            self.assertEqual(self.client.get(reverse("shop:product_detail", args=[product.slug])).status_code, 404)
-            self.assertEqual(self.client.post(reverse("shop:add_to_cart", args=[product.pk])).status_code, 404)
-            self.assertNotContains(self.client.get(reverse("django.contrib.sitemaps.views.sitemap")), product.slug)
+            product.refresh_from_db()
+            self.assertTrue(product.is_active)
 
     def test_historical_lineup_migration_preserves_purchased_placeholder(self):
         product = Product.objects.create(
@@ -320,10 +319,10 @@ assert (item.order_id, item.product_id, item.quantity) == (order.pk, product.pk,
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_retired_products_already_in_carts_cannot_be_checked_out(self):
+    def test_inactive_products_already_in_carts_cannot_be_checked_out(self):
         product = Product.objects.create(
             slug="mudra-mandala-square-postcard", title="Purchased postcard",
-            category=Category.objects.get(slug="postcards"), price="2.00",
+            category=Category.objects.get(slug="postcards"), price="2.00", is_active=False,
         )
         customer = get_user_model().objects.create_user(username="cart-customer")
         order = Order.objects.create(user=customer, total_price="2.00")
@@ -348,10 +347,11 @@ assert (item.order_id, item.product_id, item.quantity) == (order.pk, product.pk,
                 self.assertContains(response, "no longer available")
             create_session.assert_not_called()
 
-    def test_seed_command_replaces_existing_placeholder_images(self):
+    def test_seed_command_preserves_existing_placeholder_images(self):
         product = Product.objects.get(slug="try-and-stop-me-t-shirt")
+        original_description = product.description
         ProductImage.objects.filter(product=product).delete()
-        ProductImage.objects.create(
+        placeholder = ProductImage.objects.create(
             product=product,
             image="products/placeholder-product.svg",
             position=0,
@@ -360,15 +360,13 @@ assert (item.order_id, item.product_id, item.quantity) == (order.pk, product.pk,
         call_command("seed_shop")
         product.refresh_from_db()
 
-        self.assertEqual(product.description, "")
-        self.assertTrue(product.images.exists())
-        self.assertFalse(
-            product.images.filter(
-                image__icontains="placeholder-product"
-            ).exists()
-        )
+        self.assertEqual(product.description, original_description)
+        self.assertEqual(list(product.images.values_list("pk", flat=True)), [placeholder.pk])
 
     def test_seed_command_populates_gallery_images_for_real_products(self):
+        Product.objects.filter(slug__in=[
+            "nature-vs-machine-diptych", "tune-in-hoodie", "try-and-stop-me-t-shirt",
+        ]).delete()
         call_command("seed_shop")
 
         for slug in [
@@ -385,6 +383,7 @@ assert (item.order_id, item.product_id, item.quantity) == (order.pk, product.pk,
             )
 
     def test_seed_command_prefers_webp_gallery_files_over_png_duplicates(self):
+        Product.objects.filter(slug="try-and-stop-me-t-shirt").delete()
         call_command("seed_shop")
 
         product = Product.objects.get(slug="try-and-stop-me-t-shirt")
@@ -475,11 +474,9 @@ assert (item.order_id, item.product_id, item.quantity) == (order.pk, product.pk,
 
 @skipUnlessDBFeature("has_select_for_update")
 class PostgreSQLSeedConcurrencyTests(TransactionTestCase):
-    def test_seed_waits_for_reservation_and_preserves_retired_product(self):
+    def test_seed_does_not_lock_or_change_existing_reserved_product(self):
         from concurrent.futures import ThreadPoolExecutor
-        from queue import Queue
         from threading import Event
-        from time import monotonic, sleep
 
         from django.db import close_old_connections
 
@@ -491,7 +488,6 @@ class PostgreSQLSeedConcurrencyTests(TransactionTestCase):
             stripe_session_id="cs_seed_concurrency", lines=[], reservation_status="open",
         )
         reserved, release = Event(), Event()
-        pids = Queue()
 
         def reserve():
             close_old_connections()
@@ -508,8 +504,6 @@ class PostgreSQLSeedConcurrencyTests(TransactionTestCase):
         def seed():
             close_old_connections()
             try:
-                connection.ensure_connection()
-                pids.put(connection.connection.info.backend_pid)
                 call_command("seed_shop", stdout=io.StringIO())
             finally:
                 close_old_connections()
@@ -518,25 +512,14 @@ class PostgreSQLSeedConcurrencyTests(TransactionTestCase):
             reservation = pool.submit(reserve)
             self.assertTrue(reserved.wait(10))
             seeding = pool.submit(seed)
-            waiting_pid = pids.get(timeout=10)
             try:
-                deadline = monotonic() + 8
-                blocked = False
-                while monotonic() < deadline:
-                    with connection.cursor() as cursor:
-                        cursor.execute("SELECT pg_blocking_pids(%s)", [waiting_pid])
-                        blocked = bool(cursor.fetchone()[0])
-                    if blocked:
-                        break
-                    sleep(0.05)
-                self.assertTrue(blocked, "Expected seeding to wait for the product lock")
+                seeding.result(timeout=8)
             finally:
                 release.set()
             reservation.result(timeout=10)
-            seeding.result(timeout=20)
 
         product.refresh_from_db()
-        self.assertFalse(product.is_active)
+        self.assertTrue(product.is_active)
         self.assertTrue(StockReservationLine.objects.filter(snapshot=snapshot, product=product).exists())
 
 
