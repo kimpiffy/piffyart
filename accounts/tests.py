@@ -47,6 +47,19 @@ class DashboardMutationSecurityTests(TestCase):
     def setUp(self):
         self.client.force_login(self.staff)
 
+    def test_dashboard_bottom_logout_uses_csrf_protected_post(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        response = client.get(reverse("dashboard"))
+        html = response.content.decode()
+        form = html.split(f'<form method="post" action="{reverse("logout")}" class="mt-4">', 1)[1].split("</form>", 1)[0]
+        self.assertIn('name="csrfmiddlewaretoken"', form)
+        self.assertIn(">Log out</button>", form)
+        self.assertEqual(client.post(reverse("logout")).status_code, 403)
+        response = client.post(reverse("logout"), HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+        self.assertRedirects(response, reverse("login"))
+        self.assertNotIn("_auth_user_id", client.session)
+
     def test_get_message_detail_does_not_mark_read(self):
         response = self.client.get(reverse("dashboard_message_detail", args=[self.message.pk]))
         self.assertEqual(response.status_code, 200)
