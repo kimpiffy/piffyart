@@ -39,6 +39,7 @@ urlpatterns = [
     path("reset/done/", auth_views.PasswordResetCompleteView.as_view(), name="password_reset_complete"),
 
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("orders/", views.customer_order_history, name="customer_order_history"),
     path("orders/<int:pk>/", views.customer_order_detail, name="customer_order_detail"),
 
     # Messages

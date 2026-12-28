@@ -10,6 +10,6 @@
     {{ order.shipping_address1|default:"" }}<br>
     {% if order.shipping_address2 %}{{ order.shipping_address2 }}<br>{% endif %}
     {{ order.shipping_city|default:"" }} {{ order.shipping_postcode|default:"" }} {{ order.shipping_country|default:"" }}</p>
-  <p><a href="{% url 'dashboard' %}">Back to your account</a></p>
+  <p><a href="{% if user.is_staff %}{% url 'customer_order_history' %}{% else %}{% url 'dashboard' %}{% endif %}">Back to your account</a></p>
 </section>
 {% endblock %}

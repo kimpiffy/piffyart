@@ -167,6 +167,12 @@ def staff_required(view_func):
 def dashboard(request):
     if request.user.is_staff:
         return render(request, "accounts/dashboard.html")
+    return customer_order_history(request)
+
+
+@never_cache
+@login_required
+def customer_order_history(request):
     orders = Order.objects.filter(user=request.user).prefetch_related("items").order_by("-created_at", "-pk")
     return render(request, "accounts/customer_dashboard.html", {"orders": orders})
 

@@ -98,6 +98,37 @@ class CustomerAccountTests(TestCase):
         self.assertNotContains(response, f"Order #{self.other_order.pk}")
         self.assertNotContains(response, f"Order #{self.guest_order.pk}")
 
+    def test_staff_can_view_only_their_owned_orders_and_return_to_dashboard(self):
+        staff = get_user_model().objects.create_user(
+            username="staff-history", email="staff-history@example.test",
+            password="Staff-history-password-27!", is_staff=True,
+        )
+        own = Order.objects.create(user=staff, total_price=Decimal("15.00"))
+        guest = Order.objects.create(email=staff.email, total_price=Decimal("16.00"))
+        history = reverse("customer_order_history")
+        self.assertEqual(self.client.get(history).status_code, 302)
+        self.client.force_login(staff)
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertContains(dashboard, history)
+        self.assertContains(dashboard, "/shop/manage/products/")
+        response = self.client.get(history)
+        self.assertContains(response, f"Order #{own.pk}")
+        self.assertNotContains(response, f"Order #{self.order.pk}")
+        self.assertNotContains(response, f"Order #{guest.pk}")
+        self.assertContains(response, reverse("dashboard"))
+        self.assertIn("no-store", response["Cache-Control"])
+        detail = self.client.get(reverse("customer_order_detail", args=[own.pk]))
+        self.assertContains(detail, history)
+        self.assertEqual(self.client.get(reverse("customer_order_detail", args=[guest.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("customer_order_detail", args=[self.order.pk])).status_code, 404)
+        guest.refresh_from_db()
+        self.assertIsNone(guest.user_id)
+
+    def test_staff_order_history_empty_state(self):
+        staff = get_user_model().objects.create_user(username="empty-staff", is_staff=True)
+        self.client.force_login(staff)
+        self.assertContains(self.client.get(reverse("customer_order_history")), "You have no orders yet")
+
     def test_history_requires_login_and_other_customer_order_is_not_accessible(self):
         detail = reverse("customer_order_detail", args=[self.other_order.pk])
         self.assertEqual(self.client.get(detail).status_code, 302)
