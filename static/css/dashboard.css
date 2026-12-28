@@ -21,9 +21,17 @@ body {
 }
 
 button,
-input,
-textarea,
 select {
+  text-transform: uppercase;
+}
+
+input,
+textarea {
+  text-transform: none;
+}
+
+input::placeholder,
+textarea::placeholder {
   text-transform: uppercase;
 }
 

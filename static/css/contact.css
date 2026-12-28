@@ -201,6 +201,14 @@ html:has(body.contact-body) {
   letter-spacing: 2px;
   color: #031624;
   font-size: 13px;
+}
+
+.contact-form input,
+.contact-form textarea {
+  text-transform: none;
+}
+
+.contact-form select {
   text-transform: uppercase;
 }
 

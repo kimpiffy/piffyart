@@ -11,6 +11,14 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-28: reported login failure after password reset
+
+The reported production failure was not reproduced in isolated SQLite tests. A mixed-case test email was registered, verified, logged in, reset and logged in again through the HTTP forms. The existing active user retained its ID, received a different password hash, rejected the old and uppercased new passwords, and accepted the exact new password. Existing legacy-customer and staff login and throttle tests also passed. No production account or credentials were inspected.
+
+The input stylesheet used uppercase presentation, not credential transformation; no authentication JavaScript modifies values. That appearance and mobile input correction could contribute to confusion, but neither is a confirmed cause of the reported failure. Login attempts are limited to five per identifier per 15 minutes; the limit is not bypassed by password reset. The live user's throttle state, entered values, autofill behavior and production logs were not examined.
+
+TDD evidence: `d05bd61` records the added tests. Before the fix, the credential widget test produced eight failing subcases and the contact email test failed; afterward both passed. The isolated account and contact-input run found 63 tests, passed with three PostgreSQL-only skips. These tests do not establish the production root cause or exercise a real mobile keyboard.
+
 ## 2. Test identifiers
 
 Each existing automated test has a stable ID below. Use these IDs when discussing test coverage, creating bug-log entries, and recording relevant Git commits. For example, put `AUTO-SHOP-SEED-003` in the Verification column of an ongoing [BUGLOG.md](BUGLOG.md) entry and in the commit body as `Tests: AUTO-SHOP-SEED-003`.

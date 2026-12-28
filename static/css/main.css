@@ -254,6 +254,11 @@ body {
   overflow-y: auto;
 }
 
+input,
+textarea {
+  text-transform: none;
+}
+
 body.shop-page,
 body.shop-page main,
 body.shop-page .site-content,

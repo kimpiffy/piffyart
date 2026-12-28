@@ -1,7 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model, views as auth_views
-from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.sessions.models import Session
 from django.conf import settings
 from django.core.mail import send_mail
@@ -23,7 +22,7 @@ from urllib.parse import urlsplit
 from pages.models import ContactMessage, NewsletterSubscriber
 from shop.cart import MAX_ID, MAX_QUANTITY, clear_cart_snapshot, positive_integer
 from shop.models import Cart, CartItem, CheckoutCartSnapshot, Order, Product, ProductVariant
-from .forms import RegistrationForm
+from .forms import CustomerSetPasswordForm, RegistrationForm
 from .models import PendingRegistration, RegistrationToken, VerifiedCustomerEmail
 from .security import allow_email_request, email_key, token_hash
 
@@ -209,7 +208,7 @@ def verify_email_confirm(request):
         return render(request, "registration/verify_email.html", {"validlink": False})
 
     user = get_user_model()(email=token.pending.email, username=f"customer_{secrets.token_hex(16)}")
-    form = SetPasswordForm(user, request.POST if request.method == "POST" else None)
+    form = CustomerSetPasswordForm(user, request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             pending = PendingRegistration.objects.select_for_update().filter(pk=token.pending_id).first()
@@ -250,6 +249,8 @@ class CustomerPasswordResetView(auth_views.PasswordResetView):
 
 
 class CustomerPasswordResetConfirmView(auth_views.PasswordResetConfirmView):
+    form_class = CustomerSetPasswordForm
+
     def form_valid(self, form):
         with transaction.atomic():
             user = get_user_model().objects.select_for_update().get(pk=self.user.pk)

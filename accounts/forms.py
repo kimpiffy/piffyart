@@ -1,15 +1,20 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm, SetPasswordForm
+
+
+CREDENTIAL_INPUT_ATTRS = {
+    "autocapitalize": "none",
+    "autocorrect": "off",
+    "spellcheck": "false",
+}
 
 
 class LoginForm(AuthenticationForm):
     username = forms.CharField(
         widget=forms.TextInput(
             attrs={
-                "autocapitalize": "none",
+                **CREDENTIAL_INPUT_ATTRS,
                 "autocomplete": "username",
-                "autocorrect": "off",
-                "spellcheck": "false",
                 "class": "form-control",
                 "placeholder": "Username or email",
             }
@@ -19,7 +24,7 @@ class LoginForm(AuthenticationForm):
         widget=forms.PasswordInput(
             attrs={
                 "autocomplete": "current-password",
-                "autocapitalize": "none",
+                **CREDENTIAL_INPUT_ATTRS,
                 "class": "form-control",
                 "placeholder": "Password",
             }
@@ -43,11 +48,21 @@ class StaffLoginForm(LoginForm):
 class RegistrationForm(forms.Form):
     email = forms.EmailField(
         max_length=254,
-        widget=forms.EmailInput(attrs={"autocomplete": "email", "placeholder": "Email"}),
+        widget=forms.EmailInput(attrs={
+            **CREDENTIAL_INPUT_ATTRS, "autocomplete": "email", "placeholder": "Email",
+        }),
     )
 
 
 class CustomerPasswordResetForm(PasswordResetForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["email"].widget.attrs.update(CREDENTIAL_INPUT_ATTRS)
         self.fields["email"].widget.attrs["placeholder"] = "Email"
+
+
+class CustomerSetPasswordForm(SetPasswordForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in ("new_password1", "new_password2"):
+            self.fields[field].widget.attrs.update(CREDENTIAL_INPUT_ATTRS)

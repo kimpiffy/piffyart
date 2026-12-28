@@ -43,6 +43,9 @@ class ContactMessageForm(forms.ModelForm):
             "email": forms.EmailInput(attrs={
                 "placeholder": "Email",
                 "autocomplete": "email",
+                "autocapitalize": "none",
+                "autocorrect": "off",
+                "spellcheck": "false",
             }),
             "telephone": forms.TextInput(attrs={
                 "placeholder": "Phone number",
