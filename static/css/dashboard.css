@@ -2,6 +2,15 @@
    DASHBOARD THEME — Matches Frontend Aesthetic
 --------------------------------------------------- */
 
+@font-face {
+  font-family: "velvelyne-regular";
+  src: url('../fonts/Velvelyne-Regular.woff2') format('woff2'),
+       url('../fonts/Velvelyne-Regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
     --background: #def9d2;
   --accent: var(--modal-pink, #ff4bb3);

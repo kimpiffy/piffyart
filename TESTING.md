@@ -11,6 +11,16 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-28: shared staff management navigation
+
+The starting worktree already contained uncommitted shared-navigation styling, font and URL changes. Before this correction, `.venv/bin/python manage.py test accounts.tests shop.tests.StaffAccessTests --settings=config.test_settings --noinput` passed **17/17** tests. Headless Chromium measured both dropdowns on product management and message management at 320, 390, 768 and 1440 pixels: each menu started 2 CSS pixels below its trigger; controls, header and content remained stationary in those measured states. The starting triggers were links with button roles; keyboard Space was not tested before the change.
+
+Afterward, the focused account and management suite (`accounts.tests`, `accounts.test_customer_accounts`, `shop.tests.StaffAccessTests`, `shop.tests.ManagementMutationSecurityTests` and `shop.tests.VariantManagementTests`, using `config.test_settings`) passed **69/69** tests on isolated SQLite. A new Django regression checks the shared native dropdown buttons and their destinations on shop and contact management pages.
+
+Headless Chromium checked the same two pages at **320, 390, 400, 420, 425, 480, 768 and 1440 × 900**. Both menus aligned with their parent controls without moving the brand, controls, header or content; all menu items were within the viewport and passed hit-testing. The checks verified loaded Picnic and Velvelyne fonts, brand colours, uppercase text, mouse clicks, touch emulation at 320 and 390 pixels, keyboard Enter/Space/ArrowDown/Escape, menu switching, outside dismissal and all five destinations. Tests used a synthetic staff account, a temporary SQLite database and locally served Bootstrap 5.3.2; other external requests were blocked. No physical devices, other browsers or production were tested; no deployment was performed.
+
+The staged snapshot was tested separately without unrelated worktree changes: the same browser checks passed, and the same Django selectors passed **67/67** tests (two additional tests existed only in the unstaged worktree).
+
 ### 2026-12-28: reported login failure after password reset
 
 An isolated SQLite reproduction found a concrete login defect: the custom login form stripped leading and trailing spaces from passwords, while registration and reset saved those spaces. A password set with surrounding spaces therefore could not be used to log in. Tests `dd2a2f8` failed for both customer reset/login and staff login before `c28be69` set `strip=False`; both passed afterward. Whether the reported production password contained such spaces is unknown, so this is not a confirmed explanation of that particular incident. No production account or credentials were inspected.

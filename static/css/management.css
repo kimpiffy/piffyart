@@ -3,6 +3,51 @@
   color: #f4f1e6;
 }
 
+.staff-management .management-nav .container-fluid {
+  justify-content: flex-start;
+  gap: 0.5rem 1rem;
+}
+
+.staff-management .management-nav {
+  position: relative;
+  z-index: 10000;
+  overflow: visible;
+}
+
+.staff-management .management-nav .navbar-brand {
+  font-family: "picnic", sans-serif;
+  font-weight: 700;
+  color: var(--lilac, #7b6cf6) !important;
+}
+
+.staff-management .management-nav .navbar-nav {
+  flex-wrap: wrap;
+}
+
+.staff-management .management-nav :is(.nav-link, .dropdown-item) {
+  font-family: "velvelyne-regular", sans-serif;
+  text-transform: uppercase;
+  color: var(--uranium, #e0ff9a) !important;
+}
+
+.staff-management .management-nav .dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 0 !important;
+  width: max-content !important;
+  min-width: 10rem !important;
+  max-width: none !important;
+  margin-top: 0;
+  padding: 0.5rem 0;
+  background: #031624 !important;
+  border: 1px solid var(--lilac, #7b6cf6);
+  transform: none !important;
+}
+
+.staff-management .management-nav .dropdown-item:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
 .staff-management .card {
   background-color: #fff;
   color: #031624;

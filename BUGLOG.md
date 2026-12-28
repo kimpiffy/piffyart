@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Shared staff management navigation (28 December 2026)
+
+In the existing worktree, the shared management dropdowns opened 2 CSS pixels below their parent controls at each tested desktop and mobile width. The baseline already contained uncommitted navigation styling and corrected staff-section URLs; its controls and content did not move in the measured checks. The dropdown triggers were links with button roles rather than native buttons.
+
+The shared navigation now uses native dropdown buttons, static Bootstrap positioning and parent-anchored menus, with the existing Picnic and Velvelyne fonts and brand colours. The existing related worktree changes are retained. The isolated regression suite passed **69/69** tests and headless Chromium checks passed at eight widths, including touch and keyboard interactions. See [TESTING.md](TESTING.md#2026-12-28-shared-staff-management-navigation) for scope and limitations.
+
 ## Customer order return enquiries (28 December 2026)
 
 The customer order detail page now uses the brand pink for Delivery details and its navigation links, and offers an editable order-number-prefilled return enquiry through the existing contact form. No automatic return, refund or order association is created. The supplied number is not proof of ownership.

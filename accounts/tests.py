@@ -74,6 +74,25 @@ class DashboardMutationSecurityTests(TestCase):
                 if name not in ("dashboard_messages",):
                     self.assertContains(response, 'class="management-delete"')
 
+    def test_shared_management_navigation_has_keyboard_buttons_and_destinations(self):
+        for page in ("shop:manage_products", "dashboard_messages"):
+            with self.subTest(page=page):
+                response = self.client.get(reverse(page))
+                for dropdown_id, label in (("shopDropdown", "Shop"), ("contactDropdown", "Contact")):
+                    self.assertContains(
+                        response,
+                        f'<button class="nav-link dropdown-toggle" type="button" '
+                        f'id="{dropdown_id}" data-bs-toggle="dropdown" '
+                        f'data-bs-display="static" aria-expanded="false">{label}</button>',
+                        html=True,
+                    )
+                    self.assertContains(response, f'aria-labelledby="{dropdown_id}"')
+                for destination in (
+                    "shop:manage_products", "shop:manage_categories", "shop:manage_orders",
+                    "dashboard_messages", "dashboard_newsletter",
+                ):
+                    self.assertContains(response, f'href="{reverse(destination)}"')
+
     def test_dashboard_bottom_logout_uses_csrf_protected_post(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.staff)
