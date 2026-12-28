@@ -1,13 +1,17 @@
-{% extends "base.html" %}
+{% extends "registration/account_base.html" %}
 {% block title %}Verify email | Kim Piffy{% endblock %}
 {% block content %}
-<section class="account-shell">
+<section class="account-shell login-shell">
   {% if validlink %}
-    <h1>Choose a password</h1>
+    <h1 class="contact-title">Choose a password</h1>
     <p>Choose a password to finish creating your account.</p>
-    <form method="post" class="account-form">{% csrf_token %}{{ form.as_p }}<button type="submit">Create account</button></form>
+    <form method="post" class="contact-form login-form">
+      {% csrf_token %}
+      {% include "components/password_fields.html" %}
+      <div class="actions"><button type="submit" class="contact-btn">Create account</button></div>
+    </form>
   {% else %}
-    <h1>Link unavailable</h1>
+    <h1 class="contact-title">Link unavailable</h1>
     <p>This link is invalid or has expired. <a href="{% url 'register' %}">Request another verification link</a>.</p>
   {% endif %}
   <p><a href="{% url 'shop:shop_index' %}">Continue shopping</a> — guest checkout is available.</p>

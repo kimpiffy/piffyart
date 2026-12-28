@@ -193,3 +193,36 @@ class CustomerAccountTests(TestCase):
                 self.assertContains(response, "account-page")
                 self.assertContains(response, "css/login.css")
                 self.assertContains(response, 'class="contact-title"')
+
+    def test_password_setup_keeps_accessible_guidance_and_errors(self):
+        self.client.post(reverse("register"), {"email": "new-setup@example.test"})
+        path = urlsplit(next(word for word in mail.outbox[-1].body.split() if "/verify/" in word)).path
+        confirmation = self.client.get(path)
+        response = self.client.post(confirmation.url, {
+            "new_password1": "Strong-password-example-42!",
+            "new_password2": "Different-password-example-42!",
+        })
+        self.assertContains(response, 'for="id_new_password1"')
+        self.assertContains(response, 'id="id_new_password1_helptext"')
+        self.assertContains(response, 'aria-describedby="id_new_password1_helptext"')
+        self.assertContains(response, "The two password fields")
+        self.assertContains(response, 'class="contact-btn"')
+
+    def test_verification_success_uses_the_login_message(self):
+        self.client.post(reverse("register"), {"email": "new-verified@example.test"})
+        path = urlsplit(next(word for word in mail.outbox[-1].body.split() if "/verify/" in word)).path
+        confirmation = self.client.get(path)
+        response = self.client.post(confirmation.url, {
+            "new_password1": "Strong-password-example-42!",
+            "new_password2": "Strong-password-example-42!",
+        }, follow=True)
+        self.assertContains(response, "Your email is verified and your account is ready.")
+        self.assertContains(response, 'class="alert alert-secondary"')
+        self.assertContains(response, "css/login.css")
+
+    def test_empty_account_history_uses_the_account_layout(self):
+        empty_user = get_user_model().objects.create_user(username="empty-history")
+        self.client.force_login(empty_user)
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, 'class="contact-title"')
+        self.assertContains(response, "You have no orders yet.")

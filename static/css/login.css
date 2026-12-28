@@ -32,3 +32,27 @@
 .login-shell .login-forgot {
   margin-top: 2rem;
 }
+
+.login-shell .password-help,
+.login-shell .errorlist {
+  color: #ff9acf;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+
+.login-shell .password-help {
+  color: #f4f1e6;
+}
+
+.login-shell .password-help ul,
+.login-shell .errorlist {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.login-shell .alert {
+  color: #031624;
+  background: #e0ff9a;
+  border: 1px solid #ff4bb3;
+  border-radius: 12px;
+}

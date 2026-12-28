@@ -1,11 +1,11 @@
-{% extends "base.html" %}
+{% extends "registration/account_base.html" %}
 {% block title %}Your account | Kim Piffy{% endblock %}
 {% block content %}
-<section class="account-shell account-shell--wide">
-  <h1>Your account</h1>
+<section class="account-shell account-shell--wide login-shell">
+  <h1 class="contact-title">Your account</h1>
   <p>Signed in as {{ user.email|default:user.username }}.</p>
   <p><a href="{% url 'shop:shop_index' %}">Continue shopping</a></p>
-  <form method="post" action="{% url 'logout' %}" class="account-form">{% csrf_token %}<button type="submit">Log out</button></form>
+  <form method="post" action="{% url 'logout' %}" class="contact-form">{% csrf_token %}<div class="actions"><button type="submit" class="contact-btn">Log out</button></div></form>
   <h2>Order history</h2>
   {% for order in orders %}
     <article class="account-order">
