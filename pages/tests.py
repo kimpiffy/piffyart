@@ -7,6 +7,17 @@ from django.urls import reverse
 
 from shop.models import Category, Product
 
+from .forms import ContactMessageForm
+
+
+class ContactInputTests(TestCase):
+    def test_email_disables_text_correction_and_supports_autofill(self):
+        attrs = ContactMessageForm().fields["email"].widget.attrs
+        self.assertEqual(attrs.get("autocapitalize"), "none")
+        self.assertEqual(attrs.get("autocorrect"), "off")
+        self.assertEqual(attrs.get("spellcheck"), "false")
+        self.assertEqual(attrs.get("autocomplete"), "email")
+
 
 class HomepageNavigationTests(TestCase):
     def test_footer_navigation_contains_requested_links(self):

@@ -236,6 +236,64 @@ class AuthenticationSecurityTests(TestCase):
         self.client.logout()
         self.assertFalse(self.client.login(username="new@example.test", password=new_password))
 
+    def test_verified_customer_can_login_after_password_reset(self):
+        self.request_verification("Mixed.Case@example.test")
+        self.complete_verification(self.verification_link())
+        user = get_user_model().objects.get(email__iexact="mixed.case@example.test")
+        original_pk, original_hash = user.pk, user.password
+        response = self.client.post(reverse("login"), {
+            "username": "MIXED.CASE@example.test", "password": self.password,
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.client.post(reverse("logout"))
+
+        self.client.post(reverse("password_reset"), {"email": "mixed.case@example.test"})
+        path = urlsplit(next(word for word in mail.outbox[-1].body.split() if "/reset/" in word)).path
+        confirmation = self.client.get(path)
+        new_password = "Different-Mixed-case-Password-897!"
+        response = self.client.post(confirmation.url, {
+            "new_password1": new_password, "new_password2": new_password,
+        })
+        self.assertRedirects(response, reverse("password_reset_complete"))
+        user.refresh_from_db()
+        self.assertEqual(user.pk, original_pk)
+        self.assertNotEqual(user.password, original_hash)
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.check_password(new_password))
+        self.assertFalse(user.check_password(self.password))
+        self.assertFalse(user.check_password(new_password.upper()))
+        self.assertContains(self.client.post(reverse("login"), {
+            "username": "mixed.case@example.test", "password": self.password,
+        }), "Please enter a correct")
+        response = self.client.post(reverse("login"), {
+            "username": "mixed.case@example.test", "password": new_password,
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), original_pk)
+
+    def test_credential_fields_disable_text_correction_and_support_autofill(self):
+        self.request_verification()
+        verification = self.client.get(self.verification_link())
+        self.client.post(reverse("password_reset"), {"email": self.legacy.email})
+        reset_path = urlsplit(next(word for word in mail.outbox[-1].body.split() if "/reset/" in word)).path
+        reset = self.client.get(reset_path)
+        forms = (
+            (self.client.get(reverse("login")), {"username": "username", "password": "current-password"}),
+            (self.client.get(reverse("staff_login")), {"username": "username", "password": "current-password"}),
+            (self.client.get(reverse("register")), {"email": "email"}),
+            (self.client.get(reverse("password_reset")), {"email": "email"}),
+            (self.client.get(verification.url), {"new_password1": "new-password", "new_password2": "new-password"}),
+            (self.client.get(reset.url), {"new_password1": "new-password", "new_password2": "new-password"}),
+        )
+        for response, fields in forms:
+            for name, autocomplete in fields.items():
+                with self.subTest(path=response.request["PATH_INFO"], field=name):
+                    attrs = response.context["form"].fields[name].widget.attrs
+                    self.assertEqual(attrs.get("autocapitalize"), "none")
+                    self.assertEqual(attrs.get("autocorrect"), "off")
+                    self.assertEqual(attrs.get("spellcheck"), "false")
+                    self.assertEqual(attrs.get("autocomplete"), autocomplete)
+
     def test_activation_does_not_claim_historical_guest_orders(self):
         order = Order.objects.create(email="new@example.test", total_price="12.00")
         self.request_verification()
