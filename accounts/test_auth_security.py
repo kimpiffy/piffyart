@@ -294,6 +294,33 @@ class AuthenticationSecurityTests(TestCase):
                     self.assertEqual(attrs.get("spellcheck"), "false")
                     self.assertEqual(attrs.get("autocomplete"), autocomplete)
 
+    def test_customer_can_login_with_password_reset_to_include_outer_spaces(self):
+        self.request_verification()
+        self.complete_verification(self.verification_link())
+        user = get_user_model().objects.get(email="new@example.test")
+        self.client.post(reverse("password_reset"), {"email": user.email})
+        path = urlsplit(next(word for word in mail.outbox[-1].body.split() if "/reset/" in word)).path
+        confirmation = self.client.get(path)
+        password = " Mixed-case-reset-password-76! "
+        self.assertRedirects(self.client.post(confirmation.url, {
+            "new_password1": password, "new_password2": password,
+        }), reverse("password_reset_complete"))
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(password))
+        self.assertFalse(user.check_password(password.strip()))
+        self.assertRedirects(self.client.post(reverse("login"), {
+            "username": user.email, "password": password,
+        }), reverse("dashboard"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+
+    def test_staff_login_preserves_password_outer_spaces(self):
+        password = " Mixed-case-staff-password-76! "
+        self.staff.set_password(password)
+        self.staff.save(update_fields=["password"])
+        self.assertRedirects(self.client.post(reverse("staff_login"), {
+            "username": self.staff.username, "password": password,
+        }), reverse("dashboard"))
+
     def test_activation_does_not_claim_historical_guest_orders(self):
         order = Order.objects.create(email="new@example.test", total_price="12.00")
         self.request_verification()
