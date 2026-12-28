@@ -1,5 +1,15 @@
 # Piffy Studio Development and Bug Log
 
+## Legacy email login and staff order history (28 December 2026)
+
+The owner-provided read-only diagnostic found an active staff account with no verified-email record, a username different from the exact email entered, three linked orders and one unlinked matching-email order. The unlinked order's original ownership is unknown. The diagnostic alone did not prove which account a particular reset changed or confirm the deployed code version.
+
+An isolated legacy reset/login regression failed in `a99a482`: reset and username login succeeded, but email login did not. `16c4217` adds a separate email-ownership confirmation that does not change the existing password, and verifies a unique legacy address after a successful password reset. Ambiguous addresses are not verified or used to claim orders. `3c64f66` preserves unexpected integrity errors rather than treating them as duplicate conflicts.
+
+Staff were directed to the management dashboard, which did not show their personal orders. Two new isolated staff-history tests failed before `e3d7db7` added a separate account-owned history page and a return link to the staff dashboard. Other users' orders and unlinked orders remain inaccessible through that history.
+
+Final isolated SQLite suite: **262 tests run, 256 passed, six PostgreSQL-only skips**. Real PostgreSQL concurrency, SMTP delivery and the deployed workflow remain unverified. No production data was changed or deployment performed. See [TESTING.md](TESTING.md#2026-12-28-legacy-email-login-and-staff-order-history) for the test evidence and instructions.
+
 ## Task 011: customer accounts (21 December 2026)
 
 | Finding | Evidence and outcome |
