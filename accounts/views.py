@@ -1,14 +1,18 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model, views as auth_views
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.contrib.sessions.models import Session
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import render, get_object_or_404, redirect, resolve_url
 from django.http import HttpResponse, HttpResponseForbidden
 from django.utils import timezone
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 import csv
@@ -22,13 +26,42 @@ from urllib.parse import urlsplit
 from pages.models import ContactMessage, NewsletterSubscriber
 from shop.cart import MAX_ID, MAX_QUANTITY, clear_cart_snapshot, positive_integer
 from shop.models import Cart, CartItem, CheckoutCartSnapshot, Order, Product, ProductVariant
-from .forms import CustomerSetPasswordForm, RegistrationForm
+from .forms import CustomerPasswordResetForm, CustomerSetPasswordForm, RegistrationForm
 from .models import PendingRegistration, RegistrationToken, VerifiedCustomerEmail
 from .security import allow_email_request, email_key, token_hash
 
 
 logger = logging.getLogger(__name__)
 REGISTRATION_SESSION_KEY = "_registration_token_hash"
+LEGACY_VERIFY_SESSION_KEY = "_existing_email_verification"
+
+
+class ExistingEmailTokenGenerator(PasswordResetTokenGenerator):
+    key_salt = "accounts.tokens.ExistingEmailTokenGenerator"
+
+
+existing_email_token = ExistingEmailTokenGenerator()
+
+
+def save_verified_email(user):
+    key = email_key(user.email)
+    if (
+        not user.email
+        or get_user_model().objects.filter(email__iexact=user.email).exclude(pk=user.pk).exists()
+        or VerifiedCustomerEmail.objects.filter(email_key=key).exclude(user=user).exists()
+    ):
+        return False
+    try:
+        with transaction.atomic():
+            verified, _ = VerifiedCustomerEmail.objects.select_for_update().get_or_create(
+                user=user, defaults={"email_key": key}
+            )
+            if verified.email_key != key:
+                verified.email_key = key
+                verified.save(update_fields=["email_key"])
+    except IntegrityError:
+        return False
+    return True
 
 
 class CustomerLoginView(auth_views.LoginView):
@@ -187,6 +220,90 @@ def registration_done(request):
 
 
 @never_cache
+def legacy_email_request(request):
+    form = RegistrationForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"].strip()
+        if allow_email_request(request, "existing-verification", email):
+            users = list(CustomerPasswordResetForm().get_users(email))
+            if (
+                len(users) == 1
+                and get_user_model().objects.filter(email__iexact=users[0].email).count() == 1
+                and not VerifiedCustomerEmail.objects.filter(
+                    email_key=email_key(users[0].email)
+                ).exists()
+            ):
+                user = users[0]
+                uid = urlsafe_base64_encode(force_bytes(user.pk))
+                token = existing_email_token.make_token(user)
+                link = settings.AUTH_EMAIL_BASE_URL + resolve_url(
+                    "legacy_email_verify", uidb64=uid, token=token
+                )
+                try:
+                    send_mail(
+                        "Verify your Piffy Studio account email",
+                        f"Use this link to enable email login for your existing account:\n{link}\n"
+                        "If you did not request this, you can ignore this email.",
+                        settings.DEFAULT_FROM_EMAIL, [user.email],
+                    )
+                except (OSError, SMTPException):
+                    logger.exception("Could not send an existing account verification email.")
+        return redirect("legacy_email_done")
+    return render(request, "registration/legacy_email_request.html", {"form": form})
+
+
+@never_cache
+def legacy_email_done(request):
+    return render(request, "registration/legacy_email_done.html")
+
+
+def existing_email_user(uid, token, lock=False):
+    try:
+        pk = force_str(urlsafe_base64_decode(uid))
+        users = get_user_model().objects
+        if lock:
+            users = users.select_for_update()
+        user = users.get(pk=pk)
+    except (TypeError, ValueError, OverflowError, UnicodeDecodeError, ValidationError,
+            get_user_model().DoesNotExist):
+        return None
+    if (
+        not user.is_active
+        or not user.has_usable_password()
+        or not existing_email_token.check_token(user, token)
+        or VerifiedCustomerEmail.objects.filter(user=user, email_key=email_key(user.email)).exists()
+    ):
+        return None
+    return user
+
+
+@never_cache
+def legacy_email_verify(request, uidb64, token):
+    request.session.pop(LEGACY_VERIFY_SESSION_KEY, None)
+    if existing_email_user(uidb64, token) is None:
+        return render(request, "registration/legacy_email_confirm.html", {"validlink": False})
+    request.session[LEGACY_VERIFY_SESSION_KEY] = [uidb64, token]
+    return redirect("legacy_email_confirm")
+
+
+@never_cache
+def legacy_email_confirm(request):
+    verification = request.session.get(LEGACY_VERIFY_SESSION_KEY)
+    if not isinstance(verification, list) or len(verification) != 2:
+        return render(request, "registration/legacy_email_confirm.html", {"validlink": False})
+    if request.method == "POST":
+        with transaction.atomic():
+            user = existing_email_user(*verification, lock=True)
+            if user is None or not save_verified_email(user):
+                return render(request, "registration/legacy_email_confirm.html", {"validlink": False})
+        request.session.pop(LEGACY_VERIFY_SESSION_KEY, None)
+        messages.success(request, "Your email is verified. You can now log in using your email.")
+        return redirect("login")
+    valid = existing_email_user(*verification) is not None
+    return render(request, "registration/legacy_email_confirm.html", {"validlink": valid})
+
+
+@never_cache
 def verify_email(request, token):
     digest = token_hash(token) if len(token) <= 128 else ""
     valid = RegistrationToken.objects.filter(token_hash=digest, expires_at__gt=timezone.now()).exists()
@@ -258,17 +375,16 @@ class CustomerPasswordResetConfirmView(auth_views.PasswordResetConfirmView):
             if not self.token_generator.check_token(user, token):
                 self.validlink = False
                 return self.render_to_response(self.get_context_data())
-            verified = VerifiedCustomerEmail.objects.select_for_update().filter(user=user).first()
-            if verified:
-                key = email_key(user.email)
-                if (
-                    get_user_model().objects.filter(email__iexact=user.email).exclude(pk=user.pk).exists()
-                    or VerifiedCustomerEmail.objects.filter(email_key=key).exclude(user=user).exists()
-                ):
+            had_verified_email = VerifiedCustomerEmail.objects.filter(user=user).exists()
+            if not save_verified_email(user):
+                if had_verified_email:
                     form.add_error(None, "We could not update this account. Please contact the studio.")
                     return self.form_invalid(form)
-                verified.email_key = key
-                verified.save(update_fields=["email_key"])
+                messages.warning(
+                    self.request,
+                    "Your password was changed, but email login could not be enabled. "
+                    "Please log in with your username or contact the studio.",
+                )
             form.user = user
             self.user = user
             return super().form_valid(form)

@@ -1,0 +1,19 @@
+{% extends "registration/account_base.html" %}
+{% block title %}Verify account email | Kim Piffy{% endblock %}
+{% block content %}
+<section class="account-shell login-shell">
+  <h1 class="contact-title">Verify account email</h1>
+  <p>Enter the email on your existing account to request a verification link. Your password will not change.</p>
+  <form method="post" class="contact-form login-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="field">
+      <label class="login-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+      {{ form.email }}
+      {{ form.email.errors }}
+    </div>
+    <div class="actions"><button type="submit" class="contact-btn">send link</button></div>
+  </form>
+  <p><a href="{% url 'login' %}">Back to login</a></p>
+</section>
+{% endblock %}

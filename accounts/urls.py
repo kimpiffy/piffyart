@@ -25,6 +25,10 @@ urlpatterns = [
     path("register/done/", views.registration_done, name="registration_done"),
     path("verify/confirm/", views.verify_email_confirm, name="verify_email_confirm"),
     path("verify/<str:token>/", views.verify_email, name="verify_email"),
+    path("verify-existing/", views.legacy_email_request, name="legacy_email_request"),
+    path("verify-existing/done/", views.legacy_email_done, name="legacy_email_done"),
+    path("verify-existing/confirm/", views.legacy_email_confirm, name="legacy_email_confirm"),
+    path("verify-existing/<uidb64>/<token>/", views.legacy_email_verify, name="legacy_email_verify"),
     path(
         "password-reset/",
         views.CustomerPasswordResetView.as_view(form_class=CustomerPasswordResetForm),

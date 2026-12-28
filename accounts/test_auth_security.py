@@ -109,6 +109,117 @@ class AuthenticationSecurityTests(TestCase):
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.legacy.pk)
         self.assertTrue(VerifiedCustomerEmail.objects.filter(user=self.legacy).exists())
 
+    def test_existing_accounts_can_verify_email_without_changing_password(self):
+        for user in (self.legacy, self.staff):
+            with self.subTest(staff=user.is_staff):
+                original = (user.pk, user.username, user.password, user.is_staff)
+                self.assertFalse(self.client.login(username=user.email, password=self.password))
+                response = self.client.post(reverse("legacy_email_request"), {"email": user.email.upper()})
+                self.assertRedirects(response, reverse("legacy_email_done"))
+                link = urlsplit(next(word for word in mail.outbox[-1].body.split()
+                                     if "/verify-existing/" in word)).path
+                landing = self.client.get(link)
+                self.assertEqual(landing.status_code, 302)
+                self.assertEqual(landing["Referrer-Policy"], "no-referrer")
+                self.assertNotIn(link, landing.url)
+                self.assertFalse(VerifiedCustomerEmail.objects.filter(user=user).exists())
+                self.assertRedirects(self.client.post(landing.url), reverse("login"))
+                user.refresh_from_db()
+                self.assertEqual((user.pk, user.username, user.password, user.is_staff), original)
+                self.assertContains(self.client.get(link), "invalid")
+                self.assertTrue(self.client.login(username=user.email.upper(), password=self.password))
+                self.client.logout()
+                self.assertTrue(self.client.login(username=user.username, password=self.password))
+                self.client.logout()
+
+    def test_legacy_staff_password_reset_enables_verified_email_login(self):
+        original_pk = self.staff.pk
+        self.client.post(reverse("password_reset"), {"email": self.staff.email})
+        path = urlsplit(next(word for word in mail.outbox[-1].body.split() if "/reset/" in word)).path
+        confirmation = self.client.get(path)
+        new_password = "New-staff-password-792!"
+        self.assertRedirects(self.client.post(confirmation.url, {
+            "new_password1": new_password, "new_password2": new_password,
+        }), reverse("password_reset_complete"))
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.pk, original_pk)
+        self.assertTrue(self.staff.is_staff)
+        self.assertFalse(self.staff.check_password(self.password))
+        self.assertTrue(self.client.login(username=self.staff.email, password=new_password))
+        self.client.logout()
+        self.assertTrue(self.client.login(username=self.staff.username, password=new_password))
+
+    def test_existing_email_verification_rejects_ambiguous_and_inactive_accounts(self):
+        get_user_model().objects.create_user(
+            username="duplicate", email=self.legacy.email.upper(), password=self.password,
+        )
+        self.staff.is_active = False
+        self.staff.save(update_fields=["is_active"])
+        for email in (self.legacy.email, self.staff.email, "unknown@example.test"):
+            self.assertRedirects(
+                self.client.post(reverse("legacy_email_request"), {"email": email}),
+                reverse("legacy_email_done"),
+            )
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(VerifiedCustomerEmail.objects.exists())
+
+    def test_existing_email_verification_link_requires_post_and_csrf_and_is_not_a_reset_link(self):
+        self.client.post(reverse("legacy_email_request"), {"email": self.staff.email})
+        path = urlsplit(next(word for word in mail.outbox[-1].body.split()
+                             if "/verify-existing/" in word)).path
+        uid, token = path.strip("/").split("/")[-2:]
+        reset = reverse("password_reset_confirm", args=[uid, token])
+        self.assertContains(self.client.get(reset), "invalid")
+        client = Client(enforce_csrf_checks=True)
+        response = client.get(path)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(client.get(response.url)["Referrer-Policy"], "same-origin")
+        self.assertEqual(client.post(response.url).status_code, 403)
+        self.assertFalse(VerifiedCustomerEmail.objects.filter(user=self.staff).exists())
+        landing = self.client.get(path)
+        self.staff.email = "changed@example.test"
+        self.staff.save(update_fields=["email"])
+        self.assertContains(self.client.post(landing.url), "invalid")
+        self.assertFalse(VerifiedCustomerEmail.objects.filter(user=self.staff).exists())
+
+    def test_existing_email_verification_requests_are_throttled(self):
+        responses = [self.client.post(reverse("legacy_email_request"), {"email": self.staff.email})
+                     for _ in range(3)]
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(len({(r.status_code, r.url) for r in responses}), 1)
+
+    def test_existing_email_verification_expires_and_rechecks_duplicate_accounts(self):
+        self.client.post(reverse("legacy_email_request"), {"email": self.legacy.email})
+        path = urlsplit(next(word for word in mail.outbox[-1].body.split()
+                             if "/verify-existing/" in word)).path
+        future = datetime.now() + timedelta(seconds=3601)
+        with patch("django.contrib.auth.tokens.PasswordResetTokenGenerator._now", return_value=future):
+            self.assertContains(self.client.get(path), "invalid")
+        landing = self.client.get(path)
+        get_user_model().objects.create_user(
+            username="duplicate-later", email=self.legacy.email.upper(), password=self.password,
+        )
+        self.assertContains(self.client.post(landing.url), "cannot be used")
+        self.assertFalse(VerifiedCustomerEmail.objects.filter(user=self.legacy).exists())
+
+    def test_ambiguous_legacy_reset_changes_password_without_verifying_email(self):
+        get_user_model().objects.create_user(
+            username="duplicate-reset", email=self.legacy.email.upper(), password=self.password,
+        )
+        self.client.post(reverse("password_reset"), {"email": self.legacy.email})
+        self.assertEqual(len(mail.outbox), 2)
+        path = urlsplit(next(word for word in mail.outbox[0].body.split() if "/reset/" in word)).path
+        landing = self.client.get(path)
+        new_password = "New-ambiguous-password-785!"
+        response = self.client.post(landing.url, {
+            "new_password1": new_password, "new_password2": new_password,
+        }, follow=True)
+        self.assertContains(response, "email login could not be enabled")
+        self.legacy.refresh_from_db()
+        self.assertTrue(self.legacy.check_password(new_password))
+        self.assertFalse(VerifiedCustomerEmail.objects.filter(user=self.legacy).exists())
+        self.assertTrue(self.client.login(username=self.legacy.username, password=new_password))
+
     def test_registration_does_not_disclose_existing_email(self):
         known = self.request_verification("LEGACY@example.test")
         unknown = self.request_verification("unknown@example.test")

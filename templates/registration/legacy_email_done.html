@@ -1,0 +1,10 @@
+{% extends "registration/account_base.html" %}
+{% block title %}Check your email | Kim Piffy{% endblock %}
+{% block content %}
+<section class="account-shell login-shell">
+  <h1 class="contact-title">Check your email</h1>
+  <p>If your account is eligible, a verification link has been sent. Please also check your spam folder.</p>
+  <p>Links expire after one hour. If no email arrives, you can still log in with your username or contact the studio.</p>
+  <p><a href="{% url 'login' %}">Back to login</a></p>
+</section>
+{% endblock %}

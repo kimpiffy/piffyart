@@ -10,7 +10,7 @@ from .security import allow_attempt, client_address, throttle_key
 class AuthenticationThrottleMiddleware(MiddlewareMixin):
     def process_view(self, request, view_func, view_args, view_kwargs):
         name = request.resolver_match.view_name
-        if name in ("verify_email", "verify_email_confirm"):
+        if name in ("verify_email", "verify_email_confirm", "legacy_email_verify", "legacy_email_confirm"):
             allowed = allow_attempt(
                 "verification-ip", client_address(request), settings.AUTH_VERIFY_IP_LIMIT
             )
@@ -35,9 +35,12 @@ class AuthenticationThrottleMiddleware(MiddlewareMixin):
         ):
             AuthenticationThrottle.objects.filter(key=request.authentication_throttle_key).delete()
         match = getattr(request, "resolver_match", None)
-        if match and match.view_name in ("verify_email", "verify_email_confirm", "password_reset_confirm"):
+        if match and match.view_name in (
+            "verify_email", "verify_email_confirm", "legacy_email_verify",
+            "legacy_email_confirm", "password_reset_confirm",
+        ):
             tokenless_form = (
-                match.view_name == "verify_email_confirm"
+                match.view_name in ("verify_email_confirm", "legacy_email_confirm")
                 or (match.view_name == "password_reset_confirm" and match.kwargs.get("token") == "set-password")
             )
             response["Referrer-Policy"] = "same-origin" if tokenless_form else "no-referrer"
