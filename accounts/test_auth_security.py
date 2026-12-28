@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from shop.models import CartItem, Category, Order, Product
 
-from .models import AuthenticationThrottle, PendingRegistration, RegistrationToken
+from .models import AuthenticationThrottle, PendingRegistration, RegistrationToken, VerifiedCustomerEmail
 from .security import allow_attempt
 
 
@@ -77,6 +77,37 @@ class AuthenticationSecurityTests(TestCase):
             with self.subTest(user=user.username):
                 self.assertTrue(self.client.login(username=user.username, password=self.password))
                 self.client.logout()
+
+    def test_legacy_customer_can_login_by_email_after_successful_reset(self):
+        guest_order = Order.objects.create(email=self.legacy.email, total_price="12.00")
+        self.assertFalse(VerifiedCustomerEmail.objects.filter(user=self.legacy).exists())
+        self.client.post(reverse("password_reset"), {"email": self.legacy.email.upper()})
+        path = urlsplit(next(word for word in mail.outbox[-1].body.split() if "/reset/" in word)).path
+        confirmation = self.client.get(path)
+        new_password = "New-legacy-password-628!"
+        response = self.client.post(confirmation.url, {
+            "new_password1": new_password, "new_password2": new_password,
+        })
+        self.assertRedirects(response, reverse("password_reset_complete"))
+        self.legacy.refresh_from_db()
+        self.assertTrue(self.legacy.check_password(new_password))
+        self.assertFalse(self.legacy.check_password(self.password))
+        guest_order.refresh_from_db()
+        self.assertIsNone(guest_order.user_id)
+
+        response = self.client.post(reverse("login"), {
+            "username": self.legacy.username, "password": new_password,
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.legacy.pk)
+        self.client.post(reverse("logout"))
+
+        response = self.client.post(reverse("login"), {
+            "username": self.legacy.email, "password": new_password,
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.legacy.pk)
+        self.assertTrue(VerifiedCustomerEmail.objects.filter(user=self.legacy).exists())
 
     def test_registration_does_not_disclose_existing_email(self):
         known = self.request_verification("LEGACY@example.test")
