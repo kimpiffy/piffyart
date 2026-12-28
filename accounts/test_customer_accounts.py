@@ -175,13 +175,15 @@ class CustomerAccountTests(TestCase):
             reverse("registration_done"), verification.url,
             "/accounts/verify/invalid-token/", reverse("password_reset"),
             reverse("password_reset_done"), reset.url,
+            reset_path.rsplit("/", 2)[0] + "/invalid/",
             reverse("password_reset_complete"),
         ]
         for url in urls:
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "account-page")
+                self.assertContains(response, '<body class="d-flex flex-column min-vh-100 account-page">')
+                self.assertContains(response, '<nav id="navbar"')
                 self.assertContains(response, "css/login.css")
                 if url != reverse("staff_login"):
                     self.assertContains(response, 'class="contact-title"')
@@ -190,7 +192,8 @@ class CustomerAccountTests(TestCase):
         for url in (reverse("dashboard"), reverse("customer_order_detail", args=[self.order.pk])):
             with self.subTest(url=url):
                 response = self.client.get(url)
-                self.assertContains(response, "account-page")
+                self.assertContains(response, '<body class="d-flex flex-column min-vh-100 account-page">')
+                self.assertContains(response, '<nav id="navbar"')
                 self.assertContains(response, "css/login.css")
                 self.assertContains(response, 'class="contact-title"')
 
@@ -219,6 +222,8 @@ class CustomerAccountTests(TestCase):
         self.assertContains(response, "Your email is verified and your account is ready.")
         self.assertContains(response, 'class="alert alert-secondary"')
         self.assertContains(response, "css/login.css")
+        self.assertContains(response, '<body class="d-flex flex-column min-vh-100 account-page">')
+        self.assertContains(response, '<nav id="navbar"')
 
     def test_empty_account_history_uses_the_account_layout(self):
         empty_user = get_user_model().objects.create_user(username="empty-history")
@@ -226,3 +231,5 @@ class CustomerAccountTests(TestCase):
         response = self.client.get(reverse("dashboard"))
         self.assertContains(response, 'class="contact-title"')
         self.assertContains(response, "You have no orders yet.")
+        self.assertContains(response, '<body class="d-flex flex-column min-vh-100 account-page">')
+        self.assertContains(response, '<nav id="navbar"')
