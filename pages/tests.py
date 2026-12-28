@@ -1,8 +1,11 @@
 from pathlib import Path
 import re
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+
+from shop.models import Category, Product
 
 
 class HomepageNavigationTests(TestCase):
@@ -16,8 +19,40 @@ class HomepageNavigationTests(TestCase):
             (reverse("pages:about"), "ABOUT"),
             (reverse("shop:shop_index"), "SHOP"),
             (reverse("pages:contact"), "CONTACT"),
-            (reverse("login"), "LOGIN"),
+            (reverse("staff_login"), "STAFF"),
         ])
+
+    def test_guest_login_is_next_to_cart_on_shop_pages_only(self):
+        category = Category.objects.create(name="Navigation test")
+        product = Product.objects.create(title="Navigation test", category=category, price="1.00")
+        urls = [
+            reverse("pages:home"),
+            reverse("shop:shop_index"),
+            reverse("shop:product_detail", args=[product.slug]),
+            reverse("shop:cart"),
+            reverse("shop:cancel"),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode()
+                menu = html.split('<div class="collapse navbar-collapse nav-panel"', 1)[1].split("</nav>", 1)[0]
+                self.assertNotIn(reverse("login"), menu)
+                if url != reverse("pages:home"):
+                    cart = html.split('<div class="cart-nav-shell"', 1)[1].split("</div>", 1)[0]
+                    self.assertIn(f'<a class="cart-login picnic-interactive" href="{reverse("login")}">Log in</a>', cart)
+                    self.assertIn('class="cart-icon-fixed"', cart)
+                else:
+                    self.assertNotIn('class="cart-login"', html)
+
+    def test_authenticated_users_keep_account_navigation(self):
+        user = get_user_model().objects.create_user(username="customer", password="testpass123")
+        self.client.force_login(user)
+        html = self.client.get(reverse("shop:shop_index")).content.decode()
+        menu = html.split('<div class="collapse navbar-collapse nav-panel"', 1)[1].split("</nav>", 1)[0]
+        self.assertIn(f'href="{reverse("dashboard")}">Account</a>', menu)
+        self.assertNotIn('class="cart-login"', html)
 
     def test_homepage_bio_modal_keeps_live_links_without_styles(self):
         response = self.client.get(reverse("pages:home"))

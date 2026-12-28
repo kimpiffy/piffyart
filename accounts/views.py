@@ -113,6 +113,13 @@ class CustomerLoginView(auth_views.LoginView):
             return super().form_valid(form)
 
 
+class StaffLoginView(CustomerLoginView):
+    def get(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.is_staff:
+            return redirect("dashboard")
+        return super().get(request, *args, **kwargs)
+
+
 def staff_required(view_func):
     @wraps(view_func)
     @login_required

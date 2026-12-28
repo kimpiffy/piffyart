@@ -1,0 +1,12 @@
+{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+{{ form.non_field_errors }}
+<div class="field">
+  <label class="login-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+  {{ form.username }}
+  {{ form.username.errors }}
+</div>
+<div class="field">
+  <label class="login-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+  {{ form.password }}
+  {{ form.password.errors }}
+</div>

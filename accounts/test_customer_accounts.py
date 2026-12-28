@@ -59,6 +59,16 @@ class CustomerAccountTests(TestCase):
         response = self.client.post(reverse("register"), {})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "This field is required")
+        self.assertContains(response, '<label class="login-label" for="id_email">Email</label>', html=True)
+        self.assertContains(response, 'placeholder="Email"')
+        self.assertContains(response, '<button type="submit" class="contact-btn">send link</button>', html=True)
+
+    def test_password_reset_form_renders_accessible_email_and_errors(self):
+        response = self.client.post(reverse("password_reset"), {"email": "not-an-email"})
+        self.assertContains(response, "Enter a valid email address")
+        self.assertContains(response, '<label class="login-label" for="id_email">Email</label>', html=True)
+        self.assertContains(response, 'placeholder="Email"')
+        self.assertContains(response, '<button type="submit" class="contact-btn">send link</button>', html=True)
 
     def test_authenticated_users_are_redirected_from_login_and_registration(self):
         self.client.force_login(self.user)

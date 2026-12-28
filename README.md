@@ -141,7 +141,7 @@ Named routes are maintained in `pages/urls.py` and `portfolio/urls.py`. Communit
 
 ### Customer accounts
 
-Customers can register at `/accounts/register/`, log in at `/accounts/login/`, request a password reset and view their own orders at `/accounts/dashboard/`. Registration and login redirect signed-in users to their dashboard. Logout requires a CSRF-protected POST. Staff retain their existing management dashboard; customers cannot access staff management views.
+Customers can register at `/accounts/register/`, log in at `/accounts/login/` using the link beside the shop cart, request a password reset and view their own orders at `/accounts/dashboard/`. The footer's STAFF link opens the separate staff login at `/accounts/staff/login/`. Registration and login redirect signed-in users to their dashboard. Logout requires a CSRF-protected POST. Staff retain their existing management dashboard; customers cannot access staff management views.
 
 Account history displays the recorded purchase-time title, variant, quantity and unit price rather than current catalogue values. Missing historical snapshots are labelled unavailable. Orders placed as a guest remain guest orders; matching an email address does not attach them to an account. When a guest signs in, their cart lines are transferred alongside their existing account cart. An open guest checkout remains a guest order, and its payment clears only the applicable transferred quantities. Invalid guest cart data must be resolved before login.
 

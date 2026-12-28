@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from . import views
-from .forms import LoginForm
+from .forms import CustomerPasswordResetForm, LoginForm, StaffLoginForm
 
 urlpatterns = [
     path(
@@ -13,12 +13,23 @@ urlpatterns = [
         ),
         name="login",
     ),
+    path(
+        "staff/login/",
+        views.StaffLoginView.as_view(
+            template_name="registration/staff_login.html", authentication_form=StaffLoginForm,
+        ),
+        name="staff_login",
+    ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("register/", views.register, name="register"),
     path("register/done/", views.registration_done, name="registration_done"),
     path("verify/confirm/", views.verify_email_confirm, name="verify_email_confirm"),
     path("verify/<str:token>/", views.verify_email, name="verify_email"),
-    path("password-reset/", views.CustomerPasswordResetView.as_view(), name="password_reset"),
+    path(
+        "password-reset/",
+        views.CustomerPasswordResetView.as_view(form_class=CustomerPasswordResetForm),
+        name="password_reset",
+    ),
     path("password-reset/done/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),
     path("reset/<uidb64>/<token>/", views.CustomerPasswordResetConfirmView.as_view(), name="password_reset_confirm"),
     path("reset/done/", auth_views.PasswordResetCompleteView.as_view(), name="password_reset_complete"),

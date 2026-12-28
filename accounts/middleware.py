@@ -16,7 +16,7 @@ class AuthenticationThrottleMiddleware(MiddlewareMixin):
             )
             if not allowed:
                 return never_cache(render)(request, "registration/throttled.html")
-        if request.method != "POST" or name not in ("login", "admin:login"):
+        if request.method != "POST" or name not in ("login", "staff_login", "admin:login"):
             return None
         username = request.POST.get("username", "").strip().casefold()
         ip_allowed = allow_attempt("login-ip", client_address(request), settings.AUTH_LOGIN_IP_LIMIT)

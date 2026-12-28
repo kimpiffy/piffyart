@@ -142,6 +142,44 @@ class AuthenticationSecurityTests(TestCase):
         self.client.post("/admin/login/", {"username": "staff", "password": self.password})
         self.assertNotIn("_auth_user_id", self.client.session)
 
+    def test_staff_login_opens_custom_dashboard_and_rejects_customers(self):
+        response = self.client.get(reverse("staff_login"))
+        self.assertContains(response, "Staff login")
+        self.assertTemplateUsed(response, "registration/staff_login.html")
+        self.assertContains(response, 'aria-label="Primary"')
+        self.assertContains(response, 'class="staff-login-logo"')
+        self.assertContains(response, '<label class="login-label" for="id_username">Username or email</label>', html=True)
+        self.assertContains(response, '<label class="login-label" for="id_password">Password</label>', html=True)
+        self.assertContains(response, '<button type="submit" class="contact-btn">log in</button>', html=True)
+        response = self.client.post(reverse("staff_login"), {
+            "username": self.legacy.username, "password": self.password,
+        })
+        self.assertContains(response, "Please enter a correct")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        response = self.client.post(reverse("staff_login"), {
+            "username": self.staff.username, "password": self.password,
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertTemplateUsed(self.client.get(reverse("dashboard")), "accounts/dashboard.html")
+        self.assertRedirects(self.client.get(reverse("staff_login")), reverse("dashboard"))
+
+    def test_staff_login_can_switch_from_customer_session(self):
+        self.client.force_login(self.legacy)
+        response = self.client.post(reverse("staff_login"), {
+            "username": self.staff.username, "password": self.password,
+        })
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.staff.pk)
+
+    def test_staff_login_shares_login_throttle(self):
+        for _ in range(2):
+            self.client.post(reverse("staff_login"), {"username": "staff", "password": "wrong"})
+        response = self.client.post(reverse("login"), {
+            "username": "staff", "password": self.password,
+        })
+        self.assertContains(response, "try again")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
     def test_reset_requests_are_throttled_and_do_not_disclose_account(self):
         known = [self.client.post(reverse("password_reset"), {"email": self.legacy.email}) for _ in range(3)]
         unknown = [self.client.post(reverse("password_reset"), {"email": "missing@example.test"}) for _ in range(3)]

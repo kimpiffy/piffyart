@@ -21,6 +21,16 @@ class LoginFormRegressionTests(TestCase):
         self.assertIn('autocapitalize="none"', html)
         self.assertIn('autocomplete="username"', html)
 
+    def test_login_page_has_accessible_fields_and_shows_login_errors(self):
+        response = self.client.post(reverse("login"), {"username": "missing", "password": "wrong"})
+        self.assertContains(response, '<h1 class="contact-title">customers</h1>', html=True)
+        self.assertContains(response, '<label class="login-label" for="id_username">Username or email</label>', html=True)
+        self.assertContains(response, '<label class="login-label" for="id_password">Password</label>', html=True)
+        self.assertContains(response, 'placeholder="Username or email"')
+        self.assertContains(response, 'placeholder="Password"')
+        self.assertContains(response, '<button type="submit" class="contact-btn">log in</button>', html=True)
+        self.assertContains(response, "Please enter a correct")
+
 
 class DashboardMutationSecurityTests(TestCase):
     @classmethod

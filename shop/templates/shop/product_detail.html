@@ -53,8 +53,7 @@
                 <form method="POST" action="{% url 'shop:add_to_cart' product.id %}">
                     {% csrf_token %}
                 {% if variants %}
-                    <label class="fw-semibold" for="variantSelect">Select Option</label>
-                    <select class="form-select variant-select" id="variantSelect" name="variant_id" required>
+                    <select class="form-select variant-select" id="variantSelect" name="variant_id" aria-label="Product option" required>
                         {% for v in variants %}
                             <option value="{{ v.id }}">{{ v.name }} — £{{ v.final_price }}</option>
                         {% endfor %}

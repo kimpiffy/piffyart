@@ -1,15 +1,29 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Create an account | Kim Piffy{% endblock %}
+{% block body_class %}account-page{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/contact.css' %}">
+<link rel="stylesheet" href="{% static 'css/login.css' %}">
+{% endblock %}
 {% block content %}
-<section class="account-shell">
-  <h1>Create an account</h1>
+<section class="account-shell login-shell">
+  <h1 class="contact-title">Create an account</h1>
   <p>Enter your email. We'll send a link to verify it and choose a password.</p>
-  <form method="post" class="account-form">
+  <form method="post" class="contact-form login-form">
     {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Send verification link</button>
+    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+    {{ form.non_field_errors }}
+    <div class="field">
+      <label class="login-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+      {{ form.email }}
+      {{ form.email.errors }}
+    </div>
+    <div class="actions">
+      <button type="submit" class="contact-btn">send link</button>
+    </div>
   </form>
-  <p>Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+  <p class="login-forgot">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
   <p><a href="{% url 'shop:shop_index' %}">Continue shopping</a> — guest checkout is available.</p>
 </section>
 {% endblock %}

@@ -621,9 +621,11 @@ The operator reported running `python manage.py reconcile_checkouts --list` in t
 
 This is a point-in-time database check, not a Stripe session or payment audit. It does not cover legacy checkouts without snapshots, other reservation statuses, payment or order discrepancies, or failed or stuck confirmation emails; new reservations may appear immediately afterwards. The listing itself does not establish that a scheduled reconciliation job exists or that a production reconciliation has run.
 
-### 2026-12-27: production reconciliation cron build
+### 2026-12-27: production reconciliation cron build and scheduled run
 
-The operator reported that the production reconciliation cron build succeeded. The build logs, effective job configuration and deployed revision were not independently inspected. A successful build does not verify execution or reconciliation behavior. The first scheduled production execution remains **pending verification**; review the run status and logs, unresolved reservations and confirmation email states when it occurs.
+The operator reported that the production reconciliation cron build succeeded and that Render showed the first scheduled run completed successfully on 27 December 2026 at 11:45 GMT (UTC), with a duration of 51 seconds. The operator also reported that Render confirmed revision `401f90a` and a 15-minute schedule. The build and run logs and effective job configuration were not independently inspected.
+
+Successful command execution does not verify individual payment reconciliation outcomes, resolve every reservation, or establish confirmation email delivery. Continue to review run logs, unresolved reservations and failed or stuck confirmation emails separately.
 
 ### Dedicated isolated test configuration
 

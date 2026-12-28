@@ -7,6 +7,7 @@ import { createMobileDrift } from "../digital/anim/driftMobile.js";
 import { createOverlay } from "./ui/overlay.js";
 import { renderDesktopBlobs } from "./ui/renderDesktop.js";
 import { renderMobileOne } from "./ui/renderMobile.js";
+import { renderMobileOne as renderMobileCarousel } from "../digital/ui/renderMobile.js";
 import { bindControls } from "./ui/controls.js";
 import { getMosaicSpec } from "./mosaicLayout.js";
 
@@ -14,6 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const dataEl = $("projects-data");
   const blobLayer = $("blobLayer");
   const navArrows = $("navArrows");
+  const titleChip = $("projectTitleChip");
   const prevBtn = $("prevSet");
   const nextBtn = $("nextSet");
 
@@ -71,16 +73,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const useGridLayout = window.innerWidth >= 768 && window.innerWidth < 1200;
 
     if (isMobile()) {
-      const { innerEl } = renderMobileOne({
+      const project = projects[mobileIndex];
+      if (titleChip) {
+        titleChip.textContent = project.title || "Untitled";
+        titleChip.setAttribute("aria-label", `Open ${project.title || "project details"}`);
+      }
+
+      blobLayer.removeAttribute("style");
+      blobLayer.classList.remove("portfolio-mosaic-host", "blob-gallery", "static-grid");
+      const { innerEl } = renderMobileCarousel({
         blobLayer,
         projects,
         index: mobileIndex,
         dir,
-        onProjectClick: (id) => {
-          const proj = projects.find((item) => String(item.id) === String(id));
-          if (proj) overlay.open(proj, getMosaicSpec(mobileIndex));
-        },
-        mobileSizeVw: 130
+        onProjectClick,
+        mobileSizeVw: 100
       });
 
       edgeWarp.start();
@@ -155,6 +162,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
   });
+
+  titleChip?.addEventListener("click", () => onProjectClick(projects[mobileIndex].id));
 
   mqMobile.addEventListener?.("change", () => {
     mobileIndex = 0;

@@ -9,6 +9,7 @@
   overflow-wrap: anywhere;
 }
 .account-shell--wide { width: min(100% - 2rem, 56rem); }
+body.account-page .site-content { display: flow-root; }
 .account-shell a { color: #e0ff9a; }
 .account-shell h1, .account-shell h2 { font-family: "picnic", sans-serif; }
 .account-form input {
@@ -1415,6 +1416,20 @@ body.nav-expanded #navbar {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
+}
+
+.cart-login {
+  color: var(--community-pink);
+  font-family: "velvelyne-regular", sans-serif;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.cart-login:hover,
+.cart-login:focus-visible,
+.cart-login:active {
+  color: var(--uranium);
+  text-decoration: none;
 }
 
 .cart-count-badge {

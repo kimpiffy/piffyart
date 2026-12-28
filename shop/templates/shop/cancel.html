@@ -1,14 +1,12 @@
-<!-- shop/templates/shop/cancel.html -->
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Payment Canceled</title>
-</head>
-<body>
-    <h1>Payment Canceled</h1>
-    <p>Your payment has been canceled. If you have any issues, please contact support.</p>
-    <a href="/shop/">Back to Shop</a>
-</body>
-</html>
+{% extends "base.html" %}
+
+{% block title %}Payment Canceled{% endblock %}
+{% block body_class %}shop-page{% endblock %}
+
+{% block content %}
+<div class="cart-page-shell">
+  <h1 class="cart-page-title">Payment Canceled</h1>
+  <p>Your payment has been canceled. If you have any issues, please contact support.</p>
+  <a href="{% url 'shop:shop_index' %}">Back to Shop</a>
+</div>
+{% endblock %}

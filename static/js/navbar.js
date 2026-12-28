@@ -391,7 +391,7 @@
     setupSmartScrollNav(communityScrollTargets);
   }
 
-  if (body.classList.contains('shop-page') || body.classList.contains('art-page') || body.classList.contains('digital-page') || body.classList.contains('contact-body')) {
+  if (body.classList.contains('shop-page') || body.classList.contains('art-page') || body.classList.contains('digital-page') || body.classList.contains('contact-body') || body.classList.contains('account-page')) {
     const pageScrollRoot = document.scrollingElement || document.querySelector('.site-content') || document.body || window;
     const scrollTargets = [window, document.body, document.documentElement, document.querySelector('.site-content'), pageScrollRoot].filter(Boolean);
     setupSmartScrollNav(scrollTargets);
@@ -412,7 +412,8 @@
       'people-page',
       'community-project-page',
       'brand-guidelines-page',
-      'contact-body'
+      'contact-body',
+      'account-page'
     ];
 
     if (fixedNavPages.some(cls => body.classList.contains(cls))) {

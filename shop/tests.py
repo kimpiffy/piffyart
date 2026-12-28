@@ -3155,6 +3155,8 @@ class CartValidationTests(TestCase):
         form_end = html.index("</form>", form_start)
         form = html[form_start:form_end]
         self.assertIn('name="variant_id"', form)
+        self.assertIn('aria-label="Product option"', form)
+        self.assertNotIn("Select Option", form)
         self.assertIn('value="%s"' % self.variant.pk, form)
         self.assertIn('name="csrfmiddlewaretoken"', form)
 
