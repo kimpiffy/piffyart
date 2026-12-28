@@ -60,7 +60,9 @@ def save_verified_email(user):
                 verified.email_key = key
                 verified.save(update_fields=["email_key"])
     except IntegrityError:
-        return False
+        if VerifiedCustomerEmail.objects.filter(email_key=key).exclude(user=user).exists():
+            return False
+        raise
     return True
 
 

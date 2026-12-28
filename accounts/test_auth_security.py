@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.db import IntegrityError
 from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 from django.utils import timezone
@@ -14,6 +15,7 @@ from shop.models import CartItem, Category, Order, Product
 
 from .models import AuthenticationThrottle, PendingRegistration, RegistrationToken, VerifiedCustomerEmail
 from .security import allow_attempt
+from .views import save_verified_email
 
 
 @override_settings(
@@ -219,6 +221,11 @@ class AuthenticationSecurityTests(TestCase):
         self.assertTrue(self.legacy.check_password(new_password))
         self.assertFalse(VerifiedCustomerEmail.objects.filter(user=self.legacy).exists())
         self.assertTrue(self.client.login(username=self.legacy.username, password=new_password))
+
+    def test_unexpected_verification_integrity_error_is_not_hidden(self):
+        with patch("django.db.models.query.QuerySet.get_or_create", side_effect=IntegrityError("unexpected")):
+            with self.assertRaisesMessage(IntegrityError, "unexpected"):
+                save_verified_email(self.legacy)
 
     def test_registration_does_not_disclose_existing_email(self):
         known = self.request_verification("LEGACY@example.test")
