@@ -34,7 +34,16 @@ if (!fontAwesome) throw new Error("Set BIO_FA_DIR to the Font Awesome 7.2.0 pack
       const symbols = page.locator(".bio-zodiac i");
       await symbols.first().waitFor({ state: "attached" });
       await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(600);
       assert.equal(await symbols.count(), 3);
+      const spacing = await page.locator("#overlayContent").evaluate(element => {
+        const title = element.querySelector(".bio-modal-title").getBoundingClientRect();
+        const glyphs = element.querySelector(".bio-zodiac").getBoundingClientRect();
+        const copy = element.querySelector(".bio-modal-copy").getBoundingClientRect();
+        return { titleGap: glyphs.top - title.bottom, copyGap: copy.top - glyphs.bottom };
+      });
+      assert(spacing.titleGap >= 0 && spacing.titleGap <= 8);
+      assert(spacing.copyGap > spacing.titleGap && spacing.copyGap >= 12);
       const layout = await symbols.evaluateAll(elements => elements.map(element => {
         const bounds = element.getBoundingClientRect();
         const pseudo = getComputedStyle(element, "::before");
@@ -50,6 +59,9 @@ if (!fontAwesome) throw new Error("Set BIO_FA_DIR to the Font Awesome 7.2.0 pack
         && item.family.includes("Font Awesome 7 Free")));
       assert.equal(await page.evaluate(() => document.fonts.check('900 16px "Font Awesome 7 Free"')), true);
       assert.equal(await page.getByRole("img", { name: "Aquarius, Taurus, Virgo" }).count(), 1);
+      if (process.env.BIO_SCREENSHOTS && (width === 390 || width === 1440)) {
+        await page.screenshot({ path: path.join(process.env.BIO_SCREENSHOTS, `bio-modal-${width}.png`) });
+      }
       await page.close();
     }
     console.log("Bio zodiac icons passed at 320, 390, 768 and 1440px.");

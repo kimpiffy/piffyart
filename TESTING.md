@@ -19,7 +19,7 @@ This document records what is tested, how tests were run, and what still needs a
 
 Before-and-after screenshots are in the local, uncommitted [task09-screenshots](task09-screenshots/) folder. [pages/test_contact_modal_browser.js](pages/test_contact_modal_browser.js) contains the browser checks. Tests used synthetic data in isolated SQLite and locally served Bootstrap and Font Awesome 6.5.2; other external requests were blocked. These are automated accessibility checks, **not screen-reader or other assistive-technology testing**. Physical devices, other browsers and production were not tested.
 
-**Bio icon request.** [pages/test_bio_browser.js](pages/test_bio_browser.js) dispatched the bio selection and checked the Font Awesome 7.2 glyphs, accessible label, order and single-row bounds at 320, 390, 768 and 1440 pixels. Bootstrap and Font Awesome assets were served locally for the check.
+**Bio icon request.** [pages/test_bio_browser.js](pages/test_bio_browser.js) dispatched the bio selection and checked the Font Awesome 7.2 glyphs, accessible label, order, spacing beneath the heading and single-row bounds at 320, 390, 768 and 1440 pixels. Bootstrap and Font Awesome assets were served locally for the check.
 
 **Modal follow-up.** The focused contact and success-dialog tests passed **9/9** after changing the wording to "I" and "my". The five-viewport browser checks also passed with more space above the heading, horizontal padding around the copy and an uppercase Close button on focus without an underline, outline or text stroke.
 

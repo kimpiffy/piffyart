@@ -561,6 +561,7 @@ body.about-page .bio-zodiac {
   flex-wrap: nowrap;
   justify-content: center;
   gap: 0.9rem;
+  margin: 0.25rem 0;
   color: #031624;
   font-size: 1.35rem;
 }

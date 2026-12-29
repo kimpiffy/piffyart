@@ -6,7 +6,7 @@ The visible contact success modal remained `aria-hidden`, did not receive or con
 
 The approved modal colours, typography and rounded appearance are preserved. At the owner's request, the two success messages flow together on phones; the copy uses "I" and "my", the heading has more space above it, and the Close button changes to uppercase on focus without an outline or underline. Browser, accessibility-tree and regression results are in [TESTING.md](TESTING.md#2026-12-29-task-09-contact-success-dialog-accessibility). No deployment was performed.
 
-The owner also requested Aquarius, Taurus and Virgo icons beneath the bio description. They use Font Awesome 7.2 on the about page, since the existing 6.5 release does not provide those icons, and remain on one line.
+The owner also requested Aquarius, Taurus and Virgo icons on the bio modal, now positioned between the heading and description. They use Font Awesome 7.2 on the about page, since the existing 6.5 release does not provide those icons, and remain on one line.
 
 ## Task 08: contact form conditional validation (29 December 2026)
 
