@@ -25,6 +25,7 @@ class StaffListPresentationTests(TestCase):
     def test_messages_list_is_boxed_with_a_view_style_open_button(self):
         response = self.client.get(reverse("dashboard_messages"))
         self.assertContains(response, 'class="management-list-box"')
+        self.assertContains(response, "message-management-table")
         self.assertContains(response, 'class="btn btn-sm management-view"')
         self.assertContains(response, reverse("dashboard_message_detail", args=[self.message.pk]))
         self.assertContains(response, 'data-label="Email"')
