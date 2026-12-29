@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from shop.models import Order
+from shop.models import Category, Order, OrderItem, Product
 
 
 class StaffOrderPresentationTests(TestCase):
@@ -52,3 +52,31 @@ class StaffOrderPresentationTests(TestCase):
         self.assertRedirects(response, reverse("shop:order_detail", args=[self.order.pk]))
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, "shipped")
+
+    def test_order_list_marks_each_order_for_responsive_card_layout(self):
+        response = self.client.get(reverse("shop:manage_orders"))
+        self.assertContains(response, 'class="staff-order-row"')
+        self.assertContains(response, 'class="staff-order-total"')
+        self.assertContains(response, 'class="text-end staff-order-action"')
+
+    def test_order_detail_uses_snapshot_when_catalogue_product_is_missing(self):
+        OrderItem.objects.create(
+            order=self.order, product=None, product_title="Purchased artwork",
+            variant_description="Large", unit_price="8.50", quantity=2,
+        )
+        response = self.client.get(reverse("shop:order_detail", args=[self.order.pk]))
+        self.assertContains(response, "Purchased artwork (Large)")
+        self.assertContains(response, "£8.50 each")
+        self.assertNotContains(response, "current title")
+
+    def test_order_detail_handles_legacy_items_with_and_without_product(self):
+        category = Category.objects.create(name="Order legacy fixture")
+        product = Product.objects.create(
+            category=category, title="Current catalogue title", price="3.00"
+        )
+        OrderItem.objects.create(order=self.order, product=product, quantity=1)
+        OrderItem.objects.create(order=self.order, product=None, quantity=1)
+        response = self.client.get(reverse("shop:order_detail", args=[self.order.pk]))
+        self.assertContains(response, "Current catalogue title (current title; purchase-time title unavailable)")
+        self.assertContains(response, "Historical product details unavailable")
+        self.assertContains(response, "purchase-time price unavailable", count=2)
