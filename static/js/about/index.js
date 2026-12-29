@@ -32,6 +32,24 @@ document.addEventListener("DOMContentLoaded", () => {
     content: $("overlayContent"),
   });
 
+  const zodiacDialog = $("zodiacDialog");
+  const zodiacClose = $("zodiacClose");
+  let zodiacTrigger = null;
+  $("overlayContent").addEventListener("click", event => {
+    const trigger = event.target.closest(".bio-zodiac");
+    if (!trigger) return;
+    zodiacTrigger = trigger;
+    zodiacDialog.showModal();
+    zodiacClose.focus();
+  });
+  zodiacClose.addEventListener("click", () => zodiacDialog.close());
+  zodiacDialog.addEventListener("keydown", event => {
+    if (event.key === "Escape") event.stopPropagation();
+  });
+  zodiacDialog.addEventListener("close", () => {
+    if (zodiacTrigger?.isConnected) zodiacTrigger.focus();
+  });
+
   const portrait = createPortraitController(portraitBlob);
   portrait.mount();
 

@@ -1,5 +1,9 @@
 # Piffy Studio Development and Bug Log
 
+## Bio zodiac details (29 December 2026)
+
+The bio glyphs now pulse as a single button and open a full-page navy panel with the requested uranium text. Click, tap or Enter opens it; X or Escape closes it and returns focus to the glyphs. Reduced-motion preferences disable the pulse.
+
 ## Task 09: contact success dialog accessibility (29 December 2026)
 
 The visible contact success modal remained `aria-hidden`, did not receive or contain keyboard focus, and could sit below the mobile navigation. The dialog now exposes its existing name and description when active, makes the background inert, moves focus to the Close button, traps focus and restores it on dismissal. Hidden modal content is inert and excluded from the accessibility tree. Escape and backdrop dismissal remain available, and the no-JavaScript success banner remains usable.

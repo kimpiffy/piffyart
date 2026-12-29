@@ -11,6 +11,10 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Bio zodiac details
+
+The updated [bio browser check](pages/test_bio_browser.js) passed at **320 × 700, 390 × 844, 768 × 1024 and 1440 × 900** in headless Chromium. It verified glyph spacing and animation, reduced motion, hover without opening, touch and click activation, the requested text and icons, full-viewport navy background, uranium text, scrolling, X and Escape dismissal, and focus returning to the glyphs. This is automated browser testing, not assistive-technology testing. Font Awesome and Bootstrap were served locally; other external requests were blocked.
+
 ### 2026-12-29: Task 09 contact success dialog accessibility
 
 **Red/green.** The server regression tests in `5611f77` failed twice before the fix because the successful response lacked the dialog description and initially inert state. After `6376df7`, the focused contact, success-dialog and customer-account tests passed **39/39**. They verify success with and without newsletter opt-in, subscriber and message persistence, and absence of the modal and saved records for invalid submissions. The mobile copy-flow check failed against `6376df7` before the owner's requested adjustment and passed after `2e50136`.

@@ -556,14 +556,105 @@ body.about-page .overlay-panel #overlayContent .bio-modal-copy{
   text-align: center;
 }
 
-body.about-page .bio-zodiac {
-  display: flex;
+body.about-page .overlay-panel #overlayContent .bio-zodiac {
+  display: flex !important;
   flex-wrap: nowrap;
   justify-content: center;
-  gap: 0.9rem;
-  margin: 0.25rem 0;
+  gap: 0.45rem;
+  margin: 0.5rem 0 0.25rem;
+  padding: 0;
   color: #031624;
+  cursor: pointer;
+}
+
+body.about-page .overlay-panel #overlayContent .bio-zodiac i {
   font-size: 1.35rem;
+  animation: zodiac-pulse 2.4s ease-in-out infinite;
+}
+
+body.about-page .overlay-panel #overlayContent .bio-zodiac:focus-visible {
+  outline: 2px solid #031624 !important;
+  outline-offset: 4px !important;
+}
+
+@keyframes zodiac-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.about-page .overlay-panel #overlayContent .bio-zodiac i {
+    animation: none;
+  }
+}
+
+body.about-page .zodiac-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 4.5rem clamp(1.5rem, 6vw, 4rem) 3rem;
+  border: 0;
+  background: #031624;
+  color: #e0ff9a;
+  overflow-y: auto;
+}
+
+body.about-page .zodiac-dialog::backdrop {
+  background: #031624;
+}
+
+body.about-page .zodiac-close {
+  position: fixed;
+  top: 1rem;
+  right: 1.5rem;
+  border: 0;
+  background: transparent;
+  color: #e0ff9a;
+  font-family: picnic, sans-serif;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+body.about-page .zodiac-close:is(:hover, :focus) {
+  text-transform: uppercase;
+}
+
+body.about-page .zodiac-close:focus-visible {
+  outline: 2px solid #e0ff9a;
+  outline-offset: 4px;
+}
+
+body.about-page .zodiac-details {
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+body.about-page .zodiac-details section + section {
+  margin-top: 2rem;
+}
+
+body.about-page .zodiac-details h2 {
+  margin: 0 0 0.75rem;
+  color: inherit;
+  font-family: "velvelyne-regular", sans-serif;
+  font-size: clamp(1.1rem, 2vw, 1.4rem);
+}
+
+body.about-page .zodiac-details h2 i {
+  margin-right: 0.45rem;
+}
+
+body.about-page .zodiac-details p {
+  margin: 0;
+  color: inherit;
+  font-family: "velvelyne-regular", sans-serif;
+  font-size: clamp(0.95rem, 1.5vw, 1.1rem);
+  line-height: 1.6;
 }
 
 body.about-page .bio-portrait-comma,
