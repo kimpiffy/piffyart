@@ -18,7 +18,7 @@
             </thead>
             <tbody>
             {% for order in orders %}
-                <tr>
+                <tr class="staff-order-row">
                     <td data-label="ID">#{{ order.id }}</td>
                     <td data-label="Date">{{ order.created_at|date:"Y-m-d H:i" }}</td>
                     <td data-label="Customer">
@@ -28,13 +28,13 @@
                             {{ order.email }}
                         {% endif %}
                     </td>
-                    <td data-label="Total">£{{ order.total_price }}</td>
+                    <td data-label="Total" class="staff-order-total">£{{ order.total_price }}</td>
                     <td data-label="Status">
                         <span class="badge order-status text-uppercase">
                             {{ order.get_status_display }}
                         </span>
                     </td>
-                    <td class="text-end">
+                    <td class="text-end staff-order-action">
                         <a href="{% url 'shop:order_detail' order.id %}" class="btn btn-sm management-view">
                             View
                         </a>
