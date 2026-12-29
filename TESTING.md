@@ -11,6 +11,14 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 11 product variant pricing
+
+**Red/green.** Regression commit `8b4d1a9` produced five Django failures across four tests and an initial browser failure before implementation. The focused variant pricing, product carousel, cart validation and checkout reservation tests passed **39/39**. Tests use fictional records in an isolated test database and cover first available selection, equal and differing prices, unavailable or invalid variants, standard products, cart quantity and subtotal, guest and signed-in carts, submitted price manipulation and mocked Stripe line items. Checkout continues to calculate prices and validate stock server-side; no live payment was attempted.
+
+**Browser and evidence.** Chromium checks passed at **390×844, 768×1024 and 1440×900** for initial and changed prices, equal-price choices, unavailable options, cart submission, standard prices, image viewer preservation and horizontal overflow. A JavaScript-disabled submission also produced the correct cart price; without JavaScript the page cannot update its main price on selection and instead advises customers to check the cart. [Before-and-after screenshots](task11-screenshots/) use fictional products and generated SVG responses in isolated SQLite, with locally served Bootstrap, other external requests blocked and the preloader hidden. Before images show the pre-fix page; after images show the corrected price. Physical devices, other browsers, assistive technology and live Stripe were not tested.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **360 tests: 352 passed and eight skipped**, including unrelated pre-existing changes in `shop/tests.py`. Expected mocked checkout errors were logged. No production catalogue data was accessed or changed, and no deployment was performed.
+
 ### 2026-12-29: Task 10 product carousel and enlargement
 
 **Red/green.** Regression commit `2c46375` failed before implementation: two Django presentation tests failed and the browser check found five indicators for five images. A subsequent close-button check failed on the existing `0.8px` stroke before its removal. The focused product, homepage and portfolio Django checks passed **12/12**.
