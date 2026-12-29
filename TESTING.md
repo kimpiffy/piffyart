@@ -11,6 +11,16 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 07 messages and newsletter management
+
+**Red/green.** Before correction, the new wrapping test in `16974cb` failed for message detail and both confirmation pages. The later table test in `dc11c8d` and uranium-box test in `6c846ab` also failed before their respective changes. Focused staff presentation, navigation and account tests passed **28/28** afterward. They cover message read/reply state and notes, existing confirmation and deletion behavior, subscriber CSV contents, CSRF, Back destinations and rejection of anonymous and non-staff access.
+
+**Browser.** Headless Chromium checked message and subscriber lists, message detail and both deletion confirmations at **320 × 700, 390 × 844, 768 × 1024, 1024 × 768 and 1440 × 900**, using long synthetic names, email addresses, subjects and message text. Before correction, the 390-pixel message detail expanded to 5626 pixels with that fixture; confirmation text overflowed too. At desktop widths the message table's date, status and Open text wrapped into multiple lines. After correction, no horizontal overflow or clipped controls were measured, and short table fields remained on one line. The checks verified preserved message line breaks, uranium containers, purple/navy Open buttons, keyboard Tab access, Back destinations and clearance above the fixed footer after scrolling. A browser round trip opened a message, saved a note and marked it replied.
+
+Before-and-after screenshots are in the local, uncommitted [task07-screenshots](task07-screenshots/) folder. The browser used an isolated SQLite database and locally served Bootstrap; other external requests were blocked. Physical devices, other browsers and production were not tested. Deletion behavior was not redesigned.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **316 tests: 310 passed and six skipped** in the worktree. A clean export of commit `1eac20a`, excluding unrelated worktree changes, ran **314 tests: 308 passed and six skipped**. No deployment was performed.
+
 ### 2026-12-29: Task 06 staff order management
 
 **Red/green.** Before correction, the new tests in `d7202f5` produced one failure for missing card markup and two template errors for order items with no catalogue product. Browser measurements also showed Total and View on different lines and no individual rounded cards below 992 pixels. An intermediate maximum-total check exposed wrapping at 320 pixels; the final check confirmed the full £99999999.99 amount on one line beside View.

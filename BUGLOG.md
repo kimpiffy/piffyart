@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 07: staff messages and newsletter responsiveness (29 December 2026)
+
+Long unbroken sender details, topics and message bodies could widen the message detail page; long names and email addresses also overflowed both deletion confirmation pages. These fields now wrap, retaining message whitespace. The existing message and subscriber lists already fit the checked viewports, but long content squeezed the desktop message table's dates, statuses and Open labels into multiple lines; those short fields now remain readable.
+
+At the owner's request, the message details, body and controls now sit inside a uranium container, with contrasting text and controls. The message and newsletter list styling and existing direct-POST and confirmation deletion behavior are unchanged. Workflow, access-control and layout verification are documented in [TESTING.md](TESTING.md#2026-12-29-task-07-messages-and-newsletter-management). No deployment was performed.
+
 ## Task 06: staff order verification and responsive corrections (29 December 2026)
 
 The mobile order list still used one continuous uranium box, and Total and View appeared on separate lines. Each order now has a rounded uranium card within the existing box, with the amount and View on the same line. The desktop table, existing colours and both approved headers are unchanged.
