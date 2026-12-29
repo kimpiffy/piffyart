@@ -108,6 +108,15 @@ class CustomerAccountTests(TestCase):
         self.assertNotContains(response, f"Order #{self.other_order.pk}")
         self.assertNotContains(response, f"Order #{self.guest_order.pk}")
 
+    def test_customer_order_presentation_identifies_history_number_and_back_link(self):
+        self.client.force_login(self.user)
+        history = self.client.get(reverse("customer_order_history"))
+        self.assertContains(history, 'class="customer-history"')
+        self.assertContains(history, 'class="customer-history-heading"')
+        self.assertContains(history, f'class="customer-order-number">#{self.order.pk}</a>')
+        detail = self.client.get(reverse("customer_order_detail", args=[self.order.pk]))
+        self.assertContains(detail, 'class="customer-order-back"')
+
     def test_staff_can_view_only_their_owned_orders_and_return_to_dashboard(self):
         staff = get_user_model().objects.create_user(
             username="staff-history", email="staff-history@example.test",
