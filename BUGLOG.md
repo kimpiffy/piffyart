@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 10: product carousel and image enlargement (29 December 2026)
+
+The product viewer styles were not loaded on the detail page, leaving the old overlay in the page layout. The carousel also made one indicator per image, and its enlargement could use an outdated image. Product detail pages now load scoped viewer styles, show three cycling preloader-style indicators for multiple images, and open the current image in a viewport-fitted dialog. Playback pauses while open and resumes on dismissal; the dialog supports keyboard focus, Escape, backdrop and close-button dismissal. The Picnic close glyph is lowercase at rest and uppercase on interaction, without a stroke or underline. Single-image products have no indicators but can be enlarged.
+
+Verification and screenshot provenance are recorded in [TESTING.md](TESTING.md#2026-12-29-task-10-product-carousel-and-enlargement).
+
 ## Task 09C: bulk message selection and deletion (29 December 2026)
 
 Staff previously had to open and delete messages individually. The Messages list now supports individual and displayed-message selection, clearing the selection, a live count and a confirmation dialog before deleting. Existing Open and individual Delete actions are unchanged.

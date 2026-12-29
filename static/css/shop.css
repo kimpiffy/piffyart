@@ -427,102 +427,6 @@ body.shop-page .nav-panel {
   transform: scale(1);
 }
 
-/* ====================================
-   PRODUCT IMAGE OVERLAY (ENLARGEMENT)
-==================================== */
-
-.product-image-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 4000;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 180ms ease, visibility 180ms ease;
-}
-
-.product-image-overlay.is-open {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
-
-.product-image-overlay__backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(9, 23, 40, 0.7);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-.product-image-overlay__panel {
-  position: relative;
-  z-index: 1;
-  width: auto;
-  max-width: min(88vw, 1400px);
-  max-height: min(86vh, 960px);
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.product-image-overlay__panel img {
-  display: block;
-  width: auto;
-  max-width: min(88vw, 1320px);
-  max-height: min(80vh, 900px);
-  object-fit: contain;
-  border-radius: 34px;
-  background: transparent;
-  box-shadow: 0 0 28px rgba(123, 108, 246, 0.18);
-}
-
-.product-image-overlay__close {
-  position: absolute;
-  top: -0.15rem;
-  right: 10px;
-  z-index: 2;
-  width: auto;
-  height: auto;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-family: "picnic", sans-serif;
-  font-size: clamp(1.8rem, 3vw, 2.6rem);
-  line-height: 1;
-  color: var(--uranium);
-  -webkit-text-stroke: 0.8px var(--pink);
-  text-shadow:
-    0 0 8px rgba(123, 108, 246, 0.7),
-    0 0 16px rgba(123, 108, 246, 0.42);
-  text-transform: lowercase;
-  padding: 0;
-  transition: color 140ms ease, -webkit-text-stroke-color 140ms ease, text-shadow 140ms ease, text-transform 120ms ease, transform 120ms ease;
-}
-
-.product-image-overlay__close:hover,
-.product-image-overlay__close:focus,
-.product-image-overlay__close:focus-visible,
-.product-image-overlay__close:active {
-  color: var(--pink);
-  -webkit-text-stroke-color: var(--uranium);
-  text-shadow:
-    0 0 10px rgba(124, 108, 247, 0.85),
-    0 0 20px rgba(124, 108, 247, 0.6),
-    0 0 30px rgba(124, 108, 247, 0.4);
-  text-transform: uppercase;
-  transform: translateY(-1px);
-  outline: none;
-}
-
 body.modal-open {
   overflow: hidden;
 }
@@ -536,11 +440,5 @@ body.modal-open {
   .carousel-dot {
     width: 1.8rem;
     height: 1.8rem;
-  }
-
-  .product-image-overlay__close {
-    top: 2px;
-    right: 4px;
-    font-size: clamp(1.4rem, 2.5vw, 2rem);
   }
 }

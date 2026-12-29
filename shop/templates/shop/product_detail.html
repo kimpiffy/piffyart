@@ -3,6 +3,10 @@
 
 {% block body_class %}shop-page{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/product-image-overlay.css' %}">
+{% endblock %}
+
 {% block content %}
 
 
@@ -16,7 +20,7 @@
         <div class="col-md-7 product-image-col">
             {% if images %}
                 <div class="product-carousel" id="productCarousel">
-                    <div class="carousel-container" data-image="{{ images.0.image.url }}" tabindex="0" role="button" aria-label="Open product image">
+                    <div class="carousel-container" tabindex="0" role="button" aria-label="Open product image" aria-haspopup="dialog">
                         <img id="main-img"
                              src="{{ images.0.image.url }}"
                              class="main-image carousel-main-image"
@@ -79,15 +83,14 @@
 
 </div>
 
-<!-- Product Image Overlay for Enlargement -->
-<div class="product-image-overlay" id="productImageOverlay" aria-hidden="true">
-    <div class="product-image-overlay__backdrop" id="productImageOverlayBackdrop"></div>
-    <div class="product-image-overlay__panel" role="dialog" aria-modal="true" aria-label="Enlarged product image">
+{% if images %}
+<dialog class="product-image-overlay" id="productImageOverlay" aria-modal="true" aria-label="Enlarged product image">
+    <div class="product-image-overlay__panel">
         <button class="product-image-overlay__close" id="productImageOverlayClose" type="button" aria-label="Close image">x</button>
-        <img id="productImageOverlayImage" src="" alt="">
+        <img id="productImageOverlayImage" alt="">
     </div>
-</div>
-
+</dialog>
+{% endif %}
 
 {% endblock %}
 

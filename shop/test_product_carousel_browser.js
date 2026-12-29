@@ -1,4 +1,4 @@
-// Isolated server fixtures: carousel-single, carousel-two and carousel-five.
+// Isolated server fixtures: carousel-single, carousel-two, carousel-five and carousel-six.
 // TASK10_SCREENSHOTS is the output directory; TASK10_PHASE=before captures the baseline.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -18,7 +18,7 @@ async function setup(page) {
       const [width, height] = index % 2 ? [600, 1100] : [1100, 600];
       return route.fulfill({
         contentType: "image/svg+xml",
-        body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${["#7b6cf6", "#ff4bb3", "#e0ff9a", "#b4659a", "#7083c0"][index]}"/><text x="50%" y="50%" text-anchor="middle" fill="#031624" font-size="80">Image ${index + 1}</text></svg>`,
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${["#7b6cf6", "#ff4bb3", "#e0ff9a", "#b4659a", "#7083c0", "#729a80"][index]}"/><text x="50%" y="50%" text-anchor="middle" fill="#031624" font-size="80">Image ${index + 1}</text></svg>`,
       });
     }
     if (/bootstrap@5\.3\.\d\/dist\/css/.test(url)) {
@@ -38,8 +38,8 @@ async function setup(page) {
   });
 }
 
-async function snapshot(page, name) {
-  if (output) await page.screenshot({ path: path.join(output, name) });
+async function snapshot(page, name, fullPage = false) {
+  if (output) await page.screenshot({ path: path.join(output, name), fullPage });
 }
 
 async function imageIndex(page) {
@@ -56,6 +56,19 @@ async function assertActive(page, index) {
   }
 }
 
+async function assertImageBounds(page, width, height) {
+  const geometry = await page.locator("#productImageOverlayImage").evaluate(image => {
+    const rect = image.getBoundingClientRect();
+    return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+      width: rect.width, height: rect.height, natural: image.naturalWidth / image.naturalHeight };
+  });
+  assert(geometry.width > 0 && geometry.height > 0);
+  assert(geometry.left >= 0 && geometry.top >= 0 && geometry.right <= width && geometry.bottom <= height);
+  assert(Math.abs(geometry.width / geometry.height - geometry.natural) < 0.02);
+  assert(Math.abs((geometry.left + geometry.right) / 2 - width / 2) < 2);
+  assert(Math.abs((geometry.top + geometry.bottom) / 2 - height / 2) < 2);
+}
+
 async function checkViewport(browser, label, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
   await setup(page);
@@ -65,14 +78,16 @@ async function checkViewport(browser, label, width, height) {
   const modal = page.locator("#productImageOverlay");
   const close = page.locator("#productImageOverlayClose");
   await trigger.scrollIntoViewIfNeeded();
-  await snapshot(page, `${before ? "before" : "after"}-${label}-carousel.png`);
+  await snapshot(page, `${before ? "before" : "after"}-${label}-carousel.png`, before);
   if (before) {
     await trigger.click();
-    await snapshot(page, `before-${label}-modal.png`);
+    await snapshot(page, `before-${label}-modal.png`, true);
     await page.close();
     return;
   }
   assert(await modal.isHidden());
+  assert.equal(await modal.evaluate(element => element.getClientRects().length), 0);
+  assert.equal(await page.locator("#productImageOverlayImage").getAttribute("src"), null);
   assert.equal(await page.locator(".carousel-dot").count(), 3);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await page.locator(".buy-btn").count(), 1);
@@ -102,29 +117,50 @@ async function checkViewport(browser, label, width, height) {
   assert.equal(await modal.getAttribute("aria-modal"), "true");
   assert.equal(await page.locator("#productImageOverlayImage").getAttribute("src"), source);
   assert(await close.evaluate(element => element === document.activeElement));
+  await page.mouse.move(1, 1);
+  await close.evaluate(element => element.blur());
+  const closeStyle = await close.evaluate(element => {
+    const style = getComputedStyle(element);
+    return { font: style.fontFamily, stroke: style.webkitTextStrokeWidth,
+      decoration: style.textDecorationLine, transform: style.textTransform };
+  });
+  assert.match(closeStyle.font.toLowerCase(), /picnic/);
+  assert.equal(closeStyle.stroke, "0px");
+  assert.equal(closeStyle.decoration, "none");
+  assert.equal(closeStyle.transform, "lowercase");
+  await close.hover();
+  assert.equal(await close.evaluate(element => getComputedStyle(element).textTransform), "uppercase");
+  await page.mouse.move(1, 1);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const root = await cdp.send("DOM.getDocument");
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.root.nodeId, selector: "#productImageOverlayClose" });
+  await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["active"] });
+  assert.equal(await close.evaluate(element => getComputedStyle(element).textTransform), "uppercase");
+  await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
+  await cdp.detach();
+  await close.focus();
   await page.locator(".buy-btn").evaluate(element => element.focus());
   assert(await close.evaluate(element => element === document.activeElement));
   await page.keyboard.press("Tab");
   assert(await close.evaluate(element => element === document.activeElement));
   await page.keyboard.press("Shift+Tab");
   assert(await close.evaluate(element => element === document.activeElement));
-  const geometry = await page.locator("#productImageOverlayImage").evaluate(image => {
-    const rect = image.getBoundingClientRect();
-    return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
-      width: rect.width, height: rect.height, natural: image.naturalWidth / image.naturalHeight };
-  });
-  assert(geometry.left >= 0 && geometry.top >= 0 && geometry.right <= width && geometry.bottom <= height);
-  assert(Math.abs(geometry.width / geometry.height - geometry.natural) < 0.02);
+  await assertImageBounds(page, width, height);
   await snapshot(page, `after-${label}-modal.png`);
   await page.clock.fastForward(12000);
   assert.equal(await imageIndex(page), 2);
   await page.keyboard.press("Escape");
   assert(await modal.isHidden());
+  await page.waitForFunction(() => !document.getElementById("productImageOverlayImage").hasAttribute("src"), null, { polling: 50 });
   assert(await trigger.evaluate(element => element === document.activeElement));
   await page.clock.fastForward(4000);
   await assertActive(page, 3);
   await trigger.click();
   assert.equal(await page.locator("#productImageOverlayImage").getAttribute("src"), await page.locator("#main-img").getAttribute("src"));
+  await page.locator("#productImageOverlayImage").evaluate(image => image.decode());
+  await assertImageBounds(page, width, height);
   await close.click();
   assert(await modal.isHidden());
   await trigger.click();
@@ -153,6 +189,13 @@ async function checkViewport(browser, label, width, height) {
         await page.locator("#productImageOverlayClose").click();
         assert(await page.locator("#productImageOverlay").isHidden());
       }
+      await page.clock.install();
+      await page.goto(`${base}/shop/carousel-six/`);
+      for (let index = 0; index < 6; index++) {
+        await assertActive(page, index);
+        await page.clock.fastForward(4000);
+      }
+      await assertActive(page, 0);
       await page.close();
       console.log("single- and two-image products passed");
     }

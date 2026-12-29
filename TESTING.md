@@ -11,6 +11,16 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 10 product carousel and enlargement
+
+**Red/green.** Regression commit `2c46375` failed before implementation: two Django presentation tests failed and the browser check found five indicators for five images. A subsequent close-button check failed on the existing `0.8px` stroke before its removal. The focused product, homepage and portfolio Django checks passed **12/12**.
+
+**Browser verification.** Headless Chromium with synthetic products and locally generated SVG responses passed at **390×844, 844×390, 768×1024, 1024×768 and 1440×900**. Checks covered one, two, five and six images; three-dot cycling, automatic and manual navigation; current-image enlargement; pause and resume; portrait and landscape proportions and centering; hidden-dialog layout, focus containment and restoration; Escape, close and backdrop dismissal; viewport overflow and footer clearance. The Picnic close glyph was checked for lowercase at rest, uppercase on hover and active, no stroke and no underline. Homepage mobile bio navigation and Art, Digital and Community mobile next/previous navigation also passed. Product close-button case checks passed at 390 and 1440 pixels. External assets were blocked or replaced with existing local Bootstrap, the preloader was hidden, and no production data or artwork was copied.
+
+**Evidence.** [Before-and-after screenshots](task10-screenshots/) show carousel and modal views at each viewport. Baselines use the product template and JavaScript from `e7d870b` with the current shared stylesheet and isolated fixtures, not a live-site capture. After images use the final Task 10 implementation. Chromium emulation is not physical-device, screen-reader or cross-browser testing.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **354 tests: 346 passed and eight skipped** in the existing worktree, including unrelated pre-existing changes in `shop/tests.py`. Expected mocked checkout errors were logged. An initial run without the established test settings ran 354 tests with one password-reset error because its email URL was not `testserver`; the configured run passed. No deployment was performed.
+
 ### 2026-12-29: Task 09C bulk message selection and deletion
 
 **Red/green.** Regression commit `5d96811` produced 16 failures across seven tests before implementation. An additional large-selection test failed before request serialization was added. The focused bulk, staff list and existing dashboard mutation tests passed **27/27** on SQLite. Bulk tests passed **8/8** on disposable PostgreSQL 18, including a selection of 1,003 records. Tests cover staff access, POST, CSRF, explicit selection, feedback, preservation of unselected messages and subscribers, and all-or-nothing rejection of malformed, duplicate and stale IDs.
