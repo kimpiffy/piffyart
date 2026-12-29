@@ -46,6 +46,16 @@ class StaffListPresentationTests(TestCase):
                 response = self.client.get(reverse(endpoint, args=[obj.pk]))
                 self.assertContains(response, 'class="management-wrap"', count=count)
 
+    def test_message_detail_places_message_and_actions_in_uranium_box(self):
+        response = self.client.get(reverse("dashboard_message_detail", args=[self.message.pk]))
+        self.assertContains(response, '<div class="management-list-box management-message-box">')
+        html = response.content.decode()
+        box = html.split('<div class="management-list-box management-message-box">', 1)[1]
+        self.assertIn(self.message.full_name, box)
+        self.assertIn(self.message.message, box)
+        self.assertIn('name="admin_notes"', box)
+        self.assertIn('class="management-delete"', box)
+
     def test_newsletter_csv_exports_subscriber_data(self):
         response = self.client.get(reverse("dashboard_newsletter_export_csv"))
         self.assertEqual(response.status_code, 200)
