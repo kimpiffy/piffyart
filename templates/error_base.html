@@ -1,0 +1,10 @@
+{% extends "registration/account_base.html" %}
+
+{% block title %}{% block error_title %}Error{% endblock %} | Kim Piffy{% endblock %}
+{% block content %}
+<section class="account-shell login-shell error-page">
+  <h1 class="contact-title">{% block error_code %}{% endblock %}</h1>
+  <p>{% block error_message %}{% endblock %}</p>
+  <p><a class="contact-btn error-home" href="{% url 'pages:home' %}">home</a></p>
+</section>
+{% endblock %}

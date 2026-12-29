@@ -164,10 +164,45 @@ body.staff-dashboard-page .site-content {
 }
 
 .error-page {
+  min-height: calc(100dvh - var(--footer-bar-h, 52px));
+  margin: 0 auto;
+  padding: 6rem 0 calc(var(--footer-bar-h, 52px) + 2rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   text-align: center;
 }
 
 .error-page .contact-title {
   font-size: clamp(7rem, 25vw, 16rem);
   line-height: 1;
+}
+
+.error-page .error-home,
+.error-page .error-home:hover,
+.error-page .error-home:focus-visible,
+.error-page .error-home:active {
+  text-decoration: none;
+}
+
+.error-page .error-home:hover,
+.error-page .error-home:focus-visible,
+.error-page .error-home:active {
+  color: #ff4bb3;
+}
+
+@media (max-height: 500px) {
+  .error-page {
+    padding: 1rem 0 calc(var(--footer-bar-h, 52px) + 1rem);
+  }
+
+  .error-page .contact-title {
+    font-size: clamp(5rem, 24vh, 7rem);
+    margin-bottom: .5rem;
+  }
+
+  .error-page p {
+    margin: .5rem 0;
+  }
 }

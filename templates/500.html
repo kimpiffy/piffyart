@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Something went wrong | Kim Piffy</title>
+  <style>
+    @font-face { font-family: picnic; src: url("/static/fonts/PicNic.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+    @font-face { font-family: velvelyne; src: url("/static/fonts/Velvelyne-Regular.woff2") format("woff2"); font-display: swap; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #031624;
+      color: #f4f1e6;
+      font-family: velvelyne, sans-serif;
+      font-size: 13px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .tessellated-bg {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(123,108,246,.24) 0 24%, transparent 26%) 0 0 / 170px 150px;
+    }
+    .tessellated-dot { position: absolute; opacity: .6; }
+    .tessellated-bg:has(.tessellated-dot) { background: none; }
+    .tessellated-dot svg { width: 100%; height: 100%; overflow: visible; }
+    .tessellated-dot-path { fill: #7b6cf6; opacity: .4; }
+    .error-page {
+      position: relative;
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: min(100% - 2rem, 36rem);
+      margin: 0 auto;
+      padding: 3rem 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .contact-title, .contact-btn {
+      font-family: picnic, sans-serif;
+      color: #e0ff9a;
+      -webkit-text-stroke: .7px #ff4bb3;
+      text-shadow: 0 0 10px rgba(124,108,247,.92), 0 0 22px rgba(124,108,247,.72), 0 0 34px rgba(124,108,247,.5);
+      letter-spacing: 3px;
+      text-transform: lowercase;
+    }
+    .contact-title { font-size: clamp(7rem, 25vw, 16rem); line-height: 1; margin: 0 0 2rem; }
+    .contact-btn { font-size: clamp(1.9rem, 2.2vw, 2.6rem); padding: .2rem .4rem .1rem; text-decoration: none; }
+    .contact-btn:hover, .contact-btn:focus-visible, .contact-btn:active {
+      color: #ff4bb3;
+      -webkit-text-stroke-color: #e0ff9a;
+      text-transform: uppercase;
+      text-decoration: none;
+    }
+    .contact-btn:focus-visible { outline: 3px solid #ff4bb3; outline-offset: 3px; }
+    @media (max-width: 768px) { .contact-btn { font-size: clamp(2.5rem, 8vw, 3.5rem); } }
+    @media (max-height: 500px) {
+      .error-page { padding: 1rem 0; }
+      .contact-title { font-size: clamp(5rem, 24vh, 7rem); margin-bottom: .5rem; }
+      .error-page p { margin: .5rem 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="tessellated-bg" id="tessellatedBg" aria-hidden="true"></div>
+  <main class="error-page">
+    <h1 class="contact-title">500</h1>
+    <p>Something went wrong. Please try again later.</p>
+    <p><a class="contact-btn error-home" href="/">home</a></p>
+  </main>
+  <script src="/static/js/contact.js"></script>
+</body>
+</html>

@@ -122,6 +122,7 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+CSRF_FAILURE_VIEW = "pages.error_views.csrf_failure"
 
 # -------------------------------
 # TEMPLATES

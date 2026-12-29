@@ -30,6 +30,7 @@ class ErrorPageTests(TestCase):
         self.assertContains(response, f'<h1 class="contact-title">{status}</h1>', status_code=status, html=True)
         self.assertContains(response, message, status_code=status)
         self.assertContains(response, 'class="contact-btn error-home"', status_code=status)
+        self.assertContains(response, '>home</a>', status_code=status)
         self.assertContains(response, 'href="/"', status_code=status)
         for secret in ("SECRET_PERMISSION_DETAIL", "SECRET_INTERNAL_DETAIL", "Traceback", "settings.py"):
             self.assertNotContains(response, secret, status_code=status)

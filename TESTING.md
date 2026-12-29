@@ -1,5 +1,13 @@
 # TESTING
 
+### 2026-12-29: Task 13 branded error pages
+
+**Red/green.** Regression commit `422be5b` failed for all four error cases before implementation. Focused Django checks verify real `DEBUG=False` responses for permission denial, CSRF failure, 404 and 500, their status codes, home links and absence of exception details. The 500 test also disables database execution and makes both application context processors fail.
+
+**Browser and evidence.** Isolated headless Chromium checks exercised all four errors at **320×700, 390×844, 768×1024, 1440×900 and 844×390**, verifying status, responsive layout, footer clearance, the un-underlined home link, keyboard access and visible focus. The 500 page also remained usable with JavaScript and static assets blocked. [Screenshots](task13-screenshots/) show each page at each viewport. Local Bootstrap was substituted and other external requests blocked; no live errors were triggered. Physical devices, other browsers and assistive technology were not tested.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **373 tests: 364 passed and nine skipped**. Expected mocked checkout errors were logged. No deployment was performed.
+
 ### 2026-12-29: Task 12 Django admin product and variant creation
 
 **Red/green.** Regression commit `274b466` reproduced HTTP 500 on the product and variant add forms before the fix. Final focused SQLite checks ran **38 tests: 37 passed and one PostgreSQL-only concurrency test skipped**. They exercise admin product and variant CRUD, category and image associations, invalid input, permissions, stale stock and existing staff management.

@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 13: branded error pages (29 December 2026)
+
+The site now shows consistent branded pages for permission-denied and CSRF failures, missing pages and server errors. The recovery link reads “home” without the previous underline and retains a visible keyboard focus indicator. CSRF reasons and exception details are not shown.
+
+The 500 template deliberately avoids request context, database queries, URL reversal and external services; it includes its own fallback styling and home link. Navigation and the fixed footer are retained on the other error pages. See [TESTING.md](TESTING.md#2026-12-29-task-13-branded-error-pages) for verification and limitations.
+
 ## Task 12: Django admin product and variant creation (29 December 2026)
 
 The admin add forms raised HTTP 500 because their generated fieldsets included `stock_at_load`, a field removed from creation forms. Admin creation now omits that field while edits retain the existing stale-stock protection. Product and variant price validation is shared with the staff forms, so invalid prices produce form errors instead of inconsistent catalogue data.
