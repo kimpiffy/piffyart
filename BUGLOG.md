@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 08: contact form conditional validation (29 December 2026)
+
+The Other field stayed hidden because its JavaScript targeted IDs different from those rendered by Django. It now follows the selected enquiry type, keeps its value when toggled and remains visible with validation errors after an invalid submission. Hidden inputs are disabled until needed; the server still validates Other independently.
+
+Without JavaScript, the preloader and intro overlay prevented access to the form. A contact-page-only fallback exposes the form and Other field. Accessible names were added without changing the approved styling or success modal. Regression, browser and full-suite results are in [TESTING.md](TESTING.md#2026-12-29-task-08-contact-form-conditional-validation). No deployment was performed.
+
 ## Task 07: staff messages and newsletter responsiveness (29 December 2026)
 
 Long unbroken sender details, topics and message bodies could widen the message detail page; long names and email addresses also overflowed both deletion confirmation pages. These fields now wrap, retaining message whitespace. The existing message and subscriber lists already fit the checked viewports, but long content squeezed the desktop message table's dates, statuses and Open labels into multiple lines; those short fields now remain readable.

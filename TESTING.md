@@ -11,6 +11,16 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 08 contact form conditional validation
+
+**Red/green.** The regression tests in `6602be9` produced two failures before the fix. After `e66150a`, `.venv/bin/python manage.py test pages.tests.ContactInputTests accounts.test_customer_accounts --settings=config.test_settings --noinput` passed **37/37**. These checks cover conditional server-side validation, retained submitted information, newsletter opt-in and return-enquiry prefill.
+
+**Browser.** Headless Chromium checked the form at **320 × 700, 390 × 844, 768 × 1024, 1024 × 768 and 1440 × 900**, with JavaScript enabled and disabled. It verified Other visibility, retained values and accessible validation errors after invalid submissions, return prefill and newsletter selection. With JavaScript, switching away hides and disables Other, switching back restores its value, and the hidden field is omitted from submission. Valid submissions were checked at 320 pixels with and without JavaScript. Before the fix, selecting Other did not reveal the field and the no-JavaScript preloader blocked the form at every viewport.
+
+Before-and-after screenshots are in the local, uncommitted [task08-screenshots](task08-screenshots/) folder. To reproduce an invalid submission containing Other data on the broken baseline, the browser temporarily revealed the otherwise inaccessible field before entering it; the server response hid it again. The baseline no-JavaScript screenshots show the blocking preloader. Tests used synthetic data in isolated SQLite, locally served Bootstrap and blocked other external requests. Physical devices, other browsers and production were not tested.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **320 tests: 314 passed and six skipped** in the worktree. A clean export of `e66150a`, excluding unrelated worktree changes, ran **318 tests: 312 passed and six skipped**. The success modal was not changed. No deployment was performed.
+
 ### 2026-12-29: Task 07 messages and newsletter management
 
 **Red/green.** Before correction, the new wrapping test in `16974cb` failed for message detail and both confirmation pages. The later table test in `dc11c8d` and uranium-box test in `6c846ab` also failed before their respective changes. Focused staff presentation, navigation and account tests passed **28/28** afterward. They cover message read/reply state and notes, existing confirmation and deletion behavior, subscriber CSV contents, CSRF, Back destinations and rejection of anonymous and non-staff access.
