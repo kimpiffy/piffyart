@@ -1,5 +1,13 @@
 # Piffy Studio Development and Bug Log
 
+## Task 06: staff order verification and responsive corrections (29 December 2026)
+
+The mobile order list still used one continuous uranium box, and Total and View appeared on separate lines. Each order now has a rounded uranium card within the existing box, with the amount and View on the same line. The desktop table, existing colours and both approved headers are unchanged.
+
+An order item with no remaining catalogue product caused the staff detail page to fail, even when its purchase-time title was recorded. The detail page now displays the saved title and price, falls back to the current title for legacy items that still have a product, and explicitly marks unavailable historical details when neither title exists. Order status handling and access controls were not changed.
+
+Focused, full-suite and browser results are in [TESTING.md](TESTING.md#2026-12-29-task-06-staff-order-management). No deployment was performed.
+
 ## Task 05: category management responsiveness (29 December 2026)
 
 The Categories table required horizontal scrolling on mobile, hiding Edit and Delete. Long unbroken category content could also make the table far wider than its container on larger screens. The existing striped table now wraps long content and stacks labelled fields on narrow screens, without adding a uranium box or changing category CRUD. Category creation and editing retain their existing fields, while deletion remains POST-only; the existing Back links and footer spacing are unchanged.

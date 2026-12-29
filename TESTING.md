@@ -11,6 +11,18 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 06 staff order management
+
+**Red/green.** Before correction, the new tests in `d7202f5` produced one failure for missing card markup and two template errors for order items with no catalogue product. Browser measurements also showed Total and View on different lines and no individual rounded cards below 992 pixels. An intermediate maximum-total check exposed wrapping at 320 pixels; the final check confirmed the full £99999999.99 amount on one line beside View.
+
+The focused order-presentation, customer-account, staff-navigation and management-mutation tests passed **54/54**, including status updates, non-staff/anonymous access, customer ownership, CSRF, purchase snapshots and missing-product fallbacks. Headless Chromium also opened View and changed a synthetic order's status to Shipped and back to Paid.
+
+**Layout and styling.** At **320 × 700, 390 × 844, 768 × 1024, 1024 × 768 and 1440 × 900**, Chromium checked page overflow, heading/navigation clearance, keyboard focus, control bounds, centred Back links and their clearance above the fixed footer after scrolling. It checked the purple/navy View button, uranium cards, detail heading typography, uranium text and table, and the approved pink-on-uranium status controls. Long synthetic customer, shipping and product text was used. No horizontal overflow or clipped controls were measured. After screenshots and final checks use a synthetic order item without a catalogue product; baseline detail screenshots used the same item linked to a product because the missing-product detail returned HTTP 500.
+
+Screenshots are in the local, uncommitted [task06-screenshots](task06-screenshots/) folder. The browser used isolated SQLite data and locally served Bootstrap, with other external requests blocked. Physical devices, other browsers and production were not tested.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **311 tests: 305 passed and six skipped** in the worktree. A clean export of commit `ee5e0b1`, excluding unrelated worktree changes, ran **309 tests: 303 passed and six skipped**. No deployment was performed.
+
 ### 2026-12-29: Task 05 category management responsiveness
 
 **Red/green.** The new tests in `bc94809` failed on the missing responsive listing labels before the fix; five other focused category/navigation tests passed. After the fix all **6/6** focused tests passed. They cover create, edit, duplicate-name validation, POST-only deletion, non-staff access and Back destinations. Existing tests also cover deletion of categories with protected order references.
