@@ -29,17 +29,6 @@ export function createOrbitController({ stage, overlay, routes, wordsLayer }) {
 
   function openBio() {
     const contactHref = routes?.contact || "/contact/";
-    const cvHref = routes?.cv || "#";
-    const cvLink =
-      cvHref && cvHref !== "#"
-        ? `
-          <a class="btn project-cta lilac"
-             href="${escapeHtml(cvHref)}"
-             target="_blank" rel="noopener noreferrer"
-             style="font-family: picnic; font-size: 2rem; text-decoration:none;">
-            cv
-          </a>`
-        : "";
 
     overlay.open(
       `
@@ -48,8 +37,7 @@ export function createOrbitController({ stage, overlay, routes, wordsLayer }) {
       <p class="bio-modal-copy" style="display:block; width:100%; max-width:100%; margin:0 auto 1rem auto; padding:0; box-sizing:border-box; opacity:.85; line-height:1.4; white-space:pre-line; text-align:center;">
         ${escapeHtml(BIO_TEXT)}
       </p>
-      <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top: 12px;">
-        ${cvLink}
+      <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
         <a class="btn project-cta lilac"
            href="${escapeHtml(contactHref)}"
            style="font-family: picnic; font-size: 2rem; text-decoration:none;">

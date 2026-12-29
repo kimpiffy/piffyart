@@ -13,7 +13,7 @@ This document records what is tested, how tests were run, and what still needs a
 
 ### 2026-12-29: Bio zodiac details
 
-The updated [bio browser check](pages/test_bio_browser.js) passed at **320 × 700, 390 × 844, 768 × 1024 and 1440 × 900** in headless Chromium. It verified glyph spacing and animation, reduced motion, hover without opening, touch and click activation, the requested text and icons, full-viewport navy background, uranium text, scrolling, X and Escape dismissal, and focus returning to the glyphs. This is automated browser testing, not assistive-technology testing. Font Awesome and Bootstrap were served locally; other external requests were blocked.
+The updated [bio browser check](pages/test_bio_browser.js) passed at **320 × 700, 390 × 844, 768 × 1024 and 1440 × 900** in headless Chromium. It verified glyph and bio-link spacing, removal of the CV button, animation, reduced motion, hover without opening, touch and click activation, the requested text and icons, navy background, heading and icon styling, scrolling, X and Escape dismissal, and focus returning to the glyphs. This is automated browser testing, not assistive-technology testing. Font Awesome and Bootstrap were served locally; other external requests were blocked.
 
 ### 2026-12-29: Task 09 contact success dialog accessibility
 

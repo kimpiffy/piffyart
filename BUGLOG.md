@@ -2,7 +2,7 @@
 
 ## Bio zodiac details (29 December 2026)
 
-The bio glyphs now pulse as a single button and open a full-page navy panel with the requested uranium text. Click, tap or Enter opens it; X or Escape closes it and returns focus to the glyphs. Reduced-motion preferences disable the pulse.
+The bio glyphs now pulse as a single button and open a full-page navy panel with uranium icons and body text. The sign names and their icons use the contact heading style, with pink bold descriptions below; the bio paragraph sits closer to the contact link and the CV button has been removed. Click, tap or Enter opens the panel; X or Escape closes it and returns focus to the glyphs. Reduced-motion preferences disable the pulse.
 
 ## Task 09: contact success dialog accessibility (29 December 2026)
 

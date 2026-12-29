@@ -45,6 +45,13 @@ if (!fontAwesome) throw new Error("Set BIO_FA_DIR to the Font Awesome 7.2.0 pack
       });
       assert(spacing.titleGap >= 7 && spacing.titleGap <= 12);
       assert(spacing.copyGap > spacing.titleGap && spacing.copyGap >= 12);
+      assert(await page.locator("#overlayContent").evaluate(element => {
+        const copy = element.querySelector(".bio-modal-copy").getBoundingClientRect();
+        const link = element.querySelector(".project-cta").getBoundingClientRect();
+        return link.top - copy.bottom <= 16;
+      }));
+      assert.equal(await page.locator("#overlayContent").getByRole("link", { name: "cv", exact: true }).count(), 0);
+      assert.equal(await page.locator("#overlayContent").getByRole("link", { name: "contact", exact: true }).count(), 1);
       const layout = await symbols.evaluateAll(elements => elements.map(element => {
         const bounds = element.getBoundingClientRect();
         const pseudo = getComputedStyle(element, "::before");
@@ -62,7 +69,11 @@ if (!fontAwesome) throw new Error("Set BIO_FA_DIR to the Font Awesome 7.2.0 pack
       assert.equal(await page.evaluate(() => document.fonts.check('900 16px "Font Awesome 7 Free"')), true);
       const trigger = page.getByRole("button", { name: "Explore Aquarius, Taurus and Virgo" });
       assert.equal(await trigger.count(), 1);
+      await trigger.focus();
+      assert.equal(await trigger.evaluate(element => getComputedStyle(element).outlineStyle), "none");
+      assert.equal(await trigger.locator("i").first().evaluate(element => getComputedStyle(element).textDecorationLine), "none");
       assert.equal(await trigger.locator("i").first().evaluate(element => getComputedStyle(element).animationName), "none");
+      await trigger.evaluate(element => element.blur());
       await page.emulateMedia({ reducedMotion: "no-preference" });
       assert.equal(await trigger.locator("i").first().evaluate(element => getComputedStyle(element).animationName), "zodiac-pulse");
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -72,10 +83,10 @@ if (!fontAwesome) throw new Error("Set BIO_FA_DIR to the Font Awesome 7.2.0 pack
       else await trigger.click();
       const panel = page.getByRole("dialog", { name: "Aquarius, Taurus and Virgo" });
       await panel.waitFor({ state: "visible" });
+      for (const heading of ["Aquarius", "Innovation", "Taurus", "Construction", "Virgo", "Refinement"]) {
+        assert(await panel.getByRole("heading", { name: heading, exact: true }).isVisible(), heading);
+      }
       for (const text of [
-        "Aquarius - Innovation",
-        "Taurus — Construction",
-        "Virgo — Refinement",
         "I identify patterns, challenge conventions and connect ideas across disciplines. My approach combines lateral thinking, creative experimentation and systems design to develop original solutions to complex problems.",
         "I ground ambitious ideas in practical reality. From immersive installations and community projects to digital platforms, I work methodically, balancing materials, resources, functionality and long-term sustainability.",
         "I bring precision, critical observation and attention to detail to every stage of development. Through research, testing and iterative refinement, I transform complex ideas into considered, accessible and functional outcomes.",
@@ -84,7 +95,32 @@ if (!fontAwesome) throw new Error("Set BIO_FA_DIR to the Font Awesome 7.2.0 pack
       assert(bounds && bounds.x === 0 && bounds.y === 0 && bounds.width === width && bounds.height === height);
       assert.equal(await panel.locator("i.fa-sun, i.fa-moon, i.fa-up-long").count(), 3);
       assert.equal(await panel.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(3, 22, 36)");
-      assert.equal(await panel.locator("p").first().evaluate(el => getComputedStyle(el).color), "rgb(224, 255, 154)");
+      for (const section of await panel.locator("section").all()) {
+        const styles = await section.evaluate(element => {
+          const title = getComputedStyle(element.querySelector("h2"));
+          const glyph = getComputedStyle(element.querySelector("h2 i"));
+          const subtitle = getComputedStyle(element.querySelector("h3"));
+          const body = getComputedStyle(element.querySelector("p"));
+          return {
+            titleFont: title.fontFamily, titleSize: parseFloat(title.fontSize),
+            glyphColor: glyph.color, glyphSize: parseFloat(glyph.fontSize),
+            titleStroke: title.webkitTextStroke, glyphStroke: glyph.webkitTextStroke,
+            titleShadow: title.textShadow, glyphShadow: glyph.textShadow,
+            subtitleFont: subtitle.fontFamily, subtitleSize: parseFloat(subtitle.fontSize),
+            subtitleWeight: parseInt(subtitle.fontWeight, 10), subtitleColor: subtitle.color,
+            bodySize: parseFloat(body.fontSize), bodyColor: body.color,
+          };
+        });
+        assert(styles.titleFont.toLowerCase().includes("picnic"));
+        assert.equal(styles.glyphColor, "rgb(224, 255, 154)");
+        assert(styles.glyphSize < styles.titleSize && styles.glyphSize >= styles.titleSize * 0.8);
+        assert.equal(styles.glyphStroke, styles.titleStroke);
+        assert.equal(styles.glyphShadow, styles.titleShadow);
+        assert(styles.subtitleFont.toLowerCase().includes("velvelyne"));
+        assert(styles.subtitleSize > styles.bodySize && styles.subtitleWeight >= 700);
+        assert.equal(styles.subtitleColor, "rgb(255, 75, 179)");
+        assert.equal(styles.bodyColor, "rgb(224, 255, 154)");
+      }
       assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
       const close = panel.getByRole("button", { name: "Close zodiac details" });
       assert(await close.evaluate(element => element === document.activeElement));

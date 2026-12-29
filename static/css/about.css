@@ -572,9 +572,9 @@ body.about-page .overlay-panel #overlayContent .bio-zodiac i {
   animation: zodiac-pulse 2.4s ease-in-out infinite;
 }
 
-body.about-page .overlay-panel #overlayContent .bio-zodiac:focus-visible {
-  outline: 2px solid #031624 !important;
-  outline-offset: 4px !important;
+body.about-page .overlay-panel #overlayContent .bio-zodiac:focus-visible i {
+  animation: none;
+  transform: scale(1.2);
 }
 
 @keyframes zodiac-pulse {
@@ -639,14 +639,34 @@ body.about-page .zodiac-details section + section {
 }
 
 body.about-page .zodiac-details h2 {
-  margin: 0 0 0.75rem;
-  color: inherit;
-  font-family: "velvelyne-regular", sans-serif;
-  font-size: clamp(1.1rem, 2vw, 1.4rem);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  color: #e0ff9a;
+  font-family: picnic, sans-serif;
+  font-size: clamp(2.4rem, 4.2vw, 3.6rem);
+  letter-spacing: 3px;
+  text-transform: lowercase;
+  -webkit-text-stroke: 0.7px #ff4bb3;
+  text-shadow: 0 0 10px rgba(124, 108, 247, 0.92),
+    0 0 22px rgba(124, 108, 247, 0.72),
+    0 0 34px rgba(124, 108, 247, 0.5);
 }
 
 body.about-page .zodiac-details h2 i {
-  margin-right: 0.45rem;
+  color: #e0ff9a;
+  font-size: 0.85em;
+  -webkit-text-stroke: inherit;
+  text-shadow: inherit;
+}
+
+body.about-page .zodiac-details h3 {
+  margin: 0 0 0.6rem;
+  color: #ff4bb3;
+  font-family: "velvelyne-regular", sans-serif;
+  font-size: clamp(1.05rem, 1.8vw, 1.25rem);
+  font-weight: 700;
 }
 
 body.about-page .zodiac-details p {
