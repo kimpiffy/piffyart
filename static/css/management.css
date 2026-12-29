@@ -203,10 +203,61 @@
 }
 
 @media (min-width: 992px) {
-  .message-management-table :is(th, td):is(:first-child, :nth-child(5), :last-child),
+  .message-management-table :is(th, td):is(:nth-child(2), :nth-child(6), :last-child),
   .message-management-table .management-view {
     white-space: nowrap;
   }
+}
+
+.message-selection-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.message-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #031624;
+}
+
+.message-selection-controls input,
+.message-management-table input[type="checkbox"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: #7b6cf6;
+}
+
+.message-delete-dialog {
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 2rem;
+  border: 2px solid #e0ff9a;
+  border-radius: 20px;
+  background: #ff4bb3;
+  color: #031624;
+}
+
+.message-delete-dialog::backdrop {
+  background: rgba(3, 22, 36, 0.8);
+}
+
+.message-delete-dialog h2 {
+  color: #031624;
+}
+
+.message-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.staff-management .message-delete-dialog .management-delete {
+  border-color: #031624;
 }
 
 .staff-management .order-status {

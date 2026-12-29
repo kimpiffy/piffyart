@@ -1,17 +1,34 @@
 {% extends "dashboard_base.html" %}
+{% load static %}
 {% block content %}
 <h1 class="mb-4">Messages</h1>
 
 <div class="management-list-box">
+<form id="bulk-message-form" method="post" action="{% url 'dashboard_messages_bulk_delete' %}">
+  {% csrf_token %}
+</form>
+<div class="message-selection-controls">
+  <label class="message-select-all" for="select-all-messages">
+    <input type="checkbox" id="select-all-messages" disabled> Select all
+  </label>
+  <span id="selected-message-count" aria-live="polite" aria-atomic="true">0 messages selected</span>
+  <button type="button" class="btn btn-sm management-view" id="clear-message-selection" disabled>Clear selection</button>
+  <button type="button" class="btn btn-sm management-delete" id="delete-selected-messages" disabled>Delete selected</button>
+</div>
+<noscript><p>JavaScript is required for bulk deletion. Individual messages can still be opened and deleted.</p></noscript>
 <table class="table align-middle management-list-table message-management-table">
   <thead>
     <tr>
-      <th>Date</th><th>Name</th><th>Email</th><th>Topic</th><th>Status</th><th></th>
+      <th scope="col">Select</th><th>Date</th><th>Name</th><th>Email</th><th>Topic</th><th>Status</th><th></th>
     </tr>
   </thead>
   <tbody>
     {% for m in messages_qs %}
     <tr>
+      <td data-label="Select">
+        <input type="checkbox" name="selected_messages" value="{{ m.pk }}" form="bulk-message-form"
+               aria-label="Select message from {{ m.full_name }} ({{ m.email }})">
+      </td>
       <td data-label="Date">{{ m.created_at|date:"Y-m-d H:i" }}</td>
       <td data-label="Name">{{ m.full_name }}</td>
       <td data-label="Email">{{ m.email }}</td>
@@ -27,12 +44,22 @@
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="6">No messages yet.</td></tr>
+    <tr><td colspan="7">No messages yet.</td></tr>
     {% endfor %}
   </tbody>
 </table>
 </div>
 
+<dialog id="bulk-delete-dialog" class="message-delete-dialog" aria-labelledby="bulk-delete-title" aria-describedby="bulk-delete-description">
+  <h2 id="bulk-delete-title">Delete messages?</h2>
+  <p id="bulk-delete-description"></p>
+  <div class="message-delete-actions">
+    <button type="button" class="btn management-view" id="cancel-message-delete" autofocus>Cancel</button>
+    <button type="submit" class="btn management-delete" form="bulk-message-form">Confirm delete</button>
+  </div>
+</dialog>
+<p id="message-selection-error" role="alert" hidden></p>
+<script src="{% static 'js/bulk-messages.js' %}" defer></script>
 {% endblock %}
 
 {% block back_navigation %}

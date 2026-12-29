@@ -11,6 +11,14 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 09C bulk message selection and deletion
+
+**Red/green.** Regression commit `5d96811` produced 16 failures across seven tests before implementation. An additional large-selection test failed before request serialization was added. The focused bulk, staff list and existing dashboard mutation tests passed **27/27** on SQLite. Bulk tests passed **8/8** on disposable PostgreSQL 18, including a selection of 1,003 records. Tests cover staff access, POST, CSRF, explicit selection, feedback, preservation of unselected messages and subscribers, and all-or-nothing rejection of malformed, duplicate and stale IDs.
+
+**Browser and screenshots.** [The browser check](accounts/test_bulk_messages_browser.js) passed at **320 × 700, 768 × 1024 and 1440 × 900**. It checked individual selection, displayed-only Select All, deselection and indeterminate state, clear selection, disabled buttons, the selected count, confirmation, Cancel and Escape, focus return and modal focus containment, successful deletion, retained unselected records, the empty state, horizontal bounds and footer clearance. With JavaScript disabled it checked the explanatory fallback and existing Open controls. [Selection and confirmation screenshots](task09c-screenshots/) use fictional messages and a synthetic staff session in isolated SQLite; Bootstrap was served locally and other external requests blocked. No physical devices, other browsers or assistive technology were tested.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **351 tests: 343 passed and eight skipped** in the existing worktree, including unrelated pre-existing changes in `shop/tests.py`. Expected mocked checkout errors appeared in the output. No production messages were accessed or deleted, and no deployment was performed.
+
 ### 2026-12-29: Task 09B contact form spam prevention
 
 **Red/green.** The regression commit `851f2f6` exposed 19 failures and one error before implementation. Additional tests caught a stale success modal on rejected POSTs and IPv4-mapped IPv6 addresses bypassing the direct-client limit; both were fixed. The focused contact and authentication run executed **78 tests: 74 passed, four skipped**. An isolated PostgreSQL 18 run of contact spam and authentication concurrency tests passed **23/23**, including concurrent IP and email limits. SQLite skips PostgreSQL-specific concurrency cases.

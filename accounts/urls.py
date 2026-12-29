@@ -44,6 +44,7 @@ urlpatterns = [
 
     # Messages
     path("dashboard/messages/", views.dashboard_messages, name="dashboard_messages"),
+    path("dashboard/messages/bulk-delete/", views.dashboard_messages_bulk_delete, name="dashboard_messages_bulk_delete"),
     path("dashboard/messages/<int:pk>/", views.dashboard_message_detail, name="dashboard_message_detail"),
     path("dashboard/messages/<int:pk>/delete/", views.dashboard_message_delete, name="dashboard_message_delete"),
 

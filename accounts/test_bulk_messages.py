@@ -60,12 +60,29 @@ class BulkMessageDeletionTests(TestCase):
             [self.ids[0], self.ids[0]],
             [self.ids[0], f"0{self.ids[0]}"],
             [self.ids[0], 999999],
+            [f"{self.ids[0]},"],
+            [f"{self.ids[0]},{self.ids[0]}"],
         )
         for values in cases:
             with self.subTest(values=values):
                 response = self.client.post(self.url, {"selected_messages": values})
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(set(ContactMessage.objects.values_list("pk", flat=True)), set(self.ids))
+
+    def test_large_displayed_selection_uses_one_request_field(self):
+        ContactMessage.objects.bulk_create([
+            ContactMessage(
+                full_name="Fictional visitor",
+                email=f"bulk{index}@example.test",
+                query_related="art",
+                message="Fictional enquiry",
+            )
+            for index in range(1000)
+        ])
+        ids = ContactMessage.objects.values_list("pk", flat=True)
+        response = self.client.post(self.url, {"selected_messages": ",".join(map(str, ids))})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(ContactMessage.objects.exists())
 
     def test_get_and_other_methods_do_not_delete(self):
         for method in (self.client.get, self.client.put, self.client.delete):

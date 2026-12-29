@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 09C: bulk message selection and deletion (29 December 2026)
+
+Staff previously had to open and delete messages individually. The Messages list now supports individual and displayed-message selection, clearing the selection, a live count and a confirmation dialog before deleting. Existing Open and individual Delete actions are unchanged.
+
+Bulk deletion requires staff authorization, POST and CSRF. Empty, malformed, duplicate or stale selections are rejected without deleting any messages; successful requests delete only the selected records and report the count. The bulk interface requires JavaScript; individual deletion remains available without it. Responsive and security verification is recorded in [TESTING.md](TESTING.md#2026-12-29-task-09c-bulk-message-selection-and-deletion). No production data was changed and no deployment was performed.
+
 ## Task 09B: contact form spam prevention (29 December 2026)
 
 The production contact form received unsolicited advertising and automated spam. The existing hidden trap and server-side validation were insufficient to limit repeated valid-looking submissions. The form now has an additional accessibility-hidden honeypot, a 10,000-character message limit and database-backed contact rate limits. Rejected submissions cannot save messages or newsletter subscriptions; the contact flow does not send email. Staff message templates continue to escape submitted text.

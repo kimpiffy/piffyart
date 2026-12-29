@@ -9,12 +9,13 @@ from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import render, get_object_or_404, redirect, resolve_url
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_POST
 import csv
 from functools import wraps
 import logging
@@ -420,6 +421,34 @@ def customer_order_detail(request, pk):
 def dashboard_messages(request):
     qs = ContactMessage.objects.order_by("-created_at")
     return render(request, "accounts/dashboard_messages.html", {"messages_qs": qs})
+
+
+@staff_required
+@require_POST
+def dashboard_messages_bulk_delete(request):
+    raw_ids = [
+        value
+        for field in request.POST.getlist("selected_messages")
+        for value in field.split(",")
+    ]
+    ids = [positive_integer(value, MAX_ID) for value in raw_ids]
+    if not ids or any(value is None or raw != str(value) for raw, value in zip(raw_ids, ids)):
+        return HttpResponseBadRequest("Invalid message selection. No messages were deleted.")
+    if len(set(ids)) != len(ids):
+        return HttpResponseBadRequest("Duplicate message selection. No messages were deleted.")
+
+    with transaction.atomic():
+        existing = list(
+            ContactMessage.objects.select_for_update()
+            .filter(pk__in=ids).order_by("pk").values_list("pk", flat=True)
+        )
+        if len(existing) != len(ids):
+            return HttpResponseBadRequest("A selected message no longer exists. No messages were deleted.")
+        ContactMessage.objects.filter(pk__in=existing).delete()
+
+    count = len(ids)
+    messages.success(request, f"{count} message{'s' if count != 1 else ''} deleted.")
+    return redirect("dashboard_messages")
 
 
 @staff_required
