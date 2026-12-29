@@ -1,5 +1,7 @@
 from django.contrib import admin
-from .forms import StockSafeModelForm
+from .forms import (
+    StockSafeModelForm, validate_product_price, validate_variant_price_adjustment,
+)
 from .models import Product, Category, ProductImage, ProductVariant, StockReservationLine
 
 
@@ -8,11 +10,19 @@ class ProductAdminForm(StockSafeModelForm):
         model = Product
         fields = "__all__"
 
+    def clean_price(self):
+        return validate_product_price(self.cleaned_data["price"], self.instance)
+
 
 class VariantAdminForm(StockSafeModelForm):
     class Meta:
         model = ProductVariant
         fields = "__all__"
+
+    def clean_price_adjust(self):
+        adjustment = self.cleaned_data["price_adjust"]
+        product = self.cleaned_data.get("product")
+        return validate_variant_price_adjustment(adjustment, product) if product else adjustment
 
     def clean(self):
         cleaned = super().clean()
@@ -26,6 +36,10 @@ class VariantAdminForm(StockSafeModelForm):
 
 
 class StockSafeAdmin(admin.ModelAdmin):
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        return fields if obj else [field for field in fields if field != "stock_at_load"]
+
     def get_object(self, request, object_id, from_field=None):
         instance = super().get_object(request, object_id, from_field)
         if instance is not None and request.method == "POST":

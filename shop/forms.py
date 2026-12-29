@@ -26,6 +26,24 @@ class StockSafeModelForm(forms.ModelForm):
         return cleaned
 
 
+def validate_product_price(price, product):
+    if price < 0:
+        raise forms.ValidationError(
+            "Ensure this value is greater than or equal to 0."
+        )
+    if product.pk and product.variants.filter(price_adjust__lt=-price).exists():
+        raise forms.ValidationError(
+            "This price would make a variant's final price negative."
+        )
+    return price
+
+
+def validate_variant_price_adjustment(adjustment, product):
+    if product.price + adjustment < 0:
+        raise forms.ValidationError("The final price cannot be negative.")
+    return adjustment
+
+
 class ProductForm(StockSafeModelForm):
     SLUG_CONFLICT_MESSAGE = "A product with this URL already exists."
 
@@ -55,16 +73,7 @@ class ProductForm(StockSafeModelForm):
         return title
 
     def clean_price(self):
-        price = self.cleaned_data["price"]
-        if price < 0:
-            raise forms.ValidationError(
-                "Ensure this value is greater than or equal to 0."
-            )
-        if self.instance.pk and self.instance.variants.filter(price_adjust__lt=-price).exists():
-            raise forms.ValidationError(
-                "This price would make a variant's final price negative."
-            )
-        return price
+        return validate_product_price(self.cleaned_data["price"], self.instance)
 
 
 # ============================
@@ -123,10 +132,9 @@ class VariantForm(StockSafeModelForm):
         return name
 
     def clean_price_adjust(self):
-        adjustment = self.cleaned_data["price_adjust"]
-        if self.instance.product.price + adjustment < 0:
-            raise forms.ValidationError("The final price cannot be negative.")
-        return adjustment
+        return validate_variant_price_adjustment(
+            self.cleaned_data["price_adjust"], self.instance.product,
+        )
 
 
 # ============================

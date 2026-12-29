@@ -1,10 +1,16 @@
 from decimal import Decimal
 from io import BytesIO
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from time import monotonic, sleep
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase
+from django.db import close_old_connections, connection, transaction
+from django.test import Client, TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.urls import reverse
 from PIL import Image
 
@@ -100,7 +106,15 @@ class AdminCatalogueTests(TestCase):
         response = self.client.post(reverse("admin:shop_productimage_add"),
                                     {"product": self.product.pk, "image": image, "position": "1"})
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(ProductImage.objects.filter(product=self.product, position=1).exists())
+        record = ProductImage.objects.get(product=self.product, position=1)
+        change = reverse("admin:shop_productimage_change", args=[record.pk])
+        self.assertEqual(self.client.get(change).status_code, 200)
+        self.assertEqual(self.client.post(change, {"product": self.product.pk, "position": "2"}).status_code, 302)
+        record.refresh_from_db()
+        self.assertEqual((record.product_id, record.position), (self.product.pk, 2))
+        self.assertEqual(self.client.post(reverse("admin:shop_productimage_delete", args=[record.pk]),
+                                          {"post": "yes"}).status_code, 302)
+        self.assertFalse(ProductImage.objects.filter(pk=record.pk).exists())
 
     def test_invalid_additions_show_errors_without_writes(self):
         for model, data, field in (
@@ -166,3 +180,94 @@ class AdminCatalogueTests(TestCase):
         csrf = Client(enforce_csrf_checks=True)
         csrf.force_login(self.admin)
         self.assertEqual(csrf.post(reverse("admin:shop_product_add"), self.product_data()).status_code, 403)
+
+
+@skipUnlessDBFeature("has_select_for_update")
+class AdminStockLockTests(TransactionTestCase):
+    def test_admin_waits_for_checkout_and_rejects_stale_stock(self):
+        manager = get_user_model().objects.create_superuser(
+            username="fixture-lock-admin", password="fixture-password",
+        )
+        category = Category.objects.create(name="Fictional locking category")
+        for variant_case in (False, True):
+            with self.subTest(variant=variant_case):
+                product = Product.objects.create(
+                    title=f"Fictional lock {variant_case}", category=category, price="10.00", stock=1,
+                )
+                variant = ProductVariant.objects.create(
+                    product=product, name="Fictional lock option", stock=1,
+                ) if variant_case else None
+                buyer = Client()
+                buyer.post(reverse("shop:add_to_cart", args=[product.pk]), {
+                    "quantity": "1", **({"variant_id": variant.pk} if variant else {}),
+                })
+                admin_client = Client()
+                admin_client.force_login(manager)
+                model = "productvariant" if variant else "product"
+                target = variant if variant else product
+                url = reverse(f"admin:shop_{model}_change", args=[target.pk])
+                data = (
+                    {"product": product.pk, "name": variant.name, "price_adjust": "0",
+                     "stock": "1", "stock_at_load": "1"}
+                    if variant else
+                    {"title": product.title, "slug": product.slug, "category": category.pk,
+                     "price": "10.00", "stock": "1", "stock_at_load": "1", "is_active": "on"}
+                )
+                reserved, release, saving = Event(), Event(), Event()
+
+                def checkout():
+                    close_old_connections()
+                    try:
+                        with transaction.atomic(), \
+                             patch("shop.views.settings.STRIPE_SECRET_KEY", "fixture-key"), \
+                             patch("shop.views.stripe.checkout.Session.create", return_value=SimpleNamespace(
+                                 id=f"cs_admin_lock_{variant_case}", url="https://checkout.example.test/",
+                             )):
+                            response = buyer.post(reverse("shop:create_checkout_session"))
+                            if response.status_code != 302:
+                                raise AssertionError(f"Checkout returned {response.status_code}")
+                            reserved.set()
+                            if not release.wait(15):
+                                raise AssertionError("Timed out waiting to release checkout")
+                    finally:
+                        close_old_connections()
+
+                def save():
+                    close_old_connections()
+                    try:
+                        with connection.cursor() as cursor:
+                            cursor.execute("SET application_name = %s", ["piffy_task12_admin"])
+                        saving.set()
+                        return admin_client.post(url, data)
+                    finally:
+                        close_old_connections()
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    checkout_future = pool.submit(checkout)
+                    try:
+                        self.assertTrue(reserved.wait(10), "Checkout did not reserve stock")
+                        save_future = pool.submit(save)
+                        self.assertTrue(saving.wait(10), "Admin save did not start")
+                        blocked = False
+                        deadline = monotonic() + 10
+                        while monotonic() < deadline:
+                            with connection.cursor() as cursor:
+                                cursor.execute(
+                                    "SELECT EXISTS(SELECT 1 FROM pg_stat_activity "
+                                    "WHERE application_name = %s AND wait_event_type = 'Lock' "
+                                    "AND cardinality(pg_blocking_pids(pid)) > 0)",
+                                    ["piffy_task12_admin"],
+                                )
+                                blocked = cursor.fetchone()[0]
+                            if blocked:
+                                break
+                            sleep(0.05)
+                        self.assertTrue(blocked, "Admin save did not wait for the checkout row lock")
+                    finally:
+                        release.set()
+                    checkout_future.result(timeout=10)
+                    response = save_future.result(timeout=10)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "Stock changed")
+                target.refresh_from_db()
+                self.assertEqual(target.stock, 0)

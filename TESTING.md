@@ -1,5 +1,13 @@
 # TESTING
 
+### 2026-12-29: Task 12 Django admin product and variant creation
+
+**Red/green.** Regression commit `274b466` reproduced HTTP 500 on the product and variant add forms before the fix. Final focused SQLite checks ran **38 tests: 37 passed and one PostgreSQL-only concurrency test skipped**. They exercise admin product and variant CRUD, category and image associations, invalid input, permissions, stale stock and existing staff management.
+
+**Concurrency and evidence.** Isolated PostgreSQL 18 checks passed **13/13**, including real row-lock contention between a mocked checkout and admin edits of both products and variants. [Before-and-after screenshots](task12-screenshots/) show the original HTTP 500 responses and corrected add forms; headless Chromium also created fictional products and variants. Browser checks used the isolated SQLite fixture and a 1440×900 viewport, not production data. Physical devices and other browsers were not tested.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **368 tests: 359 passed and nine skipped**. Expected mocked checkout errors were logged. No migration, reseeding, live checkout, production data change or deployment was performed.
+
 ## 1. About testing
 
 This document records what is tested, how tests were run, and what still needs assessment evidence. It separates automated results from manual checks and historical claims. A feature appearing in source code or a commit message is not, by itself, proof that the feature works.

@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 12: Django admin product and variant creation (29 December 2026)
+
+The admin add forms raised HTTP 500 because their generated fieldsets included `stock_at_load`, a field removed from creation forms. Admin creation now omits that field while edits retain the existing stale-stock protection. Product and variant price validation is shared with the staff forms, so invalid prices produce form errors instead of inconsistent catalogue data.
+
+Isolated CRUD, permissions and PostgreSQL stock-lock regressions passed; no production catalogue data was changed. See [TESTING.md](TESTING.md#2026-12-29-task-12-django-admin-product-and-variant-creation) for results, evidence and limitations.
+
 ## Task 11: product variant pricing (29 December 2026)
 
 The product detail page displayed the base product price even when a differently priced variant was selected, and allowed unavailable options to be selected. The page now selects the first purchasable variant, displays its price and updates it when the selection changes. Unavailable options are disabled; a product with no available variant cannot be added. Products without variants retain their standard price. The cart now also displays the unit price beside the selected variant.
