@@ -1,5 +1,9 @@
 # Piffy Studio Development and Bug Log
 
+## Account form focus styling (29 December 2026)
+
+The shared account focus outline added a separate pink ring around focused login, registration and password fields. Account form fields now retain the contact form's existing pink and uranium focus treatment without that extra ring. Links keep their focus outline, as do fields in forced-colors mode. The contact form itself is unchanged; checks are recorded in [TESTING.md](TESTING.md#2026-12-29-account-form-focus-styling).
+
 ## Staff orders navigation verification (29 December 2026)
 
 The local order list already uses the same staff navigation as Products. The staff dashboard and customer account pages retain the main site navigation. The last-fetched remote-tracking version still used the older order-list layout; the live authenticated page was not inspected and no deployment was performed.

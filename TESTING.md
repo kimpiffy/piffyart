@@ -11,6 +11,12 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Account form focus styling
+
+Before the fix, a Chromium regression check found an extra solid outline on focused account fields that was absent from the contact form. Afterward, [the browser check](accounts/test_account_focus_browser.js) passed at **320, 768 and 1440 pixels** for customer and staff login, registration, password-reset request and confirmation, account verification and existing-account verification request. It compared empty and focused field colors, border, shadow and outline with the contact form; checked existing blurred-field styling; and verified keyboard focus on links and a field outline in forced-colors mode. The animated background was hidden and field transitions disabled during these computed-style checks.
+
+The browser used synthetic accounts and valid temporary verification and reset links in isolated SQLite, locally served Bootstrap and blocked other external requests. To rerun it, provide `TASK_FOCUS_PATHS` as JSON with `verify` and `reset` paths for valid synthetic links, `TASK_FOCUS_BASE` for the isolated server, and `NODE_PATH` for Playwright and Bootstrap. This is automated Chromium testing, not physical-device or assistive-technology testing. Focused customer-account and authentication-security tests passed **70/72, with two skipped**. No deployment was performed.
+
 ### 2026-12-29: Staff orders navigation verification
 
 The local Orders list and Products page both extend the shared staff layout. The staff dashboard and customer account pages retain the site navigation. Focused staff-navigation and customer-account tests passed **34/34**, including the Orders dropdown controls and destinations. No live authenticated page or deployment was tested.

@@ -18,6 +18,12 @@ body.account-auth-page .site-content {
   gap: 1rem;
 }
 
+@media (forced-colors: none) {
+  .account-shell .login-form :is(input, select, textarea):focus-visible {
+    outline: none;
+  }
+}
+
 .contact-form.login-form label.login-label,
 .staff-login-heading {
   display: block;
