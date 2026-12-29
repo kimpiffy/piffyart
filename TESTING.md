@@ -11,6 +11,18 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 09 contact success dialog accessibility
+
+**Red/green.** The server regression tests in `5611f77` failed twice before the fix because the successful response lacked the dialog description and initially inert state. After `6376df7`, the focused contact, success-dialog and customer-account tests passed **39/39**. They verify success with and without newsletter opt-in, subscriber and message persistence, and absence of the modal and saved records for invalid submissions. The mobile copy-flow check failed against `6376df7` before the owner's requested adjustment and passed after `2e50136`.
+
+**Automated browser and accessibility checks.** Headless Chromium exercised real contact submissions at **320 × 700, 390 × 844, 768 × 1024, 1024 × 768 and 1440 × 900**. Before correction, the visible dialog was hidden from the accessibility tree, focus did not enter or stay in it, focus was not restored, and mobile navigation could cover the overlay. Afterward, the checks verified its accessible name and description, Chromium's accessibility tree excluding inert background textboxes, initial visible focus, Tab and Shift+Tab wrapping, attempted focus escape, Escape and keyboard Close dismissal, restored form focus, hidden-dialog exclusion, overlay stacking, viewport bounds and no modal on invalid submission. A separate no-JavaScript submission showed the success banner with the modal hidden. The mobile messages flow together while desktop retains separate paragraphs.
+
+Before-and-after screenshots are in the local, uncommitted [task09-screenshots](task09-screenshots/) folder. [pages/test_contact_modal_browser.js](pages/test_contact_modal_browser.js) contains the browser checks. Tests used synthetic data in isolated SQLite and locally served Bootstrap and Font Awesome 6.5.2; other external requests were blocked. These are automated accessibility checks, **not screen-reader or other assistive-technology testing**. Physical devices, other browsers and production were not tested.
+
+**Bio icon request.** [pages/test_bio_browser.js](pages/test_bio_browser.js) dispatched the bio selection and checked the Font Awesome 7.2 glyphs, accessible label, order and single-row bounds at 320, 390, 768 and 1440 pixels. Bootstrap and Font Awesome assets were served locally for the check.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **322 tests: 316 passed and six skipped** in the worktree. A clean export of `2e50136`, excluding unrelated worktree changes, ran **320 tests: 314 passed and six skipped**. No deployment was performed.
+
 ### 2026-12-29: Task 08 contact form conditional validation
 
 **Red/green.** The regression tests in `6602be9` produced two failures before the fix. After `e66150a`, `.venv/bin/python manage.py test pages.tests.ContactInputTests accounts.test_customer_accounts --settings=config.test_settings --noinput` passed **37/37**. These checks cover conditional server-side validation, retained submitted information, newsletter opt-in and return-enquiry prefill.

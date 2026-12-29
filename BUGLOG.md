@@ -1,5 +1,13 @@
 # Piffy Studio Development and Bug Log
 
+## Task 09: contact success dialog accessibility (29 December 2026)
+
+The visible contact success modal remained `aria-hidden`, did not receive or contain keyboard focus, and could sit below the mobile navigation. The dialog now exposes its existing name and description when active, makes the background inert, moves focus to a visibly outlined Close button, traps focus and restores it on dismissal. Hidden modal content is inert and excluded from the accessibility tree. Escape and backdrop dismissal remain available, and the no-JavaScript success banner remains usable.
+
+The approved modal colours, typography and rounded appearance are preserved. At the owner's request, the two success messages flow together on phones. Browser, accessibility-tree and regression results are in [TESTING.md](TESTING.md#2026-12-29-task-09-contact-success-dialog-accessibility). No deployment was performed.
+
+The owner also requested Aquarius, Taurus and Virgo icons beneath the bio description. They use Font Awesome 7.2 on the about page, since the existing 6.5 release does not provide those icons, and remain on one line.
+
 ## Task 08: contact form conditional validation (29 December 2026)
 
 The Other field stayed hidden because its JavaScript targeted IDs different from those rendered by Django. It now follows the selected enquiry type, keeps its value when toggled and remains visible with validation errors after an invalid submission. Hidden inputs are disabled until needed; the server still validates Other independently.
