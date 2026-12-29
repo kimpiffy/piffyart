@@ -7,6 +7,20 @@ const base = process.env.TASK09_BASE || "http://127.0.0.1:8765";
 const screenshots = process.env.TASK09_SCREENSHOTS;
 const phase = process.env.TASK09_PHASE || "after";
 const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
+const fontAwesome = path.dirname(require.resolve("@fortawesome/fontawesome-free/package.json"));
+
+function routeRequest(route) {
+  const url = route.request().url();
+  if (/bootstrap@5\.3\.\d\/dist\/css/.test(url)) {
+    return route.fulfill({ path: `${bootstrap}/dist/css/bootstrap.min.css`, contentType: "text/css" });
+  }
+  if (/bootstrap@5\.3\.\d\/dist\/js/.test(url)) {
+    return route.fulfill({ path: `${bootstrap}/dist/js/bootstrap.bundle.min.js`, contentType: "application/javascript" });
+  }
+  const fa = url.match(/font-awesome\/6\.5\.2\/(css\/all\.min\.css|webfonts\/fa-(?:solid-900|regular-400|brands-400)\.woff2)/);
+  if (fa) return route.fulfill({ path: path.join(fontAwesome, fa[1]) });
+  return url.startsWith(base) ? route.continue() : route.abort();
+}
 
 (async () => {
   const browser = await chromium.launch();
@@ -20,16 +34,7 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
       ["tablet", 768, 1024], ["tablet-wide", 1024, 768], ["desktop", 1440, 900],
     ]) {
       const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
-      await context.route("**/*", route => {
-        const url = route.request().url();
-        if (/bootstrap@5\.3\.\d\/dist\/css/.test(url)) {
-          return route.fulfill({ path: `${bootstrap}/dist/css/bootstrap.min.css`, contentType: "text/css" });
-        }
-        if (/bootstrap@5\.3\.\d\/dist\/js/.test(url)) {
-          return route.fulfill({ path: `${bootstrap}/dist/js/bootstrap.bundle.min.js`, contentType: "application/javascript" });
-        }
-        return url.startsWith(base) ? route.continue() : route.abort();
-      });
+      await context.route("**/*", routeRequest);
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       await page.goto(`${base}/contact/`);
@@ -53,6 +58,13 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
         `${label}: active dialog absent from accessibility tree or incorrectly named`);
       check(await modal.getAttribute("aria-modal") === "true", `${label}: missing aria-modal`);
       check(await modal.getAttribute("aria-hidden") !== "true", `${label}: active dialog is aria-hidden`);
+      check(await modal.getAttribute("aria-describedby") === "contactModalDescription",
+        `${label}: missing dialog description`);
+      const cdp = await context.newCDPSession(page);
+      const axTree = await cdp.send("Accessibility.getFullAXTree");
+      check(!axTree.nodes.some(node => !node.ignored && node.role?.value === "textbox"),
+        `${label}: background is exposed while modal is open`);
+      await cdp.detach();
       check(await page.locator("#contactModalClose").evaluate(el => el === document.activeElement),
         `${label}: focus did not move to close button`);
       check(await page.locator("#contactModalClose").evaluate(el => {
@@ -61,10 +73,13 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
       }), `${label}: close focus is not visibly indicated`);
       const covered = await page.evaluate(() => {
         const modal = document.getElementById("contactModal");
+        document.body.classList.add("nav-expanded");
         const nav = document.querySelector(".nav-x").getBoundingClientRect();
         const points = [[nav.left + nav.width / 2, nav.top + nav.height / 2],
           [5, window.innerHeight - 5]];
-        return points.every(([x, y]) => modal.contains(document.elementFromPoint(x, y)));
+        const result = points.every(([x, y]) => modal.contains(document.elementFromPoint(x, y)));
+        document.body.classList.remove("nav-expanded");
+        return result;
       });
       check(covered, `${label}: navigation or footer is above the modal overlay`);
       const box = await page.locator(".contact-modal").boundingBox();
@@ -72,6 +87,10 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
         `${label}: modal is clipped by viewport`);
 
       await page.locator("#contactModalClose").focus();
+      await page.keyboard.press("Tab");
+      check(await page.locator(".contact-social-btn").first().evaluate(el => el === document.activeElement),
+        `${label}: Tab did not reach the first social link`);
+      await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Shift+Tab");
       check(await page.locator(".contact-social-btn").last().evaluate(el => el === document.activeElement),
         `${label}: Shift+Tab did not wrap to last control`);
@@ -108,16 +127,7 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
 
     // Exercise the close button as a keyboard action after a separate submission.
     const page = await browser.newPage();
-    await page.route("**/*", route => {
-      const url = route.request().url();
-      if (/bootstrap@5\.3\.\d\/dist\/css/.test(url)) {
-        return route.fulfill({ path: `${bootstrap}/dist/css/bootstrap.min.css`, contentType: "text/css" });
-      }
-      if (/bootstrap@5\.3\.\d\/dist\/js/.test(url)) {
-        return route.fulfill({ path: `${bootstrap}/dist/js/bootstrap.bundle.min.js`, contentType: "application/javascript" });
-      }
-      return url.startsWith(base) ? route.continue() : route.abort();
-    });
+    await page.route("**/*", routeRequest);
     await page.goto(`${base}/contact/`);
     await page.locator(".site-preloader").waitFor({ state: "hidden" });
     await page.locator("#id_full_name").fill("Synthetic visitor");
@@ -133,6 +143,23 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
     check(await page.getByRole("dialog", { name: "Message sent" }).count() === 0,
       "close button did not hide dialog from accessibility tree");
     await page.close();
+
+    const nojs = await browser.newContext({ javaScriptEnabled: false });
+    await nojs.route("**/*", routeRequest);
+    const nojsPage = await nojs.newPage();
+    await nojsPage.goto(`${base}/contact/`);
+    await nojsPage.locator("#id_full_name").fill("Synthetic visitor");
+    await nojsPage.locator("#id_email").fill("nojs@example.test");
+    await nojsPage.selectOption("#id_query_related", "art");
+    await nojsPage.locator("#id_message").fill("No JavaScript test");
+    await Promise.all([nojsPage.waitForNavigation(), nojsPage.locator(".contact-btn").click()]);
+    check(await nojsPage.locator(".contact-success-banner").isVisible(),
+      "success confirmation is unavailable without JavaScript");
+    check(await nojsPage.getByRole("dialog", { name: "Message sent" }).count() === 0,
+      "hidden no-JavaScript modal is exposed to accessibility tree");
+    check(!await nojsPage.locator("#contactModalClose").isVisible(),
+      "hidden no-JavaScript modal controls are visible");
+    await nojs.close();
   } finally {
     await browser.close();
   }

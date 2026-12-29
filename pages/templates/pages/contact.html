@@ -123,15 +123,17 @@
            id="contactModal"
            data-has-messages="true"
            aria-hidden="true"
+           inert
            role="dialog"
            aria-modal="true"
-           aria-label="Message sent">
+           aria-label="Message sent"
+           aria-describedby="contactModalDescription">
 
         <div class="contact-modal" role="document">
-          <button class="contact-modal-x" id="contactModalClose" aria-label="Close">x</button>
+          <button type="button" class="contact-modal-x" id="contactModalClose" aria-label="Close">x</button>
 
           <h1 class="contact-modal-title">thankyou!</h1>
-          <p class="contact-modal-text">We aim to reply within 1–3 working days.</p>
+          <p class="contact-modal-text" id="contactModalDescription">We aim to reply within 1–3 working days.</p>
           <p class="contact-modal-subtext">In the meantime, check out our socials:</p>
 
           <div class="contact-modal-socials">

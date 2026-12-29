@@ -696,7 +696,7 @@ html:has(body.contact-body) {
   place-items: center;
 
   background: rgba(0,0,0,0);
-  z-index: 10000;
+  z-index: 10002;
   padding: 1rem;
 
   opacity: 0;
@@ -792,6 +792,11 @@ body.contact-body .navbar { position: relative; z-index: 10001; }
   text-transform: uppercase;
   color: #031624 !important;
   outline: none;
+}
+
+body.contact-body .contact-modal :is(a, button):focus {
+  outline: 3px solid #031624 !important;
+  outline-offset: 3px;
 }
 
 /* Social buttons */
