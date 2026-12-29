@@ -8,9 +8,66 @@ from django.urls import reverse
 from shop.models import Category, Product
 
 from .forms import ContactMessageForm
+from .models import ContactMessage, NewsletterSubscriber
 
 
 class ContactInputTests(TestCase):
+    def test_other_is_available_without_javascript_and_has_accessible_names(self):
+        response = self.client.get(reverse("pages:contact"))
+        self.assertContains(response, '<div class="field field-full" id="otherWrap">')
+        self.assertContains(response, 'aria-label="Query related to"')
+        self.assertContains(response, 'aria-label="Please specify your query"')
+        self.assertContains(response, '<noscript>')
+
+    def test_invalid_other_submission_preserves_values_and_associates_errors(self):
+        data = {
+            "full_name": "Synthetic visitor",
+            "email": "visitor@example.test",
+            "query_related": "other",
+            "other_specify": "",
+            "message": "A return enquiry",
+            "newsletter": "on",
+        }
+        response = self.client.post(reverse("pages:contact"), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<div class="field field-full" id="otherWrap">')
+        self.assertContains(response, 'aria-describedby="id_other_specify_error"')
+        self.assertContains(response, 'id="id_other_specify_error"')
+        self.assertContains(response, "Please specify your query.")
+        form = response.context["form"]
+        self.assertEqual(form["query_related"].value(), "other")
+        self.assertEqual(form["full_name"].value(), data["full_name"])
+        self.assertEqual(form["message"].value(), data["message"])
+        self.assertTrue(form["newsletter"].value())
+        self.assertFalse(ContactMessage.objects.exists())
+
+    def test_invalid_other_submission_preserves_the_specified_value(self):
+        response = self.client.post(reverse("pages:contact"), {
+            "full_name": "Synthetic visitor",
+            "email": "invalid",
+            "query_related": "other",
+            "other_specify": "Order return",
+            "message": "Previously entered text",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["form"]["other_specify"].value(), "Order return")
+        self.assertContains(response, 'value="Order return"')
+        self.assertContains(response, 'aria-describedby="id_email_error"')
+
+    def test_non_other_submission_and_newsletter_opt_in(self):
+        response = self.client.post(reverse("pages:contact"), {
+            "full_name": "Synthetic visitor",
+            "email": "visitor@example.test",
+            "query_related": "art",
+            "message": "An enquiry",
+            "newsletter": "on",
+        })
+        self.assertRedirects(response, reverse("pages:contact"))
+        message = ContactMessage.objects.get()
+        self.assertEqual(message.query_related, "art")
+        self.assertEqual(message.other_specify, "")
+        self.assertEqual(message.subscriber, NewsletterSubscriber.objects.get(email=message.email))
+
     def test_email_disables_text_correction_and_supports_autofill(self):
         attrs = ContactMessageForm().fields["email"].widget.attrs
         self.assertEqual(attrs.get("autocapitalize"), "none")
