@@ -1,6 +1,6 @@
 // static/js/about/orbit.mobile.static.js
 import { escapeHtml } from "./utils.js";
-import { BIO_TEXT, NAV_ORDER } from "./config.js";
+import { BIO_TEXT, BIO_ZODIAC, NAV_ORDER } from "./config.js";
 
 export function createMobileStaticController({ overlay, routes, wordsLayer }) {
   const nodes = [...wordsLayer.querySelectorAll(".about-word")];
@@ -48,6 +48,7 @@ export function createMobileStaticController({ overlay, routes, wordsLayer }) {
       <p class="bio-modal-copy" style="display:block; width:100%; max-width:100%; margin:0 auto 1rem auto; padding:0; box-sizing:border-box; opacity:.85; line-height:1.4; white-space:pre-line; text-align:center;">
         ${escapeHtml(bioFirst)}<b class="bio-portrait-comma">, </b><b class="bio-other-break">\n</b>${escapeHtml(bioSecond)}
       </p>
+      ${BIO_ZODIAC}
       <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top: 12px;">
         ${cvLink}
         <a class="btn project-cta lilac"

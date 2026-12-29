@@ -3,6 +3,13 @@
 export const BIO_TEXT = `I would like to make the world a better place
 but all I got was this lateral thinking.`;
 
+export const BIO_ZODIAC = `
+  <div class="bio-zodiac" role="img" aria-label="Aquarius, Taurus, Virgo">
+    <i class="fa-solid fa-aquarius" aria-hidden="true"></i>
+    <i class="fa-solid fa-taurus" aria-hidden="true"></i>
+    <i class="fa-solid fa-virgo" aria-hidden="true"></i>
+  </div>`;
+
 export const ABOUT_LOOP_VIDEO = "/static/video/aboutvideo.mp4?v=20260524";
 
 // portraits cycle on click (keep as many as you want)

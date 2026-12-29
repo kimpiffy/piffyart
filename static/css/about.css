@@ -556,6 +556,15 @@ body.about-page .overlay-panel #overlayContent .bio-modal-copy{
   text-align: center;
 }
 
+body.about-page .bio-zodiac {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 0.9rem;
+  color: #031624;
+  font-size: 1.35rem;
+}
+
 body.about-page .bio-portrait-comma,
 body.about-page .bio-other-break {
   font-weight: inherit;
