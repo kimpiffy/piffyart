@@ -139,7 +139,7 @@ class DashboardMutationSecurityTests(TestCase):
                     self.assertContains(response, 'management-delete"')
 
     def test_shared_management_navigation_has_keyboard_buttons_and_destinations(self):
-        for page in ("shop:manage_products", "dashboard_messages"):
+        for page in ("shop:manage_products", "shop:manage_orders", "dashboard_messages"):
             with self.subTest(page=page):
                 response = self.client.get(reverse(page))
                 for dropdown_id, label in (("shopDropdown", "Shop"), ("contactDropdown", "Contact")):

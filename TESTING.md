@@ -11,6 +11,10 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Staff orders navigation verification
+
+The local Orders list and Products page both extend the shared staff layout. The staff dashboard and customer account pages retain the site navigation. Focused staff-navigation and customer-account tests passed **34/34**, including the Orders dropdown controls and destinations. No live authenticated page or deployment was tested.
+
 ### 2026-12-29: Bio zodiac details
 
 The updated [bio browser check](pages/test_bio_browser.js) passed at **320 × 700, 390 × 844, 768 × 1024 and 1440 × 900** in headless Chromium. It verified glyph and bio-link spacing, removal of the CV button, animation, reduced motion, hover without opening, touch and click activation, the requested text and icons, navy background, heading and icon styling, scrolling, X and Escape dismissal, and focus returning to the glyphs. This is automated browser testing, not assistive-technology testing. Font Awesome and Bootstrap were served locally; other external requests were blocked.

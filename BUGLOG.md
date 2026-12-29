@@ -1,5 +1,9 @@
 # Piffy Studio Development and Bug Log
 
+## Staff orders navigation verification (29 December 2026)
+
+The local order list already uses the same staff navigation as Products. The staff dashboard and customer account pages retain the main site navigation. The last-fetched remote-tracking version still used the older order-list layout; the live authenticated page was not inspected and no deployment was performed.
+
 ## Bio zodiac details (29 December 2026)
 
 The bio glyphs now pulse as a single button and open a full-page navy panel with uranium icons and body text. The sign names and their icons use the contact heading style, with pink bold descriptions below; the bio paragraph sits closer to the contact link and the CV button has been removed. Click, tap or Enter opens the panel; X or Escape closes it and returns focus to the glyphs. Reduced-motion preferences disable the pulse.
