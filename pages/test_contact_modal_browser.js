@@ -32,7 +32,7 @@ function routeRequest(route) {
     for (const [label, width, height] of [
       ["mobile", 320, 700], ["mobile-wide", 390, 844],
       ["tablet", 768, 1024], ["tablet-wide", 1024, 768], ["desktop", 1440, 900],
-    ]) {
+    ].filter(([label]) => !process.env.TASK09_VIEWPORT || process.env.TASK09_VIEWPORT === label)) {
       const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
       await context.route("**/*", routeRequest);
       const page = await context.newPage();
@@ -85,6 +85,17 @@ function routeRequest(route) {
       const box = await page.locator(".contact-modal").boundingBox();
       check(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,
         `${label}: modal is clipped by viewport`);
+      const copyDisplay = await page.locator(".contact-modal-text, .contact-modal-subtext")
+        .evaluateAll(elements => elements.map(element => getComputedStyle(element).display));
+      check(copyDisplay.every(display => display === (width <= 576 ? "inline" : "block")),
+        `${label}: success messages do not use the expected responsive flow`);
+      if (width <= 576) {
+        check(await page.locator(".contact-modal").evaluate(element => {
+          const title = element.querySelector(".contact-modal-title").getBoundingClientRect();
+          const copy = element.querySelector(".contact-modal-text").getClientRects()[0];
+          return copy.top >= title.bottom;
+        }), `${label}: success message overlaps the title line`);
+      }
 
       await page.locator("#contactModalClose").focus();
       await page.keyboard.press("Tab");

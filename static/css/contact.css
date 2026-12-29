@@ -849,6 +849,16 @@ body.contact-body .contact-modal :is(a, button):focus {
     padding: 0.5rem;
   }
 
+  .contact-modal .contact-modal-text,
+  .contact-modal .contact-modal-subtext {
+    display: inline !important;
+    margin: 0 !important;
+  }
+
+  body.contact-body .contact-modal .contact-modal-title {
+    display: block;
+  }
+
   .contact-modal{
     width: 90vw;
     max-height: calc(100dvh - 28px);
