@@ -1,0 +1,119 @@
+.staff-orders-content {
+  --order-pink-on-uranium: #b6005f;
+  padding-top: clamp(7rem, 12vw, 9rem);
+}
+
+.staff-orders-page .management-back {
+  display: table;
+  margin: 1.5rem auto 0;
+  text-decoration: none;
+}
+
+.order-list-table {
+  --bs-table-bg: var(--uranium);
+  --bs-table-color: var(--site-ink);
+  --bs-table-border-color: var(--site-ink);
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+
+.order-list-table > thead > tr > th {
+  color: var(--order-pink-on-uranium);
+}
+
+.order-list-table th:nth-child(1) { width: 7%; }
+.order-list-table th:nth-child(2) { width: 17%; }
+.order-list-table th:nth-child(4) { width: 12%; }
+.order-list-table th:nth-child(5) { width: 14%; }
+.order-list-table th:nth-child(6) { width: 10%; }
+
+.order-list-action a {
+  white-space: nowrap;
+}
+
+.order-list-table td[data-label="Total"] {
+  white-space: nowrap;
+}
+
+.order-status {
+  color: var(--site-ink);
+  background: var(--pink);
+  justify-self: start;
+}
+
+.staff-orders-detail {
+  color: var(--uranium);
+  overflow-wrap: anywhere;
+}
+
+.staff-orders-detail :is(h1, h4, h5) {
+  color: var(--pink);
+  font-family: "velvelyne-regular", sans-serif;
+}
+
+.staff-orders-detail select,
+.staff-orders-detail .table {
+  --bs-table-bg: var(--uranium);
+  --bs-table-color: var(--order-pink-on-uranium);
+  --bs-table-border-color: var(--site-ink);
+  color: var(--order-pink-on-uranium);
+  background-color: var(--uranium);
+}
+
+.staff-orders-detail .order-update {
+  --bs-btn-color: var(--order-pink-on-uranium);
+  --bs-btn-hover-color: var(--order-pink-on-uranium);
+  --bs-btn-active-color: var(--order-pink-on-uranium);
+  color: var(--order-pink-on-uranium);
+}
+
+@media (max-width: 767.98px) {
+  .order-list-table,
+  .order-list-table tbody,
+  .order-list-table tr {
+    display: block;
+    width: 100%;
+  }
+
+  .order-list-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .order-list-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-bottom: 1rem;
+    border: 1px solid var(--pink);
+  }
+
+  .order-list-table > tbody > tr > td {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
+    gap: 0.5rem;
+    text-align: left;
+  }
+
+  .order-list-table td::before {
+    content: attr(data-label);
+    color: var(--order-pink-on-uranium);
+  }
+
+  .order-list-table > tbody > tr > td[data-label="Total"] {
+    grid-column: 1;
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .order-list-table > tbody > tr > .order-list-action {
+    grid-column: 2;
+    grid-row: 4;
+    display: block;
+    text-align: right;
+  }
+}
