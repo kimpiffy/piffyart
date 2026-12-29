@@ -94,6 +94,44 @@ class ContactInputTests(TestCase):
         self.assertEqual(response.context["form"]["message"].value(), "My edited return request")
 
 
+class ContactSuccessModalTests(TestCase):
+    def test_success_renders_initially_inert_named_dialog_with_or_without_opt_in(self):
+        for newsletter in ("", "on"):
+            with self.subTest(newsletter=newsletter):
+                response = self.client.post(reverse("pages:contact"), {
+                    "full_name": "Synthetic visitor",
+                    "email": "visitor@example.test",
+                    "query_related": "art",
+                    "message": "An enquiry",
+                    "newsletter": newsletter,
+                }, follow=True)
+                self.assertRedirects(response, reverse("pages:contact"))
+                html = response.content.decode()
+                modal = html.split('<div class="contact-modal-overlay"', 1)[1].split(">", 1)[0]
+                self.assertIn('role="dialog"', modal)
+                self.assertIn('aria-modal="true"', modal)
+                self.assertIn('aria-label="Message sent"', modal)
+                self.assertIn('aria-describedby="contactModalDescription"', modal)
+                self.assertIn('aria-hidden="true"', modal)
+                self.assertIn("inert", modal)
+                self.assertContains(response, 'id="contactModalDescription"')
+        self.assertEqual(ContactMessage.objects.count(), 2)
+        self.assertEqual(NewsletterSubscriber.objects.count(), 1)
+
+    def test_invalid_submission_does_not_render_success_modal(self):
+        response = self.client.post(reverse("pages:contact"), {
+            "full_name": "Synthetic visitor",
+            "email": "invalid",
+            "query_related": "art",
+            "message": "An enquiry",
+            "newsletter": "on",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'id="contactModal"')
+        self.assertFalse(ContactMessage.objects.exists())
+        self.assertFalse(NewsletterSubscriber.objects.exists())
+
+
 class HomepageNavigationTests(TestCase):
     def test_cart_quantity_is_in_the_accessible_cart_link(self):
         session = self.client.session
