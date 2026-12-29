@@ -1,5 +1,13 @@
 # Piffy Studio Development and Bug Log
 
+## Task 04: product management and staff list pages (29 December 2026)
+
+The staff product list showed a category filter with no categories, and the view ignored the selection. It now lists database categories, filters by the chosen one, restores every product for All Categories, explains an empty category and returns HTTP 400 for a malformed category value.
+
+An unbroken product title widened the edit page to 2113 pixels on a 320-pixel screen. Titles now wrap and action buttons can stack. Browser inspection also found two older defects on the edit page: the Featured checkbox rendered as a 200-pixel box, and variant Edit/Delete buttons were clipped on mobile. The checkbox is now normal size and variant rows stack below 576 pixels.
+
+At the owner's request, the Product Details card is now white, replacing the earlier uranium choice. Messages, Newsletter and Orders use the shared staff layout with a uranium list box; View/Open buttons are purple with navy text. Staff back links are contact-style and read "Back". The order detail page and dashboard keep their original header. No deployment was performed. See [TESTING.md](TESTING.md#2026-12-29-task-04-product-management-and-staff-lists).
+
 ## Staff product card and orders table (29 December 2026)
 
 The broad Task 03 restyling was rejected and undone. The approved follow-up applies uranium to the Product Details card and orders table, and keeps the product edit page responsive without changing other staff layouts. The rejected styling regression test was removed. See [TESTING.md](TESTING.md#2026-12-29-approved-staff-card-and-orders-follow-up) for verification.

@@ -11,6 +11,16 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 04 product management and staff lists
+
+**Red.** The category filter tests (`71c7f8b`) produced five failures and one error before implementation. The tests for the requested restyle (`c6c5bab`) produced 20 failures. Browser assertions for the checkbox and variant buttons failed before their CSS fix (200-pixel checkbox at all three widths; two clipped buttons on mobile).
+
+**Green.** The full suite, `.venv/bin/python manage.py test --settings=config.test_settings --noinput`, ran **303 tests: 297 passed and six skipped**.
+
+**Browser.** Headless Chromium checked the product list, create and edit pages, Categories, Messages, Newsletter and Orders at **320 × 700, 768 × 1024 and 1440 × 900**, using synthetic data, an isolated SQLite database and locally served Bootstrap. Before the changes, the edit page overflowed at all three widths, and Categories and Messages overflowed on mobile. Afterwards no horizontal overflow was measured. On the product pages each visible control could be scrolled clear of the fixed footer, and category selection, the empty result and the All Categories reset behaved as expected.
+
+Screenshots are in the local, uncommitted `task04-screenshots/` folder, named `before-*` and `after-*`. "Before" images show commit `eb93f8a`. Physical devices, other browsers and production were not tested.
+
 ### 2026-12-29: approved staff card and orders follow-up
 
 The broad Task 03 restyling was undone at the owner's request. On an isolated staged snapshot, headless Chromium checked the Product Details card and orders table at **320 × 700, 390 × 844, 768 × 1024, 1024 × 768 and 1440 × 900**. The checks verified uranium backgrounds and no horizontal page overflow using synthetic data and locally served Bootstrap. The first staged snapshot overflowed on the product edit page at 320 pixels; product-specific field sizing and a scrollable variants table corrected it. Physical devices, Safari and production were not tested.
