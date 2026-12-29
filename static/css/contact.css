@@ -760,6 +760,10 @@ body.contact-body .navbar { position: relative; z-index: 10001; }
   text-transform: none;
 }
 
+.contact-modal-copy {
+  padding-inline: 0.5rem;
+}
+
 .contact-modal .contact-modal-text,
 .contact-modal .contact-modal-subtext {
   font-family: "velvelyne-regular", ui-monospace, SFMono-Regular, Menlo, monospace;

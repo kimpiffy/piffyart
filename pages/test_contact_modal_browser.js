@@ -94,6 +94,10 @@ function routeRequest(route) {
         .evaluateAll(elements => elements.map(element => getComputedStyle(element).display));
       check(copyDisplay.every(display => display === (width <= 576 ? "inline" : "block")),
         `${label}: success messages do not use the expected responsive flow`);
+      check(await page.locator(".contact-modal-copy").evaluate(element => {
+        const style = getComputedStyle(element);
+        return parseFloat(style.paddingLeft) >= 8 && parseFloat(style.paddingRight) >= 8;
+      }), `${label}: success messages lack horizontal padding`);
       if (width <= 576) {
         check(await page.locator(".contact-modal").evaluate(element => {
           const title = element.querySelector(".contact-modal-title").getBoundingClientRect();
