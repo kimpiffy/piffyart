@@ -18,7 +18,7 @@
 <!-- ===================================== -->
 <!-- PRODUCT DETAILS FORM -->
 <!-- ===================================== -->
-<div class="card mb-4">
+<div class="card mb-4 product-details-card">
     <div class="card-header fw-bold">Product Details</div>
     <div class="card-body">
 
@@ -56,7 +56,7 @@
 
             <div class="mb-3">
                 <label class="form-label fw-semibold">Upload Images</label>
-                <input type="file" name="images" multiple class="form-control">
+                <input type="file" name="images" multiple class="form-control product-image-upload">
             </div>
 
             <button type="submit" class="btn btn-primary">
@@ -112,6 +112,7 @@
             Add Variant
         </a>
 
+        <div class="table-responsive">
         <table class="table table-bordered align-middle">
             <thead class="table-light">
                 <tr>
@@ -145,6 +146,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
 
     </div>
 </div>

@@ -53,6 +53,31 @@
   color: #031624;
 }
 
+.staff-management .product-details-card {
+  --bs-card-bg: var(--uranium, #e0ff9a);
+  --bs-card-color: var(--site-ink, #031624);
+  background-color: var(--uranium, #e0ff9a);
+  color: var(--site-ink, #031624);
+  border: 1px solid var(--pink, #ff4bb3);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.staff-management .product-details-card > :is(.card-header, .card-body) {
+  color: var(--site-ink, #031624);
+  background-color: var(--uranium, #e0ff9a);
+}
+
+.staff-management .product-details-card > .card-header {
+  border-bottom-color: var(--pink, #ff4bb3);
+}
+
+.staff-management .product-details-card :is(input:not([type="checkbox"]), select, textarea),
+.staff-management .product-image-upload {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .staff-management > .staff-management-content {
   display: flex;
   flex-direction: column;

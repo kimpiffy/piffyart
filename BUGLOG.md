@@ -1,5 +1,9 @@
 # Piffy Studio Development and Bug Log
 
+## Staff product card and orders table (29 December 2026)
+
+The broad Task 03 restyling was rejected and undone. The approved follow-up applies uranium to the Product Details card and orders table, and keeps the product edit page responsive without changing other staff layouts. The rejected styling regression test was removed. See [TESTING.md](TESTING.md#2026-12-29-approved-staff-card-and-orders-follow-up) for verification.
+
 ## Task 02: staff back-navigation (29 December 2026)
 
 Staff management pages had inconsistent or missing bottom navigation. The five section lists now link back to the dashboard, while forms, order details and message/subscriber pages link to their specified parent. Links use named Django URLs; the existing order-page button styling and the Task 01 header choices remain intact. Existing Cancel links on confirmation and edit forms are replaced by the equivalent bottom navigation, without changing save or delete actions.

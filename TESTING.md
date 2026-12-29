@@ -11,6 +11,12 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: approved staff card and orders follow-up
+
+The broad Task 03 restyling was undone at the owner's request. On an isolated staged snapshot, headless Chromium checked the Product Details card and orders table at **320 × 700, 390 × 844, 768 × 1024, 1024 × 768 and 1440 × 900**. The checks verified uranium backgrounds and no horizontal page overflow using synthetic data and locally served Bootstrap. The first staged snapshot overflowed on the product edit page at 320 pixels; product-specific field sizing and a scrollable variants table corrected it. Physical devices, Safari and production were not tested.
+
+The staged snapshot's full in-memory SQLite suite ran **294 tests: 288 passed and six PostgreSQL-only tests skipped**. Mocked checkout failures in the output were expected.
+
 ### 2026-12-29: Task 02 staff back-navigation
 
 The new tests in `16581a1` checked the named parent, label and single bottom link on 15 staff pages, confirmation-page cancellation and POST-only deletion redirects. Before implementation, three tests reported **17 failing subcases**. The image/variant/category deletion redirect test passed; these endpoints have no GET confirmation page.

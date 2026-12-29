@@ -14,8 +14,20 @@
   --bs-table-bg: var(--uranium);
   --bs-table-color: var(--site-ink);
   --bs-table-border-color: var(--site-ink);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   table-layout: fixed;
   overflow-wrap: anywhere;
+  background-color: var(--uranium);
+}
+
+.order-list-table > :is(thead, tbody) > tr > :is(th, td) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background-color: var(--uranium);
+  box-shadow: none;
 }
 
 .order-list-table,
@@ -99,6 +111,8 @@
   .order-list-table tr {
     display: block;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .order-list-table thead {
@@ -129,6 +143,8 @@
     display: grid;
     grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
     gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
     text-align: left;
   }
 
