@@ -726,7 +726,7 @@ body.contact-body .navbar { position: relative; z-index: 10001; }
   overflow-y: auto;
   background: var(--modal-pink);
   border-radius: 18px;
-  padding: 2.2rem 1.6rem 1.6rem;
+  padding: 3.2rem 1.6rem 1.6rem;
   border: 1px solid rgba(0,0,0,0.25);
   position: relative;
   text-align: center;
@@ -781,6 +781,7 @@ body.contact-body .navbar { position: relative; z-index: 10001; }
   font-size: 1.8rem;
   line-height: 1;
   color: #031624 !important;
+  -webkit-text-stroke: 0;
   text-transform: lowercase;
   transition: text-transform 120ms ease, transform 120ms ease;
   padding: 0;
@@ -794,7 +795,7 @@ body.contact-body .navbar { position: relative; z-index: 10001; }
   outline: none;
 }
 
-body.contact-body .contact-modal :is(a, button):focus {
+body.contact-body .contact-modal :is(a, button:not(.contact-modal-x)):focus {
   outline: 3px solid #031624 !important;
   outline-offset: 3px;
 }
@@ -863,7 +864,7 @@ body.contact-body .contact-modal :is(a, button):focus {
     width: 90vw;
     max-height: calc(100dvh - 28px);
     border-radius: 14px;
-    padding: 0.95rem 0.75rem 0.8rem;
+    padding: 2rem 0.75rem 0.8rem;
   }
 
   .contact-modal .contact-modal-title {

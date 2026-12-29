@@ -69,8 +69,9 @@ function routeRequest(route) {
         `${label}: focus did not move to close button`);
       check(await page.locator("#contactModalClose").evaluate(el => {
         const style = getComputedStyle(el);
-        return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
-      }), `${label}: close focus is not visibly indicated`);
+        return style.outlineStyle === "none" && parseFloat(style.webkitTextStrokeWidth) === 0 &&
+          style.textDecorationLine === "none" && style.textTransform === "uppercase";
+      }), `${label}: close focus must be uppercase without an underline, outline or text stroke`);
       const covered = await page.evaluate(() => {
         const modal = document.getElementById("contactModal");
         document.body.classList.add("nav-expanded");
@@ -85,6 +86,10 @@ function routeRequest(route) {
       const box = await page.locator(".contact-modal").boundingBox();
       check(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,
         `${label}: modal is clipped by viewport`);
+      check(await page.locator(".contact-modal").evaluate((element, viewportWidth) => {
+        const title = element.querySelector(".contact-modal-title").getBoundingClientRect();
+        return title.top - element.getBoundingClientRect().top >= (viewportWidth <= 576 ? 31 : 50);
+      }, width), `${label}: insufficient space above the heading`);
       const copyDisplay = await page.locator(".contact-modal-text, .contact-modal-subtext")
         .evaluateAll(elements => elements.map(element => getComputedStyle(element).display));
       check(copyDisplay.every(display => display === (width <= 576 ? "inline" : "block")),

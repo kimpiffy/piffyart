@@ -21,6 +21,8 @@ Before-and-after screenshots are in the local, uncommitted [task09-screenshots](
 
 **Bio icon request.** [pages/test_bio_browser.js](pages/test_bio_browser.js) dispatched the bio selection and checked the Font Awesome 7.2 glyphs, accessible label, order and single-row bounds at 320, 390, 768 and 1440 pixels. Bootstrap and Font Awesome assets were served locally for the check.
 
+**Modal follow-up.** The focused contact and success-dialog tests passed **9/9** after changing the wording to "I" and "my". The five-viewport browser checks also passed with more space above the heading and an uppercase Close button on focus without an underline, outline or text stroke.
+
 **Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **322 tests: 316 passed and six skipped** in the worktree. A clean export of `2e50136`, excluding unrelated worktree changes, ran **320 tests: 314 passed and six skipped**. No deployment was performed.
 
 ### 2026-12-29: Task 08 contact form conditional validation

@@ -115,6 +115,8 @@ class ContactSuccessModalTests(TestCase):
                 self.assertIn('aria-hidden="true"', modal)
                 self.assertIn("inert", modal)
                 self.assertContains(response, 'id="contactModalDescription"')
+                self.assertContains(response, "I aim to reply within 1–3 working days.")
+                self.assertContains(response, "In the meantime, check out my socials:")
         self.assertEqual(ContactMessage.objects.count(), 2)
         self.assertEqual(NewsletterSubscriber.objects.count(), 1)
 
