@@ -150,6 +150,10 @@
   text-decoration: none;
 }
 
+.staff-management .management-wrap {
+  overflow-wrap: anywhere;
+}
+
 /* main.css is not loaded on the dashboard layout, so the contact button wobble is repeated here. */
 @keyframes navWobbleTouch {
   0%, 100% { transform: scale(1) rotate(0deg); }
@@ -164,6 +168,18 @@
   background: #e0ff9a;
   border: 1px solid #ff4bb3;
   border-radius: 20px;
+}
+
+.staff-management .management-message-box a {
+  color: #031624;
+}
+
+.staff-management .management-message-box form label {
+  color: #b6005f;
+}
+
+.staff-management .management-message-box .management-save {
+  border-color: #031624;
 }
 
 .staff-management .management-list-table {
@@ -184,6 +200,13 @@
 
 .staff-management .management-list-table tbody tr:last-child > td {
   border-bottom: 0;
+}
+
+@media (min-width: 992px) {
+  .message-management-table :is(th, td):is(:first-child, :nth-child(5), :last-child),
+  .message-management-table .management-view {
+    white-space: nowrap;
+  }
 }
 
 .staff-management .order-status {

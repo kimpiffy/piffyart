@@ -2,12 +2,13 @@
 {% block content %}
 <h2>Message</h2>
 
-<p><strong>From:</strong> {{ msg.full_name }} ({{ msg.email }})</p>
+<div class="management-list-box management-message-box">
+<p class="management-wrap"><strong>From:</strong> {{ msg.full_name }} ({{ msg.email }})</p>
 <p><strong>Date:</strong> {{ msg.created_at }}</p>
-<p><strong>Topic:</strong> {{ msg.subject_line }}</p>
+<p class="management-wrap"><strong>Topic:</strong> {{ msg.subject_line }}</p>
 
 <hr>
-<p style="white-space: pre-wrap;">{{ msg.message }}</p>
+<p class="management-wrap" style="white-space: pre-wrap;">{{ msg.message }}</p>
 
 <hr>
 <p>
@@ -35,6 +36,7 @@
   {% csrf_token %}
   <button type="submit" class="management-delete">Delete</button>
 </form>
+</div>
 {% endblock %}
 
 {% block back_navigation %}

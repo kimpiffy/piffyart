@@ -1,7 +1,7 @@
 {% extends "dashboard_base.html" %}
 {% block content %}
 <h2>Delete message?</h2>
-<p>{{ msg.full_name }} — {{ msg.email }}</p>
+<p class="management-wrap">{{ msg.full_name }} — {{ msg.email }}</p>
 <form method="post">
   {% csrf_token %}
   <button type="submit" class="management-delete">Confirm delete</button>
