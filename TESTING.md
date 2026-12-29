@@ -11,6 +11,16 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 05 category management responsiveness
+
+**Red/green.** The new tests in `bc94809` failed on the missing responsive listing labels before the fix; five other focused category/navigation tests passed. After the fix all **6/6** focused tests passed. They cover create, edit, duplicate-name validation, POST-only deletion, non-staff access and Back destinations. Existing tests also cover deletion of categories with protected order references.
+
+**Browser.** Headless Chromium checked category listing, creation and editing at **320 × 700, 768 × 1024 and 1440 × 900**, with synthetic data, an isolated SQLite database and locally served Bootstrap; other external requests were blocked. A long unbroken description made the original table exceed its container by 3290, 2842 and 2460 pixels respectively. Afterward, the page and table fit, cell text and controls fit, and each control could be scrolled clear of the fixed footer. Back labels, contact styling and destinations were checked. A mobile browser round trip created, edited and deleted a category; GET on the deletion endpoint returned 405. There is no separate category deletion page.
+
+Before-and-after screenshots are in the local, uncommitted [task05-screenshots](task05-screenshots/) folder. Physical devices, other browsers and production were not tested.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **306 tests: 300 passed and six skipped** in the worktree. A clean export of commit `1de5ecc`, excluding unrelated worktree changes, ran **304 tests: 298 passed and six skipped**. No deployment was performed.
+
 ### 2026-12-29: Task 04 product management and staff lists
 
 **Red.** The category filter tests (`71c7f8b`) produced five failures and one error before implementation. The tests for the requested restyle (`c6c5bab`) produced 20 failures. Browser assertions for the checkbox and variant buttons failed before their CSS fix (200-pixel checkbox at all three widths; two clipped buttons on mobile).

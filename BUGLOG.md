@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 05: category management responsiveness (29 December 2026)
+
+The Categories table required horizontal scrolling on mobile, hiding Edit and Delete. Long unbroken category content could also make the table far wider than its container on larger screens. The existing striped table now wraps long content and stacks labelled fields on narrow screens, without adding a uranium box or changing category CRUD. Category creation and editing retain their existing fields, while deletion remains POST-only; the existing Back links and footer spacing are unchanged.
+
+The focused regression and navigation tests pass, as do the full worktree and clean committed-snapshot suites. Browser measurements and before/after screenshots are recorded in [TESTING.md](TESTING.md#2026-12-29-task-05-category-management-responsiveness). No deployment was performed.
+
 ## Task 04: product management and staff list pages (29 December 2026)
 
 The staff product list showed a category filter with no categories, and the view ignored the selection. It now lists database categories, filters by the chosen one, restores every product for All Categories, explains an empty category and returns HTTP 400 for a malformed category value.
