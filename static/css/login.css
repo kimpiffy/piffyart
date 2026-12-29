@@ -114,6 +114,8 @@ body.staff-dashboard-page .site-content {
 
 .account-shell .customer-history-heading {
   color: var(--pink);
+  font-family: "velvelyne-regular", sans-serif;
+  font-size: min(1.75rem, calc(1.3rem + 0.6vw));
   text-align: center;
   border-top: 1px solid var(--lilac);
   padding-top: 1rem;

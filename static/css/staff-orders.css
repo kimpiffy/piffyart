@@ -6,6 +6,7 @@
 .staff-orders-page .management-back {
   display: table;
   margin: 1.5rem auto 0;
+  scroll-margin-bottom: calc(var(--footer-bar-h, 52px) + 1rem);
   text-decoration: none;
 }
 
@@ -17,8 +18,16 @@
   overflow-wrap: anywhere;
 }
 
+.order-list-table,
+.staff-orders-detail .table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
 .order-list-table > thead > tr > th {
-  color: var(--order-pink-on-uranium);
+  color: var(--site-ink);
 }
 
 .order-list-table th:nth-child(1) { width: 7%; }
@@ -29,6 +38,15 @@
 
 .order-list-action a {
   white-space: nowrap;
+  --bs-btn-color: var(--uranium);
+  --bs-btn-bg: var(--site-ink);
+  --bs-btn-border-color: var(--site-ink);
+  --bs-btn-hover-color: var(--uranium);
+  --bs-btn-hover-bg: var(--site-ink);
+  --bs-btn-hover-border-color: var(--site-ink);
+  --bs-btn-active-color: var(--uranium);
+  --bs-btn-active-bg: var(--site-ink);
+  --bs-btn-active-border-color: var(--site-ink);
 }
 
 .order-list-table td[data-label="Total"] {
@@ -51,12 +69,20 @@
   font-family: "velvelyne-regular", sans-serif;
 }
 
-.staff-orders-detail select,
+.staff-orders-detail h1 {
+  color: var(--lilac);
+}
+
+.staff-orders-detail select {
+  color: var(--order-pink-on-uranium);
+  background-color: var(--uranium);
+}
+
 .staff-orders-detail .table {
   --bs-table-bg: var(--uranium);
-  --bs-table-color: var(--order-pink-on-uranium);
+  --bs-table-color: var(--site-ink);
   --bs-table-border-color: var(--site-ink);
-  color: var(--order-pink-on-uranium);
+  color: var(--site-ink);
   background-color: var(--uranium);
 }
 
@@ -89,6 +115,13 @@
     grid-template-columns: minmax(0, 1fr) auto;
     margin-bottom: 1rem;
     border: 1px solid var(--pink);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+
+  .order-list-table {
+    border-radius: 0;
+    overflow: visible;
   }
 
   .order-list-table > tbody > tr > td {
@@ -101,7 +134,7 @@
 
   .order-list-table td::before {
     content: attr(data-label);
-    color: var(--order-pink-on-uranium);
+    color: var(--site-ink);
   }
 
   .order-list-table > tbody > tr > td[data-label="Total"] {
