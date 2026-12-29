@@ -4,9 +4,11 @@
 
 The Task 01 follow-up initially proposed using the shared staff navigation on the dashboard and order pages, but the owner preferred their original Kim Piffy header and dashboard heading. Those three pages retain that layout; the other management pages retain the shared navigation. Regression tests were corrected to record this decision rather than assert a uniform header.
 
-Staff order pages were too high and their table did not fit comfortably on mobile. The list now has responsive labeled cards, uranium backgrounds, pink headings and status badges, a shared Total/View row, and centred contact-style back links. The detail page keeps its layout with the requested colours and controls. The customer account history now has uranium copy and shopping link, a purple divider and order links, and a centred pink heading sized like Log out; the customer detail back link is centred.
+Staff order pages were too high and their table did not fit comfortably on mobile. The list now has rounded responsive cards, uranium backgrounds, navy table text, pink status badges, a shared Total/View row and centred contact-style back links. The detail page has a purple order heading, a rounded table and the requested control colours. The fixed footer retains clearance for the back link. Customer account history now has uranium copy and shopping link, a purple divider and order links, and a centred pink Velvelyne heading sized like the order link; the customer detail back link is centred.
 
 On short landscape screens the About orbit words were oversized. Their size is reduced while retaining the orbit; the portrait-mobile biography uses a comma instead of the forced line break. Mobile catalogue titles now use the product-detail glow. The isolated full Django suite ran **293 tests: 287 passed and six skipped**. Focused and browser checks, screenshots and limitations are recorded in [TESTING.md](TESTING.md#2026-12-29-staff-orders-and-responsive-follow-up). No deployment was performed.
+
+The Community carousel's centre blob was too large on tablets and its side blobs too close. Tablet sizing and spacing were adjusted. Short landscape screens also use smaller blobs, a lower, smaller title and side blobs moved inward by 75% of their visible width. Desktop and mobile portrait sizing are unchanged; the existing rotate-phone message remains on narrow landscape phones.
 
 ## Product descriptions overwritten during seeding (28 December 2026)
 

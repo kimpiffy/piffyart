@@ -93,8 +93,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function slotSizeForRole(roleClass) {
-    if (roleClass.includes("--center")) return "min(87vw, 1188px)";
-    return "min(53.125vw, 688px)";
+    if (roleClass.includes("--center")) return "var(--people-center-size, min(87vw, 1188px))";
+    return "var(--people-side-size, min(53.125vw, 688px))";
   }
 
   function ariaLabelForRole(roleClass, project) {
