@@ -281,3 +281,50 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.category-management-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.category-management-table :is(th, td) {
+  overflow-wrap: anywhere;
+}
+
+.category-management-table :is(th, td):nth-child(1),
+.category-management-table :is(th, td):nth-child(2) {
+  width: 20%;
+}
+
+.category-management-table :is(th, td):nth-child(4) {
+  width: 150px;
+}
+
+@media (max-width: 767.98px) {
+  .staff-management .category-management-table,
+  .staff-management .category-management-table :is(tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+
+  .category-management-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .category-management-table td[data-label] {
+    display: grid !important;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .category-management-table td[data-label]::before {
+    content: attr(data-label);
+    font-weight: bold;
+    white-space: nowrap;
+  }
+}
