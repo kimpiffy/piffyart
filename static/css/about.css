@@ -556,6 +556,25 @@ body.about-page .overlay-panel #overlayContent .bio-modal-copy{
   text-align: center;
 }
 
+body.about-page .bio-portrait-comma,
+body.about-page .bio-other-break {
+  font-weight: inherit;
+}
+
+body.about-page .bio-portrait-comma {
+  display: none;
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+  body.about-page .bio-portrait-comma {
+    display: inline;
+  }
+
+  body.about-page .bio-other-break {
+    display: none;
+  }
+}
+
 body.about-page .overlay-panel #overlayContent .project-cta,
 body.about-page .overlay-panel #overlayContent .btn {
   display: inline-block;
@@ -838,6 +857,13 @@ body.about-page .about-word.is-wobbling .wobble-span{
   body.about-page .portrait-blob{
     width: min(86vmin, 980px);
     height: min(86vmin, 980px);
+  }
+}
+
+@media (min-width: 768px) and (max-height: 500px) and (orientation: landscape) {
+  body.about-page .about-word {
+    font-size: clamp(1.5rem, 3.5vh, 2.4rem);
+    -webkit-text-stroke-width: 0.6px;
   }
 }
 

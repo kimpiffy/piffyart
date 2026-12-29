@@ -405,6 +405,11 @@ html:has(body.contact-body) {
   justify-content: flex-end;
 }
 
+.contact-btn,
+.account-shell .customer-history-heading{
+  font-size: clamp(1.9rem, 2.2vw, 2.6rem);
+}
+
 .contact-btn{
   font-family: 'picnic', sans-serif;
   background: none;
@@ -417,7 +422,6 @@ html:has(body.contact-body) {
     0 0 22px rgba(124, 108, 247, 0.72),
     0 0 34px rgba(124, 108, 247, 0.5);
   letter-spacing: 3px;
-  font-size: clamp(1.9rem, 2.2vw, 2.6rem);
   text-transform: lowercase;
   background: transparent;
   padding: 0.2rem 0.4rem 0.1rem;
@@ -426,15 +430,23 @@ html:has(body.contact-body) {
 }
 
 @media (min-width: 1100px){
-  .contact-btn{
+  .contact-btn,
+  .account-shell .customer-history-heading{
     font-size: 2.5rem;
+  }
+
+  .contact-btn{
     letter-spacing: 4px;
   }
 }
 
 @media (max-width: 768px){
-  .contact-btn{
+  .contact-btn,
+  .account-shell .customer-history-heading{
     font-size: clamp(2.5rem, 8vw, 3.5rem);
+  }
+
+  .contact-btn{
     letter-spacing: 3px;
     padding: 0.28rem 0.42rem 0.1rem;
   }
@@ -523,8 +535,12 @@ html:has(body.contact-body) {
     padding: 0rem 1.5rem;
   }
 
-  .contact-btn{
+  .contact-btn,
+  .account-shell .customer-history-heading{
     font-size: clamp(2.5rem, 4vw, 2.2rem);
+  }
+
+  .contact-btn{
     letter-spacing: 3px;
     padding: 0.2rem 0.28rem 0.08rem;
   }
@@ -553,7 +569,8 @@ html:has(body.contact-body) {
     font-size: clamp(3rem, 6vw, 4rem);
   }
 
-  .contact-btn{
+  .contact-btn,
+  .account-shell .customer-history-heading{
     font-size: clamp(2.5rem, 7vw, 3.8rem);
   }
 }
@@ -572,7 +589,8 @@ html:has(body.contact-body) {
     font-size: clamp(2.75rem, 3.5vw, 3.8rem);
   }
 
-  .contact-btn{
+  .contact-btn,
+  .account-shell .customer-history-heading{
     font-size: clamp(2.25rem, 2.8vw, 3rem);
   }
 }
@@ -602,8 +620,12 @@ html:has(body.contact-body) {
     min-height: 90px;
   }
 
-  .contact-btn{
+  .contact-btn,
+  .account-shell .customer-history-heading{
     font-size: clamp(1.65rem, 2.1vw, 2.05rem);
+  }
+
+  .contact-btn{
     padding: 0.35rem 0.95rem;
   }
 }
@@ -643,8 +665,12 @@ html:has(body.contact-body) {
     min-height: 68px;
   }
 
-  .contact-btn{
+  .contact-btn,
+  .account-shell .customer-history-heading{
     font-size: clamp(1.3rem, 1.8vw, 1.8rem);
+  }
+
+  .contact-btn{
     padding: 0.25rem 0.7rem;
     letter-spacing: 2px;
   }

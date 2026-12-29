@@ -278,6 +278,7 @@ body.shop-page .nav-panel {
     line-height: 1.15;
     white-space: normal;
     -webkit-text-stroke: 0.55px #ff4bb3;
+    text-shadow: 0 0 8px rgba(123, 108, 246, 0.7), 0 0 16px rgba(123, 108, 246, 0.42);
   }
 }
 

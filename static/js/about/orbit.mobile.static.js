@@ -28,6 +28,7 @@ export function createMobileStaticController({ overlay, routes, wordsLayer }) {
   }
 
   function openBio() {
+    const [bioFirst, bioSecond] = BIO_TEXT.split("\n");
     const contactHref = routes?.contact || "/contact/";
     const cvHref = routes?.cv || "#";
     const cvLink =
@@ -45,7 +46,7 @@ export function createMobileStaticController({ overlay, routes, wordsLayer }) {
       `
       <h2 class="bio-modal-title" style="font-family: picnic; font-size: 3rem; margin:0 0 1rem 0; text-align:center;">i'm kim</h2>
       <p class="bio-modal-copy" style="display:block; width:100%; max-width:100%; margin:0 auto 1rem auto; padding:0; box-sizing:border-box; opacity:.85; line-height:1.4; white-space:pre-line; text-align:center;">
-        ${escapeHtml(BIO_TEXT)}
+        ${escapeHtml(bioFirst)}<b class="bio-portrait-comma">, </b><b class="bio-other-break">\n</b>${escapeHtml(bioSecond)}
       </p>
       <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top: 12px;">
         ${cvLink}

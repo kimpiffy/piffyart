@@ -11,6 +11,16 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: staff orders and responsive follow-up
+
+The owner preferred the original header and heading on the dashboard and both order pages; `accounts.tests.StaffNavigationConsistencyTests` now tests that exception and shared navigation on the other 13 management pages. Staff login and customer pages remain excluded. The initial wider-navigation tests were committed in `c7a979c` before this clarification; the corrected tests reflect the final requested design.
+
+The staff-order presentation tests were committed in `e4ce69c` before implementation. The customer presentation test was committed in `f8468d0` and failed before implementation. The focused run of `accounts.test_customer_accounts`, `accounts.tests` and `shop.test_staff_order_presentation` passed **50/50** tests. The full in-memory SQLite suite ran **293 tests: 287 passed and six PostgreSQL-only tests skipped**; logged mocked checkout errors were expected.
+
+Headless Chromium using synthetic accounts and orders checked staff order list and detail at **320 × 900, 375 × 900, 390 × 844, 768 × 1024, 1024 × 768 and 1440 × 900**, including a long customer email, status update and back links. The subsequent checks at **320 × 700, 390 × 844, 956 × 440, 1024 × 768 and 1440 × 900** checked history colours and heading size against Log out, centred back links, Total/View alignment, the mobile catalogue shadow, and portrait/landscape biography wording. At 956 × 440, an accelerated orbit sweep sampled 80 frames with no word-to-word or viewport/footer-boundary rectangle overlaps. Chromium emulation is not an iPhone or Safari test.
+
+Screenshots use fictional data and are available in [task01-screenshots](task01-screenshots/), including `before-about-landscape.png`, `after-about-landscape.png`, `before-customer-history-mobile.png`, `after-customer-history-mobile.png`, `after-about-bio-mobile.png`, `after-orders-total-mobile.png` and `updated-order-detail-mobile.png`. Bootstrap was served locally for the main checks; other external requests were blocked. No physical devices, production or deployment were tested. An existing order-detail template issue with deleted products was not fixed or covered by these browser fixtures.
+
 ### 2026-12-28: product description preservation
 
 The configured build invokes `seed_shop`, whose update defaults included `description` for existing catalogue products. Seven of the 12 bundled entries have an empty description. With isolated SQLite and `RENDER` set, a synthetic staff description on an existing product was replaced by the empty seed value. The new focused tests initially produced **one failure and one pass**.

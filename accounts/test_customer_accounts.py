@@ -113,7 +113,7 @@ class CustomerAccountTests(TestCase):
         history = self.client.get(reverse("customer_order_history"))
         self.assertContains(history, 'class="customer-history"')
         self.assertContains(history, 'class="customer-history-heading"')
-        self.assertContains(history, f'class="customer-order-number">#{self.order.pk}</a>')
+        self.assertContains(history, f'class="customer-order-number">Order #{self.order.pk}</a>')
         detail = self.client.get(reverse("customer_order_detail", args=[self.order.pk]))
         self.assertContains(detail, 'class="customer-order-back"')
 

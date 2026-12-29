@@ -14,6 +14,6 @@
     {% if order.shipping_address2 %}{{ order.shipping_address2 }}<br>{% endif %}
     {{ order.shipping_city|default:"" }} {{ order.shipping_postcode|default:"" }} {{ order.shipping_country|default:"" }}</p>
   <p><a class="order-detail-link" href="{% url 'pages:contact' %}?return_order={{ order.pk }}">Request a return</a></p>
-  <p><a class="order-detail-link" href="{% if user.is_staff %}{% url 'customer_order_history' %}{% else %}{% url 'dashboard' %}{% endif %}">Back to your account</a></p>
+  <p class="customer-order-back"><a class="order-detail-link" href="{% if user.is_staff %}{% url 'customer_order_history' %}{% else %}{% url 'dashboard' %}{% endif %}">Back to your account</a></p>
 </section>
 {% endblock %}

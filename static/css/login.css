@@ -108,6 +108,29 @@ body.staff-dashboard-page .site-content {
   color: var(--pink);
 }
 
+.customer-history {
+  color: var(--uranium);
+}
+
+.account-shell .customer-history-heading {
+  color: var(--pink);
+  text-align: center;
+  border-top: 1px solid var(--lilac);
+  padding-top: 1rem;
+}
+
+.customer-history .account-order {
+  border-top: 0;
+}
+
+.account-shell .customer-order-number {
+  color: var(--lilac);
+}
+
+.customer-order-back {
+  text-align: center;
+}
+
 .login-shell .password-help,
 .login-shell .errorlist {
   color: #ff9acf;
