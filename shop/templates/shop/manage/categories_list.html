@@ -7,6 +7,7 @@
 
 <a href="{% url 'shop:add_category' %}" class="btn btn-primary mb-3">Add Category</a>
 
+<div class="table-responsive">
 <table class="table table-striped">
     <thead>
         <tr>
@@ -34,9 +35,10 @@
         {% endfor %}
     </tbody>
 </table>
+</div>
 
 {% endblock %}
 
 {% block back_navigation %}
-<a href="{% url 'dashboard' %}" class="btn btn-secondary management-back">Back to Dashboard</a>
+<a href="{% url 'dashboard' %}" class="contact-btn management-back">Back</a>
 {% endblock %}

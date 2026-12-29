@@ -136,7 +136,7 @@ class DashboardMutationSecurityTests(TestCase):
                 self.assertContains(response, 'staff-management')
                 self.assertContains(response, 'css/management.css')
                 if name not in ("dashboard_messages",):
-                    self.assertContains(response, 'class="management-delete"')
+                    self.assertContains(response, 'management-delete"')
 
     def test_shared_management_navigation_has_keyboard_buttons_and_destinations(self):
         for page in ("shop:manage_products", "dashboard_messages"):

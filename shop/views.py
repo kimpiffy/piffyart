@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse, HttpResponse, Http404
+from django.http import JsonResponse, HttpResponse, HttpResponseBadRequest, Http404
 from accounts.decorators import staff_required
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
@@ -416,11 +416,24 @@ def _save_product_form(form):
 
 @staff_required
 def manage_products(request):
-    products = Product.objects.all().order_by('-created_at')
+    categories = list(Category.objects.all())
+    category_id = request.GET.get("category", "")
+    selected_category = None
+    if category_id:
+        selected_category = next(
+            (category for category in categories if str(category.pk) == category_id),
+            None,
+        )
+        if selected_category is None:
+            return HttpResponseBadRequest("Invalid category.")
+
+    products = Product.objects.select_related("category").prefetch_related("images").order_by("-created_at")
+    if selected_category:
+        products = products.filter(category=selected_category)
     return render(
         request,
         "shop/manage/products_list.html",
-        {"products": products}
+        {"products": products, "categories": categories, "selected_category": selected_category}
     )
 
 

@@ -1,8 +1,9 @@
 {% extends "dashboard_base.html" %}
 {% block content %}
-<h2>Messages</h2>
+<h1 class="mb-4">Messages</h1>
 
-<table>
+<div class="management-list-box">
+<table class="table align-middle management-list-table">
   <thead>
     <tr>
       <th>Date</th><th>Name</th><th>Email</th><th>Topic</th><th>Status</th><th></th>
@@ -11,17 +12,17 @@
   <tbody>
     {% for m in messages_qs %}
     <tr>
-      <td>{{ m.created_at|date:"Y-m-d H:i" }}</td>
-      <td>{{ m.full_name }}</td>
-      <td>{{ m.email }}</td>
-      <td>{{ m.subject_line }}</td>
-      <td>
+      <td data-label="Date">{{ m.created_at|date:"Y-m-d H:i" }}</td>
+      <td data-label="Name">{{ m.full_name }}</td>
+      <td data-label="Email">{{ m.email }}</td>
+      <td data-label="Topic">{{ m.subject_line }}</td>
+      <td data-label="Status">
         {% if m.is_replied %}Replied{% elif m.is_read %}Read{% else %}New{% endif %}
       </td>
-      <td>
+      <td class="text-end">
         <form method="post" action="{% url 'dashboard_message_detail' m.pk %}">
           {% csrf_token %}
-          <button type="submit" name="action" value="open" class="btn btn-link p-0">Open</button>
+          <button type="submit" name="action" value="open" class="btn btn-sm management-view">Open</button>
         </form>
       </td>
     </tr>
@@ -30,9 +31,10 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 
 {% endblock %}
 
 {% block back_navigation %}
-<a href="{% url 'dashboard' %}" class="btn btn-secondary management-back">Back to Dashboard</a>
+<a href="{% url 'dashboard' %}" class="contact-btn management-back">Back</a>
 {% endblock %}

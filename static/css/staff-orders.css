@@ -10,65 +10,11 @@
   text-decoration: none;
 }
 
-.order-list-table {
-  --bs-table-bg: var(--uranium);
-  --bs-table-color: var(--site-ink);
-  --bs-table-border-color: var(--site-ink);
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  table-layout: fixed;
-  overflow-wrap: anywhere;
-  background-color: var(--uranium);
-}
-
-.order-list-table > :is(thead, tbody) > tr > :is(th, td) {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  background-color: var(--uranium);
-  box-shadow: none;
-}
-
-.order-list-table,
 .staff-orders-detail .table {
   border-collapse: separate;
   border-spacing: 0;
   border-radius: 20px;
   overflow: hidden;
-}
-
-.order-list-table > thead > tr > th {
-  color: var(--site-ink);
-}
-
-.order-list-table th:nth-child(1) { width: 7%; }
-.order-list-table th:nth-child(2) { width: 17%; }
-.order-list-table th:nth-child(4) { width: 12%; }
-.order-list-table th:nth-child(5) { width: 14%; }
-.order-list-table th:nth-child(6) { width: 10%; }
-
-.order-list-action a {
-  white-space: nowrap;
-  --bs-btn-color: var(--uranium);
-  --bs-btn-bg: var(--site-ink);
-  --bs-btn-border-color: var(--site-ink);
-  --bs-btn-hover-color: var(--uranium);
-  --bs-btn-hover-bg: var(--site-ink);
-  --bs-btn-hover-border-color: var(--site-ink);
-  --bs-btn-active-color: var(--uranium);
-  --bs-btn-active-bg: var(--site-ink);
-  --bs-btn-active-border-color: var(--site-ink);
-}
-
-.order-list-table td[data-label="Total"] {
-  white-space: nowrap;
-}
-
-.order-status {
-  color: var(--site-ink);
-  background: var(--pink);
-  justify-self: start;
 }
 
 .staff-orders-detail {
@@ -103,66 +49,4 @@
   --bs-btn-hover-color: var(--order-pink-on-uranium);
   --bs-btn-active-color: var(--order-pink-on-uranium);
   color: var(--order-pink-on-uranium);
-}
-
-@media (max-width: 767.98px) {
-  .order-list-table,
-  .order-list-table tbody,
-  .order-list-table tr {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  .order-list-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .order-list-table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    margin-bottom: 1rem;
-    border: 1px solid var(--pink);
-    border-radius: 20px;
-    overflow: hidden;
-  }
-
-  .order-list-table {
-    border-radius: 0;
-    overflow: visible;
-  }
-
-  .order-list-table > tbody > tr > td {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
-    gap: 0.5rem;
-    min-width: 0;
-    max-width: 100%;
-    text-align: left;
-  }
-
-  .order-list-table td::before {
-    content: attr(data-label);
-    color: var(--site-ink);
-  }
-
-  .order-list-table > tbody > tr > td[data-label="Total"] {
-    grid-column: 1;
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .order-list-table > tbody > tr > .order-list-action {
-    grid-column: 2;
-    grid-row: 4;
-    display: block;
-    text-align: right;
-  }
 }

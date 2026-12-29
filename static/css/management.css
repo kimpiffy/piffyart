@@ -54,9 +54,9 @@
 }
 
 .staff-management .product-details-card {
-  --bs-card-bg: var(--uranium, #e0ff9a);
+  --bs-card-bg: #fff;
   --bs-card-color: var(--site-ink, #031624);
-  background-color: var(--uranium, #e0ff9a);
+  background-color: #fff;
   color: var(--site-ink, #031624);
   border: 1px solid var(--pink, #ff4bb3);
   border-radius: 20px;
@@ -65,15 +65,14 @@
 
 .staff-management .product-details-card > :is(.card-header, .card-body) {
   color: var(--site-ink, #031624);
-  background-color: var(--uranium, #e0ff9a);
+  background-color: #fff;
 }
 
 .staff-management .product-details-card > .card-header {
   border-bottom-color: var(--pink, #ff4bb3);
 }
 
-.staff-management .product-details-card :is(input:not([type="checkbox"]), select, textarea),
-.staff-management .product-image-upload {
+.staff-management-content :is(input:not([type="checkbox"]), select, textarea) {
   min-width: 0;
   max-width: 100%;
 }
@@ -122,13 +121,13 @@
   --management-button-bg: #ff4bb3;
 }
 
-.staff-management .management-duplicate {
+.staff-management :is(.management-duplicate, .management-view) {
   --management-button-bg: #7b6cf6;
 }
 
 .staff-management :is(
   .btn-primary, .btn-warning, .btn-success, .management-save,
-  .btn-danger, .management-delete, .management-duplicate
+  .btn-danger, .management-delete, .management-duplicate, .management-view
 ) {
   --bs-btn-color: #031624;
   --bs-btn-bg: var(--management-button-bg);
@@ -145,4 +144,140 @@
   color: #031624;
   background-color: var(--management-button-bg);
   border-color: var(--management-button-bg);
+}
+
+.staff-management .management-back {
+  text-decoration: none;
+}
+
+/* main.css is not loaded on the dashboard layout, so the contact button wobble is repeated here. */
+@keyframes navWobbleTouch {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.04, 0.97) rotate(-1.5deg); }
+  50% { transform: scale(0.98, 1.03) rotate(1.2deg); }
+  75% { transform: scale(1.02, 0.99) rotate(-0.6deg); }
+}
+
+.staff-management .management-list-box {
+  padding: 1rem;
+  color: #031624;
+  background: #e0ff9a;
+  border: 1px solid #ff4bb3;
+  border-radius: 20px;
+}
+
+.staff-management .management-list-table {
+  --bs-table-bg: transparent;
+  --bs-table-color: #031624;
+  --bs-table-border-color: #031624;
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+
+.staff-management .management-list-table :is(th, td) {
+  color: #031624;
+  background: transparent;
+}
+
+.staff-management .management-list-table tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+.staff-management .order-status {
+  color: #031624;
+  background: #ff4bb3;
+}
+
+@media (max-width: 991.98px) {
+  .staff-management .management-list-table,
+  .staff-management .management-list-table :is(tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+
+  .management-list-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .management-list-table tbody tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #031624;
+  }
+
+  .management-list-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .staff-management .management-list-table > tbody > tr > td {
+    padding: 0.25rem 0;
+    border: 0;
+    text-align: left !important;
+  }
+
+  .management-list-table td[data-label] {
+    display: grid !important;
+    grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .management-list-table td[data-label]::before {
+    content: attr(data-label);
+  }
+
+  .management-list-table .order-status {
+    justify-self: start;
+  }
+}
+
+/* dashboard.css gives every card input a 200px minimum width. */
+.staff-management-content .card form input[type="checkbox"] {
+  width: 1em;
+  min-width: 0;
+  padding: 0 !important;
+}
+
+@media (max-width: 575.98px) {
+  .staff-management .management-variants-table,
+  .staff-management .management-variants-table :is(tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+
+  .management-variants-table thead {
+    display: none;
+  }
+
+  .management-variants-table td[data-label] {
+    display: grid !important;
+    grid-template-columns: minmax(5rem, 35%) minmax(0, 1fr);
+    gap: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .management-variants-table td[data-label]::before {
+    content: attr(data-label);
+  }
+}
+
+.product-management-filter {
+  max-width: 100%;
+}
+
+.product-management-filter select {
+  width: 200px;
+  min-width: 0;
+}
+
+.product-management-title,
+.product-management-card .card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

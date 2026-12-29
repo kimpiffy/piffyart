@@ -7,19 +7,20 @@
 
 {% include "components/messages.html" %}
 
-<div class="d-flex justify-content-between mb-3">
+<div class="d-flex justify-content-between flex-wrap gap-3 mb-3">
 
     <a href="{% url 'shop:add_product' %}" class="btn btn-primary">
         Add Product
     </a>
 
     <!-- CATEGORY FILTER -->
-    <form method="get" class="d-flex align-items-center">
-        <select name="category" class="form-select me-2" style="width: 200px;">
+    <form method="get" class="d-flex align-items-center product-management-filter">
+        <label for="category-filter" class="visually-hidden">Category</label>
+        <select id="category-filter" name="category" class="form-select me-2">
             <option value="">All Categories</option>
             {% for cat in categories %}
                 <option value="{{ cat.id }}"
-                    {% if request.GET.category == cat.id|stringformat:'s' %}selected{% endif %}>
+                    {% if selected_category.id == cat.id %}selected{% endif %}>
                     {{ cat.name }}
                 </option>
             {% endfor %}
@@ -44,7 +45,7 @@
         {% for product in products %}
         <div class="col-12 col-md-6 col-lg-4 col-xl-3">
 
-            <div class="card h-100 shadow-sm position-relative">
+            <div class="card h-100 shadow-sm position-relative product-management-card">
 
                 <!-- SELECT FOR BULK DELETE -->
                 <div class="position-absolute p-2" style="z-index: 10;">
@@ -84,7 +85,7 @@
                     </p>
                 </div>
 
-                <div class="card-footer bg-white text-end">
+                <div class="card-footer bg-white d-flex flex-wrap justify-content-end gap-1">
 
                     <a href="{% url 'shop:edit_product' product.id %}"
                        class="btn btn-warning btn-sm">Edit</a>
@@ -108,7 +109,7 @@
 
         </div>
         {% empty %}
-        <p>No products yet.</p>
+        <p>{% if selected_category %}No products in this category.{% else %}No products yet.{% endif %}</p>
         {% endfor %}
 
     </div>
@@ -118,7 +119,7 @@
 {% endblock %}
 
 {% block back_navigation %}
-<a href="{% url 'dashboard' %}" class="btn btn-secondary management-back">Back to Dashboard</a>
+<a href="{% url 'dashboard' %}" class="contact-btn management-back">Back</a>
 {% endblock %}
 
 {% block extra_js %}
