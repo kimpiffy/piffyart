@@ -155,7 +155,6 @@ class HomepageNavigationTests(TestCase):
             (reverse("pages:about"), "ABOUT"),
             (reverse("shop:shop_index"), "SHOP"),
             (reverse("pages:contact"), "CONTACT"),
-            (reverse("staff_login"), "STAFF"),
         ])
 
     def test_guest_login_is_next_to_cart_on_shop_pages_only(self):
