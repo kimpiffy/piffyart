@@ -66,6 +66,9 @@ if (!fontAwesome) throw new Error("Set BIO_FA_DIR to the Font Awesome 7.2.0 pack
       assert(layout[1].x - layout[0].right < 10 && layout[2].x - layout[1].right < 10);
       assert(layout.every(item => item.content !== "none" && item.content !== '""'
         && item.family.includes("Font Awesome 7 Free")));
+      assert(await symbols.first().evaluate(element =>
+        Math.abs(parseFloat(getComputedStyle(element).fontSize) -
+          1.2 * parseFloat(getComputedStyle(document.documentElement).fontSize)) < 0.1));
       assert.equal(await page.evaluate(() => document.fonts.check('900 16px "Font Awesome 7 Free"')), true);
       const trigger = page.getByRole("button", { name: "Explore Aquarius, Taurus and Virgo" });
       assert.equal(await trigger.count(), 1);

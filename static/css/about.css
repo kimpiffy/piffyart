@@ -568,7 +568,7 @@ body.about-page .overlay-panel #overlayContent .bio-zodiac {
 }
 
 body.about-page .overlay-panel #overlayContent .bio-zodiac i {
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   animation: zodiac-pulse 2.4s ease-in-out infinite;
 }
 
