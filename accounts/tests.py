@@ -3,7 +3,62 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from pages.models import ContactMessage, NewsletterSubscriber
+from shop.models import Category, Order, Product, ProductVariant
 from .forms import LoginForm
+
+
+class StaffNavigationConsistencyTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = get_user_model().objects.create_user(
+            username="navigation-staff", is_staff=True
+        )
+        cls.customer = get_user_model().objects.create_user(username="navigation-customer")
+        category = Category.objects.create(name="Navigation category")
+        product = Product.objects.create(title="Navigation product", category=category, price="5.00")
+        variant = ProductVariant.objects.create(product=product, name="Small")
+        order = Order.objects.create(total_price="5.00")
+        message = ContactMessage.objects.create(
+            full_name="Visitor", email="visitor@example.com", query_related="art", message="Hello"
+        )
+        subscriber = NewsletterSubscriber.objects.create(email="subscriber@example.com")
+        cls.pages = (
+            ("dashboard", []),
+            ("shop:manage_products", []),
+            ("shop:add_product", []),
+            ("shop:edit_product", [product.pk]),
+            ("shop:manage_categories", []),
+            ("shop:add_category", []),
+            ("shop:edit_category", [category.pk]),
+            ("shop:add_variant", [product.pk]),
+            ("shop:edit_variant", [variant.pk]),
+            ("shop:manage_orders", []),
+            ("shop:order_detail", [order.pk]),
+            ("dashboard_messages", []),
+            ("dashboard_message_detail", [message.pk]),
+            ("dashboard_message_delete", [message.pk]),
+            ("dashboard_newsletter", []),
+            ("dashboard_newsletter_delete", [subscriber.pk]),
+        )
+
+    def test_all_staff_management_pages_have_the_same_navigation(self):
+        self.client.force_login(self.staff)
+        for name, args in self.pages:
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name, args=args))
+                self.assertContains(response, 'aria-label="Dashboard navigation"', count=1)
+                self.assertContains(response, 'id="shopDropdown"', count=1)
+                self.assertContains(response, 'id="contactDropdown"', count=1)
+                for destination in (
+                    "dashboard", "shop:manage_products", "shop:manage_categories",
+                    "shop:manage_orders", "dashboard_messages", "dashboard_newsletter",
+                ):
+                    self.assertContains(response, f'href="{reverse(destination)}"')
+
+    def test_customer_dashboard_and_staff_login_do_not_show_staff_navigation(self):
+        self.client.force_login(self.customer)
+        self.assertNotContains(self.client.get(reverse("dashboard")), 'aria-label="Dashboard navigation"')
+        self.assertNotContains(self.client.get(reverse("staff_login")), 'aria-label="Dashboard navigation"')
 
 
 class LoginFormRegressionTests(TestCase):
@@ -50,7 +105,7 @@ class DashboardMutationSecurityTests(TestCase):
     def test_staff_dashboard_uses_account_layout_and_retains_all_links(self):
         response = self.client.get(reverse("dashboard"))
         self.assertTemplateUsed(response, "registration/account_base.html")
-        self.assertContains(response, '<h1 class="contact-title">Dashboard</h1>', html=True)
+        self.assertContains(response, '<h1 class="contact-title staff-dashboard-title">DASHBOARD</h1>', html=True)
         self.assertNotContains(response, 'id="tessellatedBg"')
         for name in (
             "shop:manage_products", "shop:manage_categories", "shop:manage_orders",
