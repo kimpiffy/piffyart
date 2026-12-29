@@ -5,6 +5,9 @@
 <form method="post">
   {% csrf_token %}
   <button type="submit" class="management-delete">Confirm delete</button>
-  <a href="{% url 'dashboard_newsletter' %}">Cancel</a>
 </form>
+{% endblock %}
+
+{% block back_navigation %}
+<a href="{% url 'dashboard_newsletter' %}" class="btn btn-secondary management-back">Go Back</a>
 {% endblock %}

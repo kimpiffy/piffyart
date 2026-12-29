@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 02: staff back-navigation (29 December 2026)
+
+Staff management pages had inconsistent or missing bottom navigation. The five section lists now link back to the dashboard, while forms, order details and message/subscriber pages link to their specified parent. Links use named Django URLs; the existing order-page button styling and the Task 01 header choices remain intact. Existing Cancel links on confirmation and edit forms are replaced by the equivalent bottom navigation, without changing save or delete actions.
+
+Image, variant and category deletion are POST-only actions, not separate subpages; they continue to redirect to the appropriate product or category list. A shared staff-layout slot places buttons after content and clear of the fixed footer. Regression commit `16581a1` produced 17 failing subcases before the correction. The full SQLite suite ran **296 tests: 290 passed, six skipped**. Browser checks and limitations are in [TESTING.md](TESTING.md#2026-12-29-task-02-staff-back-navigation). No deployment was performed.
+
 ## Staff orders and responsive presentation follow-up (29 December 2026)
 
 The Task 01 follow-up initially proposed using the shared staff navigation on the dashboard and order pages, but the owner preferred their original Kim Piffy header and dashboard heading. Those three pages retain that layout; the other management pages retain the shared navigation. Regression tests were corrected to record this decision rather than assert a uniform header.

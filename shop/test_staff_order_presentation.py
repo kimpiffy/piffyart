@@ -30,7 +30,7 @@ class StaffOrderPresentationTests(TestCase):
         self.assertContains(response, reverse("shop:order_detail", args=[self.order.pk]))
         self.assertContains(
             response,
-            f'<a href="{reverse("dashboard")}" class="contact-btn management-back">back</a>',
+            f'<a href="{reverse("dashboard")}" class="contact-btn management-back">Back to Dashboard</a>',
             html=True,
         )
 
@@ -41,7 +41,7 @@ class StaffOrderPresentationTests(TestCase):
         self.assertContains(response, 'class="order-update')
         self.assertContains(
             response,
-            f'<a href="{reverse("shop:manage_orders")}" class="contact-btn management-back">back</a>',
+            f'<a href="{reverse("shop:manage_orders")}" class="contact-btn management-back">Go Back</a>',
             html=True,
         )
         response = self.client.post(

@@ -11,6 +11,16 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 02 staff back-navigation
+
+The new tests in `16581a1` checked the named parent, label and single bottom link on 15 staff pages, confirmation-page cancellation and POST-only deletion redirects. Before implementation, three tests reported **17 failing subcases**. The image/variant/category deletion redirect test passed; these endpoints have no GET confirmation page.
+
+The focused account, staff-order, access, mutation and variant tests passed **50/50** in the worktree. A separate snapshot of the staged changes, excluding unrelated worktree edits, passed **48/48** of the same selected tests; two tests existed only in the unstaged worktree. The full worktree suite, `.venv/bin/python manage.py test --settings=config.test_settings --noinput`, ran **296 tests: 290 passed and six PostgreSQL-only tests skipped**. Mocked checkout failures in its output were expected.
+
+Headless Chromium checked all 15 page links in both the worktree and staged snapshot at **320 × 700, 390 × 844, 768 × 1024, 1024 × 768 and 1440 × 900**. For each page it checked a single centred link, viewport fit, fixed-footer clearance after scrolling and navigation to the expected URL. Separate checks at 390, 1024 and 1440 pixels exercised the retained original dashboard/order navigation and shared dropdowns, including touch or mouse and keyboard interaction.
+
+The browser checks used synthetic data, an isolated SQLite database and locally served Bootstrap; other external requests were blocked. No physical devices, other browsers or production were tested. No deployment was performed.
+
 ### 2026-12-29: staff orders and responsive follow-up
 
 The owner preferred the original header and heading on the dashboard and both order pages; `accounts.tests.StaffNavigationConsistencyTests` now tests that exception and shared navigation on the other 13 management pages. Staff login and customer pages remain excluded. The initial wider-navigation tests were committed in `c7a979c` before this clarification; the corrected tests reflect the final requested design.

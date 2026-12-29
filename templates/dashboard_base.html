@@ -54,11 +54,14 @@
     </nav>
 
     <div class="container flex-grow-1 staff-management-content {% if request.resolver_match.namespace == 'shop' %}pt-4 shop-management-content{% else %}py-4{% endif %}">
+        <div class="management-page-content">
         {% for message in messages %}
         <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags }}{% endif %}" role="alert">{{ message }}</div>
         {% endfor %}
         {% block content %}
         {% endblock %}
+        </div>
+        {% block back_navigation %}{% endblock %}
     </div>
 
     {% include "components/footer.html" %}

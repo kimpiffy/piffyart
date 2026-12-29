@@ -117,6 +117,10 @@
 
 {% endblock %}
 
+{% block back_navigation %}
+<a href="{% url 'dashboard' %}" class="btn btn-secondary management-back">Back to Dashboard</a>
+{% endblock %}
+
 {% block extra_js %}
 <script src="{% static 'js/bulkdelete.js' %}"></script>
 {% endblock %}

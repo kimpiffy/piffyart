@@ -24,7 +24,10 @@
     </div>
 
     <button type="submit" class="btn btn-success">Save</button>
-    <a href="{% url 'shop:manage_categories' %}" class="btn btn-secondary">Cancel</a>
 </form>
 
+{% endblock %}
+
+{% block back_navigation %}
+<a href="{% url 'shop:manage_categories' %}" class="btn btn-secondary management-back">Go Back</a>
 {% endblock %}

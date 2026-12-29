@@ -149,12 +149,8 @@
     </div>
 </div>
 
-<!-- Bottom Save + Back Buttons -->
+<!-- Bottom Save Button -->
 <div class="text-end mt-4">
-    <a href="{% url 'shop:manage_products' %}" class="btn btn-secondary">
-        Back to Products
-    </a>
-
     <button type="submit" form="productForm" name="save_product" value="stay" class="btn btn-success ms-2">
         Save Product
     </button>
@@ -162,6 +158,10 @@
 
 {% endif %}
 
+{% endblock %}
+
+{% block back_navigation %}
+<a href="{% url 'shop:manage_products' %}" class="btn btn-secondary management-back">Go Back</a>
 {% endblock %}
 
 {% block extra_js %}
