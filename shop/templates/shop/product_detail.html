@@ -59,14 +59,15 @@
                 {% if variants %}
                     <select class="form-select variant-select" id="variantSelect" name="variant_id" aria-label="Product option" required>
                         {% for v in variants %}
-                            <option value="{{ v.id }}">{{ v.name }} — £{{ v.final_price }}</option>
+                            <option value="{{ v.id }}" data-price="£{{ v.final_price|floatformat:2 }}"{% if v.stock == 0 or v.final_price < 0 %} disabled{% elif v.pk == selected_variant.pk %} selected{% endif %}>{{ v.name }} — £{{ v.final_price|floatformat:2 }}{% if v.stock == 0 or v.final_price < 0 %} (Unavailable){% endif %}</option>
                         {% endfor %}
                     </select>
+                    <noscript><p>The price of your selected option will be shown in your cart.</p></noscript>
                 {% endif %}
 
-                <div class="product-price">£{{ product.price }}</div>
+                <div class="product-price" id="productPrice" aria-live="polite" aria-atomic="true">{% if selected_variant %}£{{ selected_variant.final_price|floatformat:2 }}{% elif variants %}Unavailable{% else %}£{{ product.price|floatformat:2 }}{% endif %}</div>
 
-                    <button class="buy-btn">
+                    <button class="buy-btn"{% if variants and not selected_variant %} disabled{% endif %}>
                         Add to Cart
                     </button>
                 </form>
@@ -96,4 +97,5 @@
 
 {% block extra_scripts %}
     <script src="{% static 'js/shop/productCarousel.js' %}"></script>
+    <script src="{% static 'js/shop/variantPrice.js' %}"></script>
 {% endblock %}

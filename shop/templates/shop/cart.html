@@ -34,6 +34,7 @@
                             {% endif %}
                             <span class="cart-product-name">{{ item.product.title|default:item.title }}</span>
                             {% if item.variant %}<span>{{ item.variant.name }}</span>{% endif %}
+                            {% if item.unit_price is not None %}<span>£{{ item.unit_price|floatformat:2 }} each</span>{% endif %}
                             {% if item.error %}<span role="alert">{{ item.error }}</span>{% endif %}
                         </div>
                     </td>

@@ -8,9 +8,14 @@ const output = process.env.TASK11_SCREENSHOTS;
 const before = process.env.TASK11_PHASE === "before";
 const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
 
-async function setup(page) {
-  await page.route("**/*", route => {
+async function setup(page, noJavaScript = false) {
+  await page.route("**/*", async route => {
     const url = route.request().url();
+    if (noJavaScript && route.request().isNavigationRequest() && url.startsWith(base)) {
+      const response = await route.fetch();
+      const html = await response.text();
+      return route.fulfill({ response, body: html.replace("</head>", "<style>.site-preloader{display:none!important}</style></head>") });
+    }
     if (url.endsWith("/media/products/task11.svg")) {
       return route.fulfill({
         contentType: "image/svg+xml",
@@ -39,7 +44,7 @@ async function snapshot(page, name) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const [label, width, height] of [
+    for (const [label, width, height] of process.env.TASK11_ONLY_NOJS ? [] : [
       ["mobile", 390, 844], ["tablet", 768, 1024], ["desktop", 1440, 900],
     ]) {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
@@ -64,10 +69,15 @@ async function snapshot(page, name) {
         assert.equal((await price.textContent()).trim(), "£12.50");
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await select.selectOption({ label: "D premium — £23.75" });
+        await page.locator(".carousel-container").click();
+        assert(await page.locator("#productImageOverlay").isVisible());
+        await page.locator("#productImageOverlayClose").click();
+        assert(await page.locator("#productImageOverlay").isHidden());
+        assert.equal((await price.textContent()).trim(), "£23.75");
         await page.locator(".buy-btn").click();
         await page.goto(`${base}/shop/cart/`);
-        assert.match(await page.locator(".cart-product-meta").innerText(), /D premium/);
-        assert.match(await page.locator(".cart-product-meta").innerText(), /£23\.75 each/);
+        assert.match(await page.locator(".cart-product-meta").textContent(), /D premium/);
+        assert.match(await page.locator(".cart-product-meta").textContent(), /£23\.75 each/);
         assert.equal((await page.locator(".cart-line-total").textContent()).trim(), "£23.75");
         await page.goto(`${base}/shop/fictional-card/`);
         assert.equal((await page.locator(".product-price").textContent()).trim(), "£3.25");
@@ -75,6 +85,22 @@ async function snapshot(page, name) {
       }
       await page.close();
       console.log(`${label}: ${before ? "baseline screenshots" : "pricing and cart passed"}`);
+    }
+    if (!before) {
+      const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      page.setDefaultTimeout(10000);
+      page.setDefaultNavigationTimeout(10000);
+      await setup(page, true);
+      await page.goto(`${base}/shop/fictional-pricing/`, { waitUntil: "domcontentloaded" });
+      assert.match(await page.locator("noscript").textContent(), /shown in your cart/);
+      await page.locator("#variantSelect").selectOption({ label: "D premium — £23.75" });
+      await page.locator(".buy-btn").click();
+      await page.goto(`${base}/shop/cart/`);
+      assert.match(await page.locator(".cart-product-meta").textContent(), /D premium/);
+      assert.match(await page.locator(".cart-product-meta").textContent(), /£23\.75 each/);
+      await context.close();
+      console.log("JavaScript-disabled variant submission passed");
     }
   } finally {
     await browser.close();

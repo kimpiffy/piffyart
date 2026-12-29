@@ -42,17 +42,24 @@ class VariantPricingTests(TestCase):
         self.assertContains(response, f'value="{self.first.pk}" data-price="£12.50" selected')
         self.assertContains(response, f'value="{self.same.pk}" data-price="£12.50"')
         self.assertContains(response, f'value="{self.other.pk}" data-price="£23.75"')
-        self.assertContains(response, '<div class="product-price" id="productPrice">£12.50</div>')
+        self.assertContains(response, 'aria-atomic="true">£12.50</div>')
 
     def test_all_unavailable_variants_do_not_show_a_purchasable_price(self):
         self.product.variants.update(stock=0)
         response = self.detail(self.product)
-        self.assertContains(response, '<div class="product-price" id="productPrice">Unavailable</div>')
+        self.assertContains(response, 'aria-atomic="true">Unavailable</div>')
         self.assertContains(response, '<button class="buy-btn" disabled>')
+
+    def test_invalid_negative_variant_price_is_unavailable(self):
+        self.first.price_adjust = Decimal("-10.01")
+        self.first.save(update_fields=["price_adjust"])
+        response = self.detail(self.product)
+        self.assertContains(response, f'value="{self.first.pk}" data-price="£-0.01" disabled')
+        self.assertContains(response, f'value="{self.same.pk}" data-price="£12.50" selected')
 
     def test_product_without_variants_keeps_standard_price(self):
         response = self.detail(self.plain)
-        self.assertContains(response, '<div class="product-price" id="productPrice">£3.25</div>')
+        self.assertContains(response, 'aria-atomic="true">£3.25</div>')
         self.assertNotContains(response, 'id="variantSelect"')
 
     def test_cart_and_mocked_checkout_ignore_client_price_for_guest_and_customer(self):

@@ -89,7 +89,11 @@ def product_list(request):
 def product_detail(request, slug):
     product = get_object_or_404(Product, slug=slug, is_active=True)
     images = product.images.all()
-    variants = product.variants.all()
+    variants = list(product.variants.all())
+    selected_variant = next(
+        (variant for variant in variants if variant.stock > 0 and variant.final_price >= 0),
+        None,
+    )
 
     description = strip_tags(product.description or "Artwork by Kim Piffy")
     description = " ".join(description.split())[:240]
@@ -100,6 +104,7 @@ def product_detail(request, slug):
         "product": product,
         "images": images,
         "variants": variants,
+        "selected_variant": selected_variant,
         "seo": build_seo(
             request,
             title=title,
