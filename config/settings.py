@@ -228,6 +228,15 @@ AUTH_CLEANUP_EVERY = 100
 PASSWORD_RESET_TIMEOUT = 3600
 # Set only when an authenticated proxy overwrites this single-address header.
 AUTH_CLIENT_IP_HEADER = os.getenv("AUTH_CLIENT_IP_HEADER", "").strip()
+CONTACT_IP_ATTEMPT_LIMIT = int(os.getenv("CONTACT_IP_ATTEMPT_LIMIT", "2"))
+CONTACT_EMAIL_ATTEMPT_LIMIT = int(os.getenv("CONTACT_EMAIL_ATTEMPT_LIMIT", "2"))
+CONTACT_RATE_LIMIT_SECONDS = int(os.getenv("CONTACT_RATE_LIMIT_SECONDS", "900"))
+if min(CONTACT_IP_ATTEMPT_LIMIT, CONTACT_EMAIL_ATTEMPT_LIMIT, CONTACT_RATE_LIMIT_SECONDS) < 1:
+    raise ImproperlyConfigured("Contact rate limits and window must be positive.")
+CONTACT_BEHIND_PROXY = os.getenv("RENDER") is not None or os.getenv(
+    "CONTACT_BEHIND_PROXY", ""
+).strip().lower() in ("1", "true", "yes", "on")
+CONTACT_TRUSTED_IP_HEADER = os.getenv("CONTACT_TRUSTED_IP_HEADER", "").strip()
 AUTH_EMAIL_BASE_URL = os.getenv("AUTH_EMAIL_BASE_URL", SEO_CANONICAL_BASE_URL).strip().rstrip("/")
 _auth_email_url = urlsplit(AUTH_EMAIL_BASE_URL)
 if (

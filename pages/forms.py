@@ -8,6 +8,15 @@ class ContactMessageForm(forms.ModelForm):
 
     # Honeypot (spam trap)
     _gotcha = forms.CharField(required=False, widget=forms.HiddenInput)
+    website = forms.CharField(
+        required=False,
+        strip=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off", "tabindex": "-1"}),
+    )
+    message = forms.CharField(
+        max_length=10000,
+        widget=forms.Textarea(attrs={"placeholder": "Message", "rows": 6}),
+    )
 
     # Dropdown choices (includes placeholder)
     QUERY_CHOICES = [
@@ -59,10 +68,6 @@ class ContactMessageForm(forms.ModelForm):
                 "placeholder": "Please specify",
                 "aria-label": "Please specify your query",
             }),
-            "message": forms.Textarea(attrs={
-                "placeholder": "Message",
-                "rows": 6,
-            }),
         }
 
     def __init__(self, *args, **kwargs):
@@ -79,9 +84,11 @@ class ContactMessageForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
 
-        # Honeypot spam check: if filled, treat as invalid
-        if cleaned.get("_gotcha"):
-            raise forms.ValidationError("Invalid submission.")
+        for field in ("_gotcha", "website"):
+            name = self.add_prefix(field)
+            values = self.data.getlist(name) if hasattr(self.data, "getlist") else [self.data.get(name, "")]
+            if any(value is not None and value != "" for value in values):
+                raise forms.ValidationError("Invalid submission.")
 
         # Enforce a real selection (placeholder is value "")
         if cleaned.get("query_related") in (None, ""):

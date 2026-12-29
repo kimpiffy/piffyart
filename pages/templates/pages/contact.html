@@ -44,8 +44,13 @@
             {{ hidden }}
           {% endfor %}
 
+          <div class="contact-honeypot" aria-hidden="true">
+            <label for="{{ form.website.id_for_label }}">Leave this field empty</label>
+            {{ form.website }}
+          </div>
+
           {% if form.non_field_errors %}
-            <div class="errorlist">
+            <div class="errorlist" role="alert">
               {{ form.non_field_errors }}
             </div>
           {% endif %}
@@ -113,7 +118,7 @@
     </div>
   </section>
 
-  {% for message in messages %}
+  {% if request.method == "GET" %}{% for message in messages %}
     {% if 'contact-success' in message.tags %}
       <div class="contact-success-banner" aria-live="polite">
         <p class="contact-success-banner__text">{{ message }}</p>
@@ -150,7 +155,7 @@
         </div>
       </div>
     {% endif %}
-  {% endfor %}
+  {% endfor %}{% endif %}
 
 </div>
 {% endblock %}

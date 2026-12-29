@@ -1,5 +1,13 @@
 # Piffy Studio Development and Bug Log
 
+## Task 09B: contact form spam prevention (29 December 2026)
+
+The production contact form received unsolicited advertising and automated spam. The existing hidden trap and server-side validation were insufficient to limit repeated valid-looking submissions. The form now has an additional accessibility-hidden honeypot, a 10,000-character message limit and database-backed contact rate limits. Rejected submissions cannot save messages or newsletter subscriptions; the contact flow does not send email. Staff message templates continue to escape submitted text.
+
+The defaults allow two valid attempts per verified IP and two otherwise-valid submissions per normalized email in 15 minutes. Invalid submissions do not consume either limit. The limit response retains the form and supplies accessible retry feedback. Legitimate enquiries, newsletter opt-in and the existing success modal remain supported without requiring JavaScript.
+
+**Release limitation:** Render's trustworthy single-client-IP header has not been verified. In proxy mode without a configured verified header, only the email limit applies and a warning is logged; varying email addresses can bypass that limit. Configure a header only after confirming the proxy overwrites it and direct access cannot bypass the proxy. A configured missing or invalid address fails closed. Honeypots and rate limits cannot stop all spam. See [TESTING.md](TESTING.md#2026-12-29-task-09b-contact-form-spam-prevention). No deployment or production data changes were made.
+
 ## Account form focus styling (29 December 2026)
 
 The shared account focus outline added a separate pink ring around focused login, registration and password fields. Account form fields now retain the contact form's existing pink and uranium focus treatment without that extra ring. Links keep their focus outline, as do fields in forced-colors mode. The contact form itself is unchanged; checks are recorded in [TESTING.md](TESTING.md#2026-12-29-account-form-focus-styling).

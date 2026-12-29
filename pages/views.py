@@ -1,8 +1,17 @@
+import ipaddress
+import logging
+import math
 import re
 
+from django.conf import settings
+from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render, redirect
 from django.contrib import messages
+from django.utils import timezone
+
+from accounts.models import AuthenticationThrottle
+from accounts.security import allow_attempt, throttle_key
 
 from .forms import ContactMessageForm
 from .models import NewsletterSubscriber
@@ -12,6 +21,8 @@ from .seo import (
     homepage_json_ld,
     is_indexable_environment,
 )
+
+logger = logging.getLogger(__name__)
 
 
 HOME_TITLE = "Kim Piffy | Multidisciplinary Artist, Installation Artist & Web Designer"
@@ -84,6 +95,30 @@ def about(request):
     )
 
 
+def contact_client_address(request):
+    if settings.CONTACT_BEHIND_PROXY and not settings.CONTACT_TRUSTED_IP_HEADER:
+        logger.warning("Contact IP rate limiting unavailable: trusted proxy header is not configured.")
+        return None
+    header = settings.CONTACT_TRUSTED_IP_HEADER if settings.CONTACT_BEHIND_PROXY else "REMOTE_ADDR"
+    address = ipaddress.ip_address(request.META.get(header, ""))
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return str(address)
+
+
+def contact_retry_after(address, email):
+    limits = []
+    if address is not None:
+        limits.append(("contact-ip", address, settings.CONTACT_IP_ATTEMPT_LIMIT))
+    limits.append(("contact-email", email.strip().casefold(), settings.CONTACT_EMAIL_ATTEMPT_LIMIT))
+    with transaction.atomic():
+        for scope, value, limit in limits:
+            if not allow_attempt(scope, value, limit, window_seconds=settings.CONTACT_RATE_LIMIT_SECONDS):
+                expires = AuthenticationThrottle.objects.get(pk=throttle_key(scope, value)).expires_at
+                return max(1, math.ceil((expires - timezone.now()).total_seconds()))
+    return 0
+
+
 def contact(request):
     title = "Contact Kim Piffy | Art, Installation & Web Design Commissions"
     description = (
@@ -104,16 +139,27 @@ def contact(request):
     if request.method == "POST":
         form = ContactMessageForm(request.POST)
         if form.is_valid():
-            contact_message = form.save(commit=False)
+            try:
+                address = contact_client_address(request)
+            except ValueError:
+                logger.error("Contact IP rate limiting unavailable: configured client address is invalid.")
+                return HttpResponse("Contact form temporarily unavailable. Please try again later.", status=503)
+            retry_after = contact_retry_after(address, form.cleaned_data["email"])
+            if retry_after:
+                minutes = math.ceil(retry_after / 60)
+                form.add_error(None, f"Too many messages. Please try again in {minutes} minute{'s' if minutes != 1 else ''}.")
+                response = render(request, "pages/contact.html", {"form": form, "seo": seo}, status=429)
+                response["Retry-After"] = str(retry_after)
+                return response
 
-            wants_newsletter = form.cleaned_data.get("newsletter", False)
-            if wants_newsletter:
-                subscriber, _created = NewsletterSubscriber.objects.get_or_create(
-                    email=contact_message.email
-                )
-                contact_message.subscriber = subscriber
-
-            contact_message.save()
+            with transaction.atomic():
+                contact_message = form.save(commit=False)
+                if form.cleaned_data.get("newsletter", False):
+                    subscriber, _created = NewsletterSubscriber.objects.get_or_create(
+                        email=contact_message.email
+                    )
+                    contact_message.subscriber = subscriber
+                contact_message.save()
 
             messages.success(
                 request,

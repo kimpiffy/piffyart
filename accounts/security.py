@@ -32,18 +32,19 @@ def throttle_key(scope, value):
     return salted_hmac("accounts.authentication-throttle", f"{scope}:{value}").hexdigest()
 
 
-def allow_attempt(scope, value, limit):
+def allow_attempt(scope, value, limit, *, window_seconds=None):
     now = timezone.now()
     if secrets.randbelow(settings.AUTH_CLEANUP_EVERY) == 0:
         cleanup_expired_records(now)
     key = throttle_key(scope, value)
+    window = settings.AUTH_RATE_LIMIT_SECONDS if window_seconds is None else window_seconds
     with transaction.atomic():
         bucket, _ = AuthenticationThrottle.objects.select_for_update().get_or_create(
-            key=key, defaults={"expires_at": now + timedelta(seconds=settings.AUTH_RATE_LIMIT_SECONDS)}
+            key=key, defaults={"expires_at": now + timedelta(seconds=window)}
         )
         if bucket.expires_at <= now:
             bucket.count = 0
-            bucket.expires_at = now + timedelta(seconds=settings.AUTH_RATE_LIMIT_SECONDS)
+            bucket.expires_at = now + timedelta(seconds=window)
         if bucket.count >= limit:
             return False
         bucket.count += 1

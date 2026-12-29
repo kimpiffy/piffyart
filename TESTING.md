@@ -11,6 +11,16 @@ This document records what is tested, how tests were run, and what still needs a
 
 > **Evidence rule:** Record actual dates, environments, steps, results and evidence paths. Use **TODO** until a test has actually been performed. Do not mark a feature “PASS” based only on code inspection.
 
+### 2026-12-29: Task 09B contact form spam prevention
+
+**Red/green.** The regression commit `851f2f6` exposed 19 failures and one error before implementation. Additional tests caught a stale success modal on rejected POSTs and IPv4-mapped IPv6 addresses bypassing the direct-client limit; both were fixed. The focused contact and authentication run executed **78 tests: 74 passed, four skipped**. An isolated PostgreSQL 18 run of contact spam and authentication concurrency tests passed **23/23**, including concurrent IP and email limits. SQLite skips PostgreSQL-specific concurrency cases.
+
+**Browser.** [The isolated Chromium check](pages/test_contact_spam_browser.js) passed at **320 × 700, 768 × 1024 and 1440 × 900**: form bounds, hidden honeypot, IP limit, accessible feedback and preserved values. It also checked a JavaScript-disabled Other enquiry with newsletter opt-in and verified that synthetic HTML remained text and did not execute in the staff dashboard. The synthetic server used a test-only trusted header; this does not verify Render's proxy. Bootstrap was served locally, other external requests blocked, and the animated background, preloader, some glow effects and modal transitions suppressed to reduce Chromium crashes. No physical devices or assistive technology were tested. No new screenshots were captured for this task.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **343 tests: 335 passed and eight skipped** in the existing worktree, including unrelated pre-existing changes in `shop/tests.py`. Expected mocked checkout errors appeared in the output.
+
+**Security limitations.** Render's trusted client-IP header remains unverified; proxy mode therefore uses the email limit only until an authenticated proxy's overwritten single-address header is configured. An attacker can rotate email addresses or avoid the honeypot. Configured malformed or missing addresses return 503. The tests do not establish protection from distributed or manually submitted spam. No live data was accessed or changed and no deployment was performed.
+
 ### 2026-12-29: Account form focus styling
 
 Before the fix, a Chromium regression check found an extra solid outline on focused account fields that was absent from the contact form. Afterward, [the browser check](accounts/test_account_focus_browser.js) passed at **320, 768 and 1440 pixels** for customer and staff login, registration, password-reset request and confirmation, account verification and existing-account verification request. It compared empty and focused field colors, border, shadow and outline with the contact form; checked existing blurred-field styling; and verified keyboard focus on links and a field outline in forced-colors mode. The animated background was hidden and field transitions disabled during these computed-style checks.

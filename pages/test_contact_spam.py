@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
@@ -69,6 +69,7 @@ class ContactSpamPreventionTests(TestCase):
             self.assertEqual(response.status_code, 302 if index < 2 else 429)
         self.assertContains(response, "15 minutes", status_code=429)
         self.assertContains(response, 'role="alert"', status_code=429)
+        self.assertNotContains(response, 'id="contactModal"', status_code=429)
         self.assertEqual(response["Retry-After"], "900")
         self.assertEqual(ContactMessage.objects.count(), 2)
         self.assertEqual(NewsletterSubscriber.objects.count(), 2)
@@ -79,6 +80,11 @@ class ContactSpamPreventionTests(TestCase):
             response = self.post({**self.data, "email": email}, address=f"192.0.2.{index + 1}")
             self.assertEqual(response.status_code, 302 if index < 2 else 429)
         self.assertEqual(ContactMessage.objects.count(), 2)
+
+    def test_ipv4_mapped_ipv6_uses_the_same_client_limit(self):
+        for index, address in enumerate(("192.0.2.10", "::ffff:192.0.2.10", "192.0.2.10")):
+            response = self.post({**self.data, "email": f"mapped{index}@example.test"}, address=address)
+            self.assertEqual(response.status_code, 302 if index < 2 else 429)
 
     def test_invalid_submissions_and_visits_do_not_consume_limits(self):
         for _ in range(4):
@@ -91,6 +97,12 @@ class ContactSpamPreventionTests(TestCase):
         self.assertEqual(self.post().status_code, 429)
         self.assertEqual(ContactMessage.objects.count(), 2)
 
+    def test_pending_success_message_does_not_open_modal_on_invalid_post(self):
+        self.assertEqual(self.post().status_code, 302)
+        response = self.post({**self.data, "email": "invalid"})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'id="contactModal"')
+
     def test_limit_expires_and_new_submission_succeeds(self):
         self.assertEqual(self.post().status_code, 302)
         self.assertEqual(self.post().status_code, 302)
@@ -102,6 +114,15 @@ class ContactSpamPreventionTests(TestCase):
     @override_settings(CONTACT_IP_ATTEMPT_LIMIT=3, CONTACT_EMAIL_ATTEMPT_LIMIT=3)
     def test_contact_limits_are_configurable(self):
         self.assertEqual([self.post().status_code for _ in range(4)], [302, 302, 302, 429])
+
+    @override_settings(CONTACT_RATE_LIMIT_SECONDS=120, AUTH_RATE_LIMIT_SECONDS=900)
+    def test_contact_window_is_independent_of_authentication_window(self):
+        self.assertEqual(self.post().status_code, 302)
+        self.assertEqual(self.post().status_code, 302)
+        response = self.post()
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response["Retry-After"], "120")
+        self.assertContains(response, "2 minutes", status_code=429)
 
     @override_settings(CONTACT_BEHIND_PROXY=True)
     def test_unverified_proxy_headers_do_not_create_a_shared_or_spoofable_ip_limit(self):
@@ -198,3 +219,53 @@ class ContactSpamPreventionTests(TestCase):
         self.assertFalse(ContactMessage.objects.exists())
         self.assertFalse(NewsletterSubscriber.objects.exists())
         self.assertEqual(mail.outbox, [])
+
+    def test_failed_message_save_rolls_back_subscriber(self):
+        with patch.object(ContactMessage, "save", side_effect=RuntimeError("test save failure")):
+            with self.assertRaises(RuntimeError):
+                self.post({**self.data, "newsletter": "on"})
+        self.assertFalse(ContactMessage.objects.exists())
+        self.assertFalse(NewsletterSubscriber.objects.exists())
+        self.assertEqual(mail.outbox, [])
+
+
+@skipUnlessDBFeature("has_select_for_update")
+@override_settings(
+    CONTACT_IP_ATTEMPT_LIMIT=2,
+    CONTACT_EMAIL_ATTEMPT_LIMIT=2,
+    CONTACT_RATE_LIMIT_SECONDS=900,
+    CONTACT_BEHIND_PROXY=False,
+    CONTACT_TRUSTED_IP_HEADER="",
+    AUTH_CLEANUP_EVERY=1000000,
+)
+class ContactSpamConcurrencyTests(TransactionTestCase):
+    def run_concurrent_submissions(self, shared_email):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import close_old_connections
+
+        barrier = Barrier(4)
+
+        def submit(index):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                return Client().post(reverse("pages:contact"), {
+                    "full_name": "Synthetic visitor",
+                    "email": "concurrent@example.test" if shared_email else f"concurrent{index}@example.test",
+                    "query_related": "art",
+                    "message": "A genuine enquiry",
+                }, REMOTE_ADDR=f"192.0.2.{index + 100}" if shared_email else "192.0.2.100").status_code
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            statuses = list(executor.map(submit, range(4)))
+        self.assertEqual(sorted(statuses), [302, 302, 429, 429])
+        self.assertEqual(ContactMessage.objects.count(), 2)
+
+    def test_concurrent_valid_submissions_share_the_ip_limit(self):
+        self.run_concurrent_submissions(shared_email=False)
+
+    def test_concurrent_valid_submissions_share_the_email_limit(self):
+        self.run_concurrent_submissions(shared_email=True)
