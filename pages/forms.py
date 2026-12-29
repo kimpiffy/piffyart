@@ -53,11 +53,11 @@ class ContactMessageForm(forms.ModelForm):
                 "inputmode": "tel",
             }),
             "query_related": forms.Select(attrs={
-                # placeholder-like first choice handles the visible "label"
-                # keep attrs minimal so your CSS controls the look
+                "aria-label": "Query related to",
             }),
             "other_specify": forms.TextInput(attrs={
                 "placeholder": "Please specify",
+                "aria-label": "Please specify your query",
             }),
             "message": forms.Textarea(attrs={
                 "placeholder": "Message",

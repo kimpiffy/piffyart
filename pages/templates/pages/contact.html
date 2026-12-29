@@ -6,6 +6,12 @@
 
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'css/contact.css' %}">
+  <noscript>
+    <style>
+      .site-preloader, .intro-stage { display: none; }
+      .contact-content { opacity: 1; pointer-events: auto; }
+    </style>
+  </noscript>
 {% endblock %}
 
 {% block content %}
@@ -75,7 +81,7 @@
             </div>
 
             <!-- ROW 4: "Other" (JS toggles this wrapper) -->
-            <div class="field field-full is-hidden" id="otherWrap">
+            <div class="field field-full" id="otherWrap">
               {{ form.other_specify }}
               {% if form.other_specify.errors %}<div class="errorlist">{{ form.other_specify.errors }}</div>{% endif %}
             </div>

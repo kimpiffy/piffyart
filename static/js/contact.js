@@ -356,9 +356,9 @@ class ContactAnimationController {
   }
 
   setupFormLogic() {
-    const select = document.getElementById("query_related");
+    const select = document.getElementById("id_query_related");
     const otherWrap = document.getElementById("otherWrap");
-    const otherInput = document.getElementById("other_specify");
+    const otherInput = document.getElementById("id_other_specify");
 
     const fields = document.querySelectorAll(".contact-form input, .contact-form select, .contact-form textarea");
 
@@ -394,14 +394,11 @@ class ContactAnimationController {
       const isOther = select.value === "other";
       otherWrap.classList.toggle("is-hidden", !isOther);
 
-      if (isOther) {
-        otherInput.setAttribute("required", "required");
-      } else {
-        otherInput.removeAttribute("required");
-        otherInput.value = "";
-      }
+      otherInput.required = isOther;
+      otherInput.disabled = !isOther;
 
       updateFieldState(select);
+      updateFieldState(otherInput);
     }
 
     select.addEventListener("change", sync);
