@@ -29,31 +29,30 @@ class StaffBackNavigationTests(TestCase):
 
     def test_staff_pages_have_one_bottom_link_to_the_named_parent(self):
         pages = (
-            ("shop:manage_products", [], "dashboard", [], "Back to Dashboard"),
-            ("shop:manage_categories", [], "dashboard", [], "Back to Dashboard"),
-            ("shop:manage_orders", [], "dashboard", [], "Back to Dashboard"),
-            ("dashboard_messages", [], "dashboard", [], "Back to Dashboard"),
-            ("dashboard_newsletter", [], "dashboard", [], "Back to Dashboard"),
-            ("shop:add_product", [], "shop:manage_products", [], "Go Back"),
-            ("shop:edit_product", [self.product.pk], "shop:manage_products", [], "Go Back"),
-            ("shop:add_category", [], "shop:manage_categories", [], "Go Back"),
-            ("shop:edit_category", [self.category.pk], "shop:manage_categories", [], "Go Back"),
-            ("shop:add_variant", [self.product.pk], "shop:edit_product", [self.product.pk], "Go Back"),
-            ("shop:edit_variant", [self.variant.pk], "shop:edit_product", [self.product.pk], "Go Back"),
-            ("shop:order_detail", [self.order.pk], "shop:manage_orders", [], "Go Back"),
-            ("dashboard_message_detail", [self.message.pk], "dashboard_messages", [], "Go Back"),
-            ("dashboard_message_delete", [self.message.pk], "dashboard_messages", [], "Go Back"),
-            ("dashboard_newsletter_delete", [self.subscriber.pk], "dashboard_newsletter", [], "Go Back"),
+            ("shop:manage_products", [], "dashboard", []),
+            ("shop:manage_categories", [], "dashboard", []),
+            ("shop:manage_orders", [], "dashboard", []),
+            ("dashboard_messages", [], "dashboard", []),
+            ("dashboard_newsletter", [], "dashboard", []),
+            ("shop:add_product", [], "shop:manage_products", []),
+            ("shop:edit_product", [self.product.pk], "shop:manage_products", []),
+            ("shop:add_category", [], "shop:manage_categories", []),
+            ("shop:edit_category", [self.category.pk], "shop:manage_categories", []),
+            ("shop:add_variant", [self.product.pk], "shop:edit_product", [self.product.pk]),
+            ("shop:edit_variant", [self.variant.pk], "shop:edit_product", [self.product.pk]),
+            ("shop:order_detail", [self.order.pk], "shop:manage_orders", []),
+            ("dashboard_message_detail", [self.message.pk], "dashboard_messages", []),
+            ("dashboard_message_delete", [self.message.pk], "dashboard_messages", []),
+            ("dashboard_newsletter_delete", [self.subscriber.pk], "dashboard_newsletter", []),
         )
-        for page, args, parent, parent_args, label in pages:
+        for page, args, parent, parent_args in pages:
             with self.subTest(page=page):
                 response = self.client.get(reverse(page, args=args))
-                style = "contact-btn" if page in ("shop:manage_orders", "shop:order_detail") else "btn btn-secondary"
                 self.assertEqual(response.status_code, 200)
                 html = response.content.decode()
                 self.assertIn(
                     f'<a href="{reverse(parent, args=parent_args)}" '
-                    f'class="{style} management-back">{label}</a>',
+                    'class="contact-btn management-back">Back</a>',
                     html,
                 )
                 self.assertEqual(html.count('management-back'), 1)
@@ -67,7 +66,7 @@ class StaffBackNavigationTests(TestCase):
             with self.subTest(page=page):
                 response = self.client.get(reverse(page, args=[pk]))
                 self.assertNotContains(response, ">Cancel</a>")
-                self.assertContains(response, f'href="{reverse(parent)}" class="btn btn-secondary management-back"')
+                self.assertContains(response, f'href="{reverse(parent)}" class="contact-btn management-back"')
         self.assertTrue(ContactMessage.objects.filter(pk=self.message.pk).exists())
         self.assertTrue(NewsletterSubscriber.objects.filter(pk=self.subscriber.pk).exists())
 

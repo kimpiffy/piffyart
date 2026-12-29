@@ -36,6 +36,7 @@ class StaffNavigationConsistencyTests(TestCase):
             ("dashboard_message_delete", [message.pk]),
             ("dashboard_newsletter", []),
             ("dashboard_newsletter_delete", [subscriber.pk]),
+            ("shop:manage_orders", []),
         )
 
     def test_shared_navigation_on_other_staff_management_pages(self):
@@ -52,11 +53,10 @@ class StaffNavigationConsistencyTests(TestCase):
                 ):
                     self.assertContains(response, f'href="{reverse(destination)}"')
 
-    def test_dashboard_and_order_pages_keep_original_navigation(self):
+    def test_dashboard_and_order_detail_keep_original_navigation(self):
         self.client.force_login(self.staff)
         for name, args in (
             ("dashboard", []),
-            ("shop:manage_orders", []),
             ("shop:order_detail", [self.order.pk]),
         ):
             with self.subTest(page=name):

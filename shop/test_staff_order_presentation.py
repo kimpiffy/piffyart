@@ -22,7 +22,9 @@ class StaffOrderPresentationTests(TestCase):
 
     def test_order_list_has_labeled_responsive_rows_and_back_link(self):
         response = self.client.get(reverse("shop:manage_orders"))
-        self.assertContains(response, '<h1 class="contact-title">Orders</h1>', html=True)
+        self.assertContains(response, '<h1 class="mb-4">Orders</h1>', html=True)
+        self.assertContains(response, 'class="management-list-box"')
+        self.assertContains(response, 'class="btn btn-sm management-view"')
         for label in ("ID", "Date", "Customer", "Total", "Status"):
             self.assertContains(response, f'data-label="{label}"')
         self.assertContains(response, self.order.email)
@@ -30,7 +32,7 @@ class StaffOrderPresentationTests(TestCase):
         self.assertContains(response, reverse("shop:order_detail", args=[self.order.pk]))
         self.assertContains(
             response,
-            f'<a href="{reverse("dashboard")}" class="contact-btn management-back">Back to Dashboard</a>',
+            f'<a href="{reverse("dashboard")}" class="contact-btn management-back">Back</a>',
             html=True,
         )
 
@@ -41,7 +43,7 @@ class StaffOrderPresentationTests(TestCase):
         self.assertContains(response, 'class="order-update')
         self.assertContains(
             response,
-            f'<a href="{reverse("shop:manage_orders")}" class="contact-btn management-back">Go Back</a>',
+            f'<a href="{reverse("shop:manage_orders")}" class="contact-btn management-back">Back</a>',
             html=True,
         )
         response = self.client.post(
