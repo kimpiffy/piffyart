@@ -80,3 +80,32 @@ class StaffOrderPresentationTests(TestCase):
         self.assertContains(response, "Current catalogue title (current title; purchase-time title unavailable)")
         self.assertContains(response, "Historical product details unavailable")
         self.assertContains(response, "purchase-time price unavailable", count=2)
+
+    def test_staff_order_pages_and_status_updates_reject_nonstaff(self):
+        customer = get_user_model().objects.create_user(username="order-customer")
+        for user in (None, customer):
+            self.client.logout()
+            if user:
+                self.client.force_login(user)
+            for url in (
+                reverse("shop:manage_orders"),
+                reverse("shop:order_detail", args=[self.order.pk]),
+            ):
+                with self.subTest(user=user, url=url):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 302)
+                    self.assertNotContains(response, self.order.email, status_code=302)
+            response = self.client.post(
+                reverse("shop:order_detail", args=[self.order.pk]), {"status": "shipped"}
+            )
+            self.assertEqual(response.status_code, 302)
+            self.order.refresh_from_db()
+            self.assertEqual(self.order.status, "paid")
+
+    def test_invalid_status_does_not_change_order(self):
+        response = self.client.post(
+            reverse("shop:order_detail", args=[self.order.pk]), {"status": "invalid"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "paid")
