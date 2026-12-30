@@ -1,5 +1,15 @@
 # TESTING
 
+### 2026-12-30: Task 18 checkout lifecycle regression
+
+The [lifecycle regression](shop/test_checkout_lifecycle.py) exercises guest and authenticated purchases at all three postage tiers, comparing basket totals, mocked Stripe payloads, persisted orders and multipart emails. It uses Stripe's signature verifier with locally signed fictional notifications and a mocked provider retrieval, checks duplicate notifications, stock and cart effects, tests cancellation followed by reconciliation, and verifies repeated expiry and failure for higher delivery tiers. The upgrade test migrates a disposable SQLite database from `shop.0029` to `shop.0030`, then runs seeding and checks historical order data, an edited description, price, stock, shipping classification, variant and image.
+
+The focused SQLite checkout and seeding run passed **94 tests, one skipped** before the final additional expiry/failure case; the final lifecycle module passed **5/5**. An isolated PostgreSQL 16 cluster passed **8/8** checkout/seed concurrency and lifecycle tests before that final additional case. The PostgreSQL migration subprocess still uses SQLite. Django's migration consistency check reported no model changes.
+
+The final full SQLite suite ran **410 tests: 401 passed and nine skipped**, using `.venv/bin/python manage.py test --settings=config.test_settings --noinput`.
+
+All provider checkout creation and retrieval were mocked. No Stripe test key or webhook secret was configured, so actual Stripe sandbox payment, checkout UI, address enforcement and webhook delivery were **not tested**. Isolated fictional data and locally generated signing fixtures were used; no live payment, production record or deployment was touched. No application defect was found, so no defect-specific red/green commits were needed.
+
 ### 2026-12-30: Task 18A UK delivery and returns
 
 **Red/green.** Postage-tier tests were committed in `2a7723c`, basket/checkout tests in `8458667`, and policy/navigation tests in `e3506e5` before their corresponding implementations. Isolated tests cover all three tiers, the cap, small and mixed goods, two-unit diptychs, quantity updates and removals, guest and signed-in baskets, Stripe's GB-only address configuration and amount reconciliation, legacy snapshots, email content and customer return links. External payment calls were mocked. Migration consistency: `makemigrations --check --dry-run --settings=config.test_settings` reported no changes.
