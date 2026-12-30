@@ -99,7 +99,7 @@ def delivery_returns(request):
     return render(request, "pages/delivery_returns.html", {
         "seo": build_seo(
             request, title="Delivery & Returns | Kim Piffy",
-            description="UK delivery charges and returns information.",
+            description="UK delivery and returns information.",
         ),
     })
 

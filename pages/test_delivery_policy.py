@@ -10,11 +10,31 @@ class DeliveryPolicyTests(TestCase):
         response = self.client.get(reverse("pages:delivery_returns"))
         for text in (
             "Royal Mail Tracked 48", "2–5 working days", "14 days",
-            "£3.50", "£4.50", "£5.50", "HR8 1QN",
+            "HR8 1QN",
         ):
             with self.subTest(text=text):
                 self.assertContains(response, text)
         self.assertContains(response, reverse("pages:contact"))
+
+    def test_cancellation_form_copy_and_contact_links(self):
+        response = self.client.get(reverse("pages:delivery_returns"))
+        for price in ("£3.50", "£4.50", "£5.50"):
+            self.assertNotContains(response, price)
+        self.assertContains(response, "<h2>Cancellation form</h2>", html=True)
+        self.assertNotContains(response, "Optional cancellation form")
+        self.assertContains(
+            response,
+            '<p>You can copy and send the following details by '
+            '<a href="mailto:piffyinfo@gmail.com">email</a> or use the '
+            f'<a href="{reverse("pages:contact")}">contact form</a>:</p>',
+            html=True,
+        )
+        for field in (
+            "I wish to cancel my order for", "Ordered on / received on", "Customer name",
+            "Customer address", "Signature (only if sent on paper)", "Date",
+        ):
+            with self.subTest(field=field):
+                self.assertContains(response, f"{field}: ____________________")
 
     def test_policy_is_linked_from_shop_cart_footer_and_account(self):
         user = get_user_model().objects.create_user(username="policy-customer")
