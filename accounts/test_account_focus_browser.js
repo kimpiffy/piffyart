@@ -71,6 +71,17 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
           failures.push(`${width}/${label}: expected form fields`);
           return;
         }
+        if (label === "verify" || label === "reset-confirm") {
+          const help = page.locator(".login-shell .password-help");
+          if (!await help.count()) {
+            failures.push(`${width}/${label}: password guidance missing`);
+          } else {
+            for (const item of await help.all()) {
+              const color = await item.evaluate(element => getComputedStyle(element).color);
+              if (color !== "rgb(255, 75, 179)") failures.push(`${width}/${label}: password guidance is ${color}`);
+            }
+          }
+        }
         for (const field of await fields.all()) {
           const initial = await readStyle(field);
           if (JSON.stringify(initial) !== JSON.stringify(empty)) {
@@ -109,6 +120,15 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
       const outline = await field.evaluate(element => getComputedStyle(element).outlineStyle);
       if (outline === "none") failures.push(`${width}: forced-colors focus indicator missing`);
     });
+    if (paths.legacy && (!process.env.TASK_FOCUS_CASE || process.env.TASK_FOCUS_CASE === "legacy-confirm")) {
+      await withPage(width, async page => {
+        await page.goto(`${base}${paths.legacy}`);
+        const button = page.getByRole("button", { name: "Send confirmation to verify email" });
+        if (await button.count() !== 1 || (await button.innerText()).trim().toLowerCase() !== "send") {
+          failures.push(`${width}: verification confirmation button is missing or incorrectly labeled`);
+        }
+      });
+    }
   }
   console.log(JSON.stringify({ failures }, null, 2));
   if (failures.length) process.exitCode = 1;

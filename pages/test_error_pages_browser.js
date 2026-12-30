@@ -10,7 +10,8 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [1440, 900], [844, 390]]) {
+    for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [1440, 900], [844, 390]]
+      .filter(([width]) => !process.env.TASK13_WIDTH || width === Number(process.env.TASK13_WIDTH))) {
       for (const [name, url, status] of [
         ["404", "/__missing_page__/", 404],
         ["403", "/__test_permission__/", 403],
@@ -40,6 +41,8 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
         assert.equal(await link.getAttribute("href"), "/");
         assert.equal(await link.innerText(), "home");
         assert.equal(await page.locator("h1").innerText(), String(status));
+        assert.equal(await page.locator(".error-page > p").first().evaluate(el => getComputedStyle(el).color),
+          "rgb(224, 255, 154)", `${name}: explanatory text color`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${name}: overflow`);
         const bounds = await link.boundingBox();
         assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width, `${name}: link fits`);
@@ -69,9 +72,11 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
     const fallback = await offline.goto(`${base}/__test_server_error__/`);
     assert.equal(fallback.status(), 500);
     assert(await offline.getByRole("link", { name: "home" }).isVisible());
+    assert.equal(await offline.locator(".error-page > p").first().evaluate(el => getComputedStyle(el).color),
+      "rgb(224, 255, 154)");
     assert.equal(await offline.locator(".error-home").evaluate(el => getComputedStyle(el).textDecorationLine), "none");
     await offline.close();
-    console.log("Error pages passed status, layout and keyboard checks at five viewports.");
+    console.log("Error pages passed status, layout and keyboard checks.");
   } finally {
     await browser.close();
   }

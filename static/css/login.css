@@ -160,10 +160,6 @@ body.staff-dashboard-page .site-content {
 }
 
 .login-shell .password-help {
-  color: var(--uranium);
-}
-
-.password-reset-shell .password-help {
   color: var(--pink);
 }
 

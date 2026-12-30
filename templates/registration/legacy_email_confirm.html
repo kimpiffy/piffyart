@@ -7,7 +7,7 @@
     <p>Confirm this email to enable email login for your existing account. Your password will not change.</p>
     <form method="post" class="contact-form login-form">
       {% csrf_token %}
-      <div class="actions"><button type="submit" class="contact-btn">Verify email</button></div>
+      <div class="actions"><button type="submit" class="contact-btn" aria-label="Send confirmation to verify email">Send</button></div>
     </form>
   {% else %}
     <h1 class="contact-title">Link unavailable</h1>
