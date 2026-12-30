@@ -156,7 +156,10 @@ async function withinViewport(locator, width) {
         assert.equal(await modal.locator(".confirmation-close").evaluate(el => getComputedStyle(el).color), "rgb(0, 0, 0)");
         const continueLink = modal.locator(".confirmation-continue");
         assert.equal(await continueLink.evaluate(el => getComputedStyle(el).fontSize), bioContactSize);
-        if (name === "pending") assert.equal(await modal.locator("h1").evaluate(el => getComputedStyle(el).fontSize), bioContactSize);
+        if (name === "pending") {
+          const titleSize = parseFloat(await modal.locator("h1").evaluate(el => getComputedStyle(el).fontSize));
+          assert(Math.abs(titleSize - parseFloat(bioContactSize) * 1.2) < 0.02);
+        }
         assert.equal(await continueLink.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
         assert.equal(await continueLink.evaluate(el => getComputedStyle(el).borderTopStyle), "none");
         assert.equal(await continueLink.evaluate(el => getComputedStyle(el).textTransform), "lowercase");

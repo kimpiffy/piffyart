@@ -46,7 +46,7 @@
 
 .checkout-confirmation h1.confirmation-pending-title {
   margin-top: 1.5rem;
-  font-size: var(--modal-button-size);
+  font-size: calc(var(--modal-button-size) * 1.2);
 }
 
 .checkout-confirmation h2 {
