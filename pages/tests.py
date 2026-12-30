@@ -155,7 +155,49 @@ class HomepageNavigationTests(TestCase):
             (reverse("pages:about"), "ABOUT"),
             (reverse("shop:shop_index"), "SHOP"),
             (reverse("pages:contact"), "CONTACT"),
+            (reverse("login"), "LOGIN"),
         ])
+
+    def test_public_navigation_for_anonymous_customer_and_staff(self):
+        users = get_user_model()
+        customer = users.objects.create_user(username="navigation-customer")
+        staff = users.objects.create_user(username="navigation-staff", is_staff=True)
+        public_urls = (
+            reverse("pages:home"),
+            reverse("pages:about"),
+            reverse("pages:contact"),
+            reverse("portfolio:art"),
+            reverse("portfolio:digital"),
+            reverse("portfolio:people"),
+            reverse("portfolio:art_project_detail", args=["polycephaly"]),
+            reverse("community_project_detail", args=["wishing-tree"]),
+        )
+        for user, destination, label in (
+            (None, "login", "LOGIN"),
+            (customer, "dashboard", "ACCOUNT"),
+            (staff, "customer_order_history", "ACCOUNT"),
+        ):
+            if user:
+                self.client.force_login(user)
+            else:
+                self.client.logout()
+            for url in (
+                *public_urls, reverse("shop:shop_index"), reverse("shop:cart"),
+                reverse("shop:cancel"), reverse("shop:success"),
+            ):
+                with self.subTest(user=label, url=url):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    html = response.content.decode()
+                    footer = html.split('<nav class="footer-nav"', 1)[1].split("</nav>", 1)[0]
+                    self.assertIn(f'href="{reverse(destination)}">{label}</a>', footer)
+                    self.assertNotIn(reverse("staff_login"), html)
+                    if url in public_urls:
+                        self.assertNotIn('class="cart-nav-shell"', html)
+                    else:
+                        cart = html.split('<div class="cart-nav-shell"', 1)[1].split("</div>", 1)[0]
+                        self.assertIn(f'href="{reverse(destination)}">{"Account" if user else "Log in"}</a>', cart)
+                        self.assertIn('class="cart-icon-fixed"', cart)
 
     def test_guest_login_is_next_to_cart_on_shop_pages_only(self):
         category = Category.objects.create(name="Navigation test")

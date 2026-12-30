@@ -47,14 +47,13 @@
   </div>
 </nav>
 
-{% if request.path|slice:":6" == "/shop/" or request.path == "/about/" or request.path == "/contact/" or request.path|slice:":6" == "/work/" or request.path|slice:":11" == "/community/" %}
+{% if request.path|slice:":6" == "/shop/" %}
   <div class="cart-nav-shell" aria-live="polite">
     {% if user.is_authenticated %}
       <a class="cart-login picnic-interactive" href="{% if user.is_staff %}{% url 'customer_order_history' %}{% else %}{% url 'dashboard' %}{% endif %}">Account</a>
     {% else %}
       <a class="cart-login picnic-interactive" href="{% url 'login' %}">Log in</a>
     {% endif %}
-    {% if request.path|slice:":6" == "/shop/" %}
     <a href="{% url 'shop:cart' %}"
        class="cart-icon-fixed"
        aria-label="Cart{% if cart_count and cart_count > 0 %}, {{ cart_count }} item{{ cart_count|pluralize }}{% endif %}">
@@ -63,9 +62,6 @@
         <span aria-hidden="true" class="cart-count-badge">{{ cart_count }}</span>
       {% endif %}
     </a>
-    {% else %}
-    <span class="cart-icon-fixed" aria-hidden="true" style="visibility:hidden"><span class="cart-icon"></span></span>
-    {% endif %}
   </div>
 {% endif %}
 

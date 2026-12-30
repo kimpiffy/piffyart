@@ -1,5 +1,9 @@
 # Piffy Studio Development and Bug Log
 
+## Customer navigation (30 December 2026)
+
+The public footer now links to customer login or the signed-in customer's account, in the former staff-link position. The top-right login/account control remains beside the shop cart but is removed from About, Contact and portfolio pages and public project details. Staff authentication remains separate and unadvertised in the public footer; staff using the customer account link reach their own order history. See [TESTING.md](TESTING.md#2026-12-30-customer-navigation) for verification.
+
 ## Task 16: staff deletion confirmations (30 December 2026)
 
 Product, bulk product, category, variant, image, message and subscriber deletion now use the existing bulk-message dialog's branded confirmation style. The dialog identifies the selection, explains consequences and supports keyboard focus, cancellation and a server-rendered confirmation when JavaScript is unavailable. Successful and protected deletions provide feedback.
