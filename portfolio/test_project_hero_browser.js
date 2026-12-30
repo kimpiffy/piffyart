@@ -81,6 +81,7 @@ async function checkHero(page, label, width, slug) {
       galleryWidth: gallery.getBoundingClientRect().width, galleryItemWidth: galleryItem.width,
       galleryItemLeft: galleryItem.left, galleryTop: gallerySection.top,
       galleryGap: parseFloat(getComputedStyle(gallery).columnGap),
+      extraTextGap: parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.5,
       introGap: parseFloat(getComputedStyle(intro).rowGap),
       titleMargin: parseFloat(getComputedStyle(titleElement).marginBottom),
       titleScrollWidth: titleElement.scrollWidth, titleClientWidth: titleElement.clientWidth,
@@ -197,8 +198,11 @@ async function checkHero(page, label, width, slug) {
   assert(Math.abs(visibleRight - visibleLeft - info.frame.width) < 1,
     `${label}: visible hero does not fill the column`);
   if (width >= 768 && !landscape) {
-    assert(Math.abs(visibleLeft - info.description.right - info.galleryGap) < 1,
-      `${label}: hero gap does not match the gallery gap`);
+    assert(Math.abs(visibleLeft - info.description.right - info.galleryGap - info.extraTextGap) < 1,
+      `${label}: description does not have the additional hero spacing`);
+    assert(Math.abs(info.metadata.width - info.description.width - info.extraTextGap) < 1 &&
+      Math.abs(info.metadata.left - info.description.left) < 1,
+    `${label}: description is not slightly narrower than the text column`);
   }
   if (slug === "piffy") {
     assert(Math.abs(info.images[0].box.left + info.images[0].box.width / 2 -

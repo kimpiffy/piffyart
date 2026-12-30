@@ -8,6 +8,8 @@ The [hero browser regression](portfolio/test_project_hero_browser.js) checks all
 
 The full-width follow-up checks both normal and UV artwork against the available hero width, preserves intrinsic proportions and prevents overlap with the gallery. On mobile, heroes and text align with gallery items; on larger screens, portrait and square heroes fill their columns even when taller than the text. Chromium also passed at 320, 575, 576 and 767 pixels wide. All 15 projects passed the four capture sizes, WebKit passed the iPad Pro size, and the Task 03 browser regression passed again. Updated screenshots are retained separately outside Git.
 
+A subsequent spacing adjustment narrows only the two-column description by 0.5rem, leaving the hero, metadata, stacked landscape and mobile widths unchanged. The hero regression checks this spacing across all projects; the four capture sizes and additional mobile breakpoints passed in Chromium, as did iPad Pro in WebKit. Fresh screenshots are retained outside Git.
+
 The focused Django run (`manage.py test portfolio pages --settings=config.test_settings --noinput`) ran **51 tests: 49 passed and two PostgreSQL-specific tests skipped**. One concurrent screenshot run crashed; separate per-viewport runs passed. The rounded image corners mask the extreme corners of the source artwork, except for Piffy. Landscape detection uses JavaScript after the image loads; physical devices and Safari itself were not tested.
 
 ### 2026-12-30: Task 18 checkout lifecycle regression

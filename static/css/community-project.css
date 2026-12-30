@@ -229,6 +229,10 @@ body.project-portals .blob-frame {
 }
 
 @media (min-width: 768px) {
+  .project-intro-grid:not(.project-intro-grid--landscape) .project-description {
+    margin-right: 0.5rem;
+  }
+
   .project-intro-grid--landscape {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(4, auto);
