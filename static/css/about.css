@@ -546,6 +546,7 @@ body.about-page .overlay-panel #overlayContent .bio-modal-copy{
   width: 100%;
   max-width: 100%;
   margin: 0.35rem auto 0.7rem;
+  margin-top: 0.2rem !important;
   padding: 0;
   box-sizing: border-box;
   color: #031624;
@@ -561,7 +562,7 @@ body.about-page .overlay-panel #overlayContent .bio-zodiac {
   flex-wrap: nowrap;
   justify-content: center;
   gap: 0.45rem;
-  margin: 0.5rem 0 0.25rem;
+  margin: 0.65rem 0 0.25rem;
   padding: 0;
   color: #031624;
   cursor: pointer;
@@ -617,10 +618,11 @@ body.about-page .zodiac-close {
   font-family: picnic, sans-serif;
   font-size: 2rem;
   line-height: 1;
+  text-transform: lowercase;
   cursor: pointer;
 }
 
-body.about-page .zodiac-close:is(:hover, :focus) {
+body.about-page .zodiac-close:is(:hover, :focus-visible, :active) {
   text-transform: uppercase;
 }
 

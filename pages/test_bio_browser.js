@@ -41,10 +41,16 @@ if (!fontAwesome) throw new Error("Set BIO_FA_DIR to the Font Awesome 7.2.0 pack
         const title = element.querySelector(".bio-modal-title").getBoundingClientRect();
         const glyphs = element.querySelector(".bio-zodiac").getBoundingClientRect();
         const copy = element.querySelector(".bio-modal-copy").getBoundingClientRect();
-        return { titleGap: glyphs.top - title.bottom, copyGap: copy.top - glyphs.bottom };
+        return {
+          titleGap: glyphs.top - title.bottom,
+          copyGap: copy.top - glyphs.bottom,
+          rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+        };
       });
-      assert(spacing.titleGap >= 7 && spacing.titleGap <= 12);
-      assert(spacing.copyGap > spacing.titleGap && spacing.copyGap >= 12);
+      assert(Math.abs(spacing.titleGap - 0.65 * spacing.rootSize) < 0.5,
+        `title-to-glyph gap: ${spacing.titleGap}`);
+      assert(Math.abs(spacing.copyGap - 0.45 * spacing.rootSize) < 0.5,
+        `glyph-to-copy gap: ${spacing.copyGap}`);
       assert(await page.locator("#overlayContent").evaluate(element => {
         const copy = element.querySelector(".bio-modal-copy").getBoundingClientRect();
         const link = element.querySelector(".project-cta").getBoundingClientRect();
@@ -127,6 +133,30 @@ if (!fontAwesome) throw new Error("Set BIO_FA_DIR to the Font Awesome 7.2.0 pack
       assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
       const close = panel.getByRole("button", { name: "Close zodiac details" });
       assert(await close.evaluate(element => element === document.activeElement));
+      const closeStyle = await close.evaluate(element => {
+        const style = getComputedStyle(element);
+        return {
+          transform: style.textTransform, color: style.color, shadow: style.textShadow,
+          stroke: style.webkitTextStrokeWidth, background: style.backgroundColor, scale: style.transform,
+        };
+      });
+      assert.equal(closeStyle.transform, "lowercase");
+      assert.equal(closeStyle.color, "rgb(224, 255, 154)");
+      assert.equal(closeStyle.shadow, "none");
+      assert.equal(closeStyle.stroke, "0px");
+      assert.equal(closeStyle.background, "rgba(0, 0, 0, 0)");
+      assert.equal(closeStyle.scale, "none");
+      if (width !== 320) {
+        await close.hover();
+        const hovered = await close.evaluate(element => {
+          const style = getComputedStyle(element);
+          return {
+            transform: style.textTransform, color: style.color, shadow: style.textShadow,
+            stroke: style.webkitTextStrokeWidth, background: style.backgroundColor, scale: style.transform,
+          };
+        });
+        assert.deepEqual(hovered, { ...closeStyle, transform: "uppercase" });
+      }
       if (process.env.BIO_SCREENSHOTS && (width === 390 || width === 1440)) {
         await page.screenshot({ path: path.join(process.env.BIO_SCREENSHOTS, `zodiac-details-${width}.png`) });
       }

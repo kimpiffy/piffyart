@@ -9,7 +9,7 @@
 
 {% block content %}
   <dialog class="checkout-confirmation" open aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
-    <a class="confirmation-close" href="{% url 'shop:shop_index' %}" aria-label="Close confirmation and continue shopping">&times;</a>
+    <a class="confirmation-close" href="{% url 'shop:shop_index' %}" aria-label="Close confirmation and continue shopping">x</a>
     {% if order %}
       <p class="confirmation-label">Order confirmed</p>
       <h1 id="confirmation-title" tabindex="-1">Thank you!</h1>

@@ -310,7 +310,8 @@ body.art-page .overlay-close {
 }
 
 body.art-page .overlay-close:hover,
-body.art-page .overlay-close:focus-visible {
+body.art-page .overlay-close:focus-visible,
+body.art-page .overlay-close:active {
   color: #031624;
   text-transform: uppercase;
   outline: none;

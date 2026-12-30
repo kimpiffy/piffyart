@@ -80,6 +80,11 @@
   font-size: 2rem;
   line-height: 1;
   text-decoration: none;
+  text-transform: lowercase;
+}
+
+.confirmation-close:is(:hover, :focus-visible, :active) {
+  text-transform: uppercase;
 }
 
 .confirmation-continue {
