@@ -1,5 +1,9 @@
 # Piffy Studio Development and Bug Log
 
+## Task 18A: UK delivery and returns (30 December 2026)
+
+The basket and Stripe checkout now include server-calculated, capped UK postage, stored separately on new order snapshots and orders. Historic delivery amounts remain unrecorded. Staff can classify products and set the number of larger items per product; existing products default to small and must be reviewed before rollout. A Delivery & Returns policy, customer-facing links and cancellation information in new order emails were added. See [TESTING.md](TESTING.md#2026-12-30-task-18a-uk-delivery-and-returns) for test results, policy sources and limitations.
+
 ## Customer navigation (30 December 2026)
 
 The public footer now links to customer login or the signed-in customer's account, in the former staff-link position. The top-right login/account control remains beside the shop cart but is removed from About, Contact and portfolio pages and public project details. Staff authentication remains separate and unadvertised in the public footer; staff using the customer account link reach their own order history. See [TESTING.md](TESTING.md#2026-12-30-customer-navigation) for verification.

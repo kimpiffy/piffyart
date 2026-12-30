@@ -130,6 +130,7 @@ Named routes are maintained in `pages/urls.py` and `portfolio/urls.py`. Communit
 
 - Product listing and product detail pages, category and variant data, product images/galleries and anonymous product likes.
 - Cart operations include add, update and remove; the server also supports session-based cart data.
+- UK-only Royal Mail Tracked 48 delivery is calculated on the server from product shipping classifications: £3.50, £4.50 or a £5.50 maximum. The basket, Stripe Checkout, order records and confirmation emails include delivery. See [Delivery & Returns](/delivery-returns/) for the policy.
 - Stripe Checkout session creation, webhook handling, cancellation and thank-you routes are present. Payment completion requires correct Stripe settings and webhook configuration.
 - Verified payment and order persistence trigger one-time clearance of purchased quantities, including later additions protection. Guest database sessions can be cleared without a confirmation visit; other session backends require a subsequent visit. See [TESTING.md](TESTING.md#task-010-checkout-and-order-integrity) for evidence and limitations.
 - Signed payment notifications are verified against Stripe before guest or authenticated orders are persisted and a multipart confirmation email is attempted. Email status is visible on the staff order page; see [TESTING.md](TESTING.md#task-009-order-confirmation-email-delivery-2026-12-20).
@@ -345,6 +346,8 @@ Open `http://127.0.0.1:8000/`.
 No live email service, Render settings or payment transaction was changed or tested as part of Tasks 009–010.
 
 ### Checkout operations and migration
+
+Task 18A also requires migration `shop.0030`. Before accepting orders, staff must review and set the shipping type and units for every existing larger product: existing products default to small, and a diptych of two A3 prints needs type A3 and two units. Classification is per product, not per variant; products with variants requiring different postage treatment need separate products or further development. New products also default to small. Historic orders and legacy checkout snapshots retain an unrecorded delivery amount rather than a fabricated charge. Review the policy with a qualified adviser and verify checkout and email in a safe staging/test environment before any approved release.
 
 Before any approved deployment, back up and test restoration of the database; drain and reconcile pre-existing checkout sessions. Migrations 0026–0029 add purchase snapshots, reservations, nullable customer links and guest-session tracking. Old missing title, variant and price information is not fabricated; incomplete legacy checkouts require manual review. Migration 0025 is also required if not yet applied.
 
