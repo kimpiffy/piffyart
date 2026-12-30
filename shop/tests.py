@@ -75,6 +75,41 @@ class StaffAccessTests(TestCase):
         response = self.client.get(reverse("shop:manage_products"))
         self.assertContains(response, 'class="btn btn-secondary btn-sm management-duplicate"')
 
+    def test_shop_management_pages_link_back_to_their_parent(self):
+        self.client.force_login(self.staff_user)
+        category = Category.objects.create(name="Navigation category")
+        product = Product.objects.create(
+            title="Navigation product", category=category, price="5.00"
+        )
+        variant = ProductVariant.objects.create(product=product, name="Small")
+        order = Order.objects.create(total_price="5.00")
+        for name, args, parent, parent_args in (
+            ("shop:manage_products", [], "dashboard", []),
+            ("shop:manage_categories", [], "dashboard", []),
+            ("shop:manage_orders", [], "dashboard", []),
+            ("shop:add_product", [], "shop:manage_products", []),
+            ("shop:edit_product", [product.pk], "shop:manage_products", []),
+            ("shop:add_category", [], "shop:manage_categories", []),
+            ("shop:edit_category", [category.pk], "shop:manage_categories", []),
+            ("shop:add_variant", [product.pk], "shop:edit_product", [product.pk]),
+            ("shop:edit_variant", [variant.pk], "shop:edit_product", [product.pk]),
+            ("shop:order_detail", [order.pk], "shop:manage_orders", []),
+        ):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name, args=args))
+                expected = f'<a href="{reverse(parent, args=parent_args)}" class="contact-btn management-back">Back</a>'
+                self.assertContains(response, expected, html=True)
+
+    def test_dashboard_navigation_links_to_staff_sections(self):
+        self.client.force_login(self.staff_user)
+        response = self.client.get(reverse("shop:manage_products"))
+        for name in (
+            "dashboard", "shop:manage_products", "shop:manage_categories",
+            "shop:manage_orders", "dashboard_messages", "dashboard_newsletter",
+        ):
+            with self.subTest(destination=name):
+                self.assertContains(response, f'href="{reverse(name)}"')
+
 
 class SeedShopCommandTests(TestCase):
     def test_seed_preserves_mixed_order_and_reservation_references(self):

@@ -164,6 +164,8 @@ Task 011 maps registration, validation, login and reset to assessment **3.1**; t
 
 Authenticated routes under `/accounts/` include a dashboard, contact-message and newsletter tools. The shop-management routes are under `/shop/manage/`. Management views use staff checks; login/logout use Django authentication views and a custom login form.
 
+Shop-management pages provide a bottom link back to their parent page, or to the dashboard from each main listing.
+
 ### Creative prompt endpoint
 
 `/interactions/prompt/` exposes a GET endpoint for the footer's creative prompt feature. The implementation uses an OpenAI integration when configured and includes a local fallback. Historical development commits report an API-generation issue; successful external API operation is not established by that history.
