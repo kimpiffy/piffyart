@@ -12,6 +12,15 @@ body.account-auth-page .site-content {
   padding-bottom: var(--footer-bar-h, 52px);
 }
 
+body.account-auth-page .login-shell,
+.customer-order-detail {
+  color: var(--uranium);
+}
+
+body.account-auth-page .login-shell a {
+  color: var(--pink);
+}
+
 .contact-form.login-form {
   display: flex;
   flex-direction: column;
@@ -114,6 +123,10 @@ body.staff-dashboard-page .site-content {
   color: var(--pink);
 }
 
+.account-shell .order-detail-heading {
+  text-transform: lowercase;
+}
+
 .customer-history {
   color: var(--uranium);
 }
@@ -147,7 +160,11 @@ body.staff-dashboard-page .site-content {
 }
 
 .login-shell .password-help {
-  color: #f4f1e6;
+  color: var(--uranium);
+}
+
+.password-reset-shell .password-help {
+  color: var(--pink);
 }
 
 .login-shell .password-help ul,

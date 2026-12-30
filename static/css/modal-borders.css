@@ -1,0 +1,5 @@
+.overlay-panel,
+.contact-modal,
+.message-delete-dialog {
+  border: 2px solid var(--uranium, #e0ff9a);
+}

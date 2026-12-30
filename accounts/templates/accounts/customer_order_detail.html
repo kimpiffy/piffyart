@@ -4,7 +4,7 @@
 {% block extra_scripts %}{% endblock %}
 {% block title %}Order #{{ order.pk }} | Kim Piffy{% endblock %}
 {% block content %}
-<section class="account-shell account-shell--wide login-shell">
+<section class="account-shell account-shell--wide login-shell customer-order-detail">
   <h1 class="contact-title">Order #{{ order.pk }}</h1>
   <p>{{ order.created_at|date:"j M Y" }} · {{ order.get_status_display }} · £{{ order.total_price }}</p>
   <p>Delivery: {% if order.delivery_charge is not None %}£{{ order.delivery_charge }}{% else %}Not recorded{% endif %}</p>

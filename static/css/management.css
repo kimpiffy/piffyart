@@ -236,7 +236,6 @@
   max-height: calc(100dvh - 2rem);
   overflow: auto;
   padding: 2rem;
-  border: 2px solid #e0ff9a;
   border-radius: 20px;
   background: #ff4bb3;
   color: #031624;
@@ -248,6 +247,7 @@
 
 .message-delete-dialog h2 {
   color: #031624;
+  text-align: center;
 }
 
 .management-confirmation,
@@ -259,6 +259,7 @@
 .message-delete-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.75rem;
 }
 
