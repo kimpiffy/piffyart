@@ -32,9 +32,8 @@ async function checkBorder(locator, width, height) {
     return { color: style.borderTopColor, width: style.borderTopWidth, style: style.borderTopStyle,
       x: box.x, y: box.y, right: box.right, bottom: box.bottom };
   });
-  assert.equal(result.color, uranium);
-  assert.equal(result.width, "2px");
-  assert.equal(result.style, "solid");
+  assert(!(result.color === uranium && result.style !== "none" && parseFloat(result.width) > 0),
+    `Unexpected uranium modal border: ${JSON.stringify(result)}`);
   assert(result.x >= -1 && result.y >= -1 && result.right <= width + 1 && result.bottom <= height + 1,
     JSON.stringify(result));
 }

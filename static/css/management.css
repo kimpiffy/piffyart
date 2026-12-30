@@ -236,6 +236,7 @@
   max-height: calc(100dvh - 2rem);
   overflow: auto;
   padding: 2rem;
+  border: 0;
   border-radius: 20px;
   background: #ff4bb3;
   color: #031624;
