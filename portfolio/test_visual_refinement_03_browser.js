@@ -103,14 +103,10 @@ async function buttonStyle(locator) {
           const heroStyle = await hero.evaluate(element => {
             const s = getComputedStyle(element);
             const img = element.querySelector("img");
-            const r = element.getBoundingClientRect();
-            return { radius: s.borderTopLeftRadius, width: r.width, height: r.height,
-              naturalRatio: img.naturalWidth / img.naturalHeight };
+            return { radius: s.borderTopLeftRadius, fit: getComputedStyle(img).objectFit };
           });
-          assert.equal(heroStyle.radius, "34px", `${url} hero radius`);
-          if (width < 768) {
-            assert(Math.abs(heroStyle.width / heroStyle.height - heroStyle.naturalRatio) < 0.02, `${url} hero ratio`);
-          }
+          assert.equal(heroStyle.radius, slug === "piffy" ? "0px" : "34px", `${url} hero radius`);
+          assert.equal(heroStyle.fit, "contain", `${url} complete hero image`);
           if (slug === "simulacra") {
             for (const item of await page.locator(".gallery-item").all()) {
               assert.equal(await item.evaluate(el => getComputedStyle(el).borderTopLeftRadius), "34px");

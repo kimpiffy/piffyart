@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block body_class %}community-project-page{% if project.slug == 'portals' %} project-portals{% endif %}{% endblock %}
+{% block body_class %}community-project-page{% if project.slug == 'portals' %} project-portals{% elif project.slug == 'piffy' %} project-piffy{% endif %}{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/community-project.css' %}">
@@ -97,6 +97,9 @@
       function applyHeroRatio() {
         if (heroImage.naturalWidth && heroImage.naturalHeight) {
           hero.style.setProperty('--hero-ratio', heroImage.naturalWidth + ' / ' + heroImage.naturalHeight);
+          hero.closest('.project-intro-grid').classList.toggle(
+            'project-intro-grid--landscape', heroImage.naturalWidth > heroImage.naturalHeight
+          );
         }
       }
       if (heroImage.complete) applyHeroRatio();

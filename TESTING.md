@@ -2,6 +2,12 @@
 
 Historical testing screenshots were removed from the repository after an owner-confirmed backup. The written results and automated tests below are retained.
 
+### 2026-12-30: Visual Refinement 07 project heroes
+
+The [hero browser regression](portfolio/test_project_hero_browser.js) checks all 12 Art and three Community projects at 390×844, 768×1024, 1024×1366 and 1440×900 in Chromium, and at 1024×1366 in WebKit. It checks intrinsic proportions, landscape widths against the gallery, portrait/square columns, rounded corners, the unrounded Piffy exception, image interactions and Piffy's keyboard focus. Lower-gallery dimensions and styles match a pre-change baseline at all four Chromium sizes. The Task 03 browser regression and Community carousel regression also passed. Sixty viewport and 60 full-page screenshots are retained outside Git for review; the fixed footer is hidden only in the full-page captures so it does not obscure the artwork.
+
+The focused Django run (`manage.py test portfolio pages --settings=config.test_settings --noinput`) ran **51 tests: 49 passed and two PostgreSQL-specific tests skipped**. One concurrent screenshot run crashed; separate per-viewport runs passed. The rounded image corners mask the extreme corners of the source artwork, except for Piffy. Landscape detection uses JavaScript after the image loads; physical devices and Safari itself were not tested.
+
 ### 2026-12-30: Task 18 checkout lifecycle regression
 
 The [lifecycle regression](shop/test_checkout_lifecycle.py) exercises guest and authenticated purchases at all three postage tiers, comparing basket totals, mocked Stripe payloads, persisted orders and multipart emails. It uses Stripe's signature verifier with locally signed fictional notifications and a mocked provider retrieval, checks duplicate notifications, stock and cart effects, tests cancellation followed by reconciliation, and verifies repeated expiry and failure for higher delivery tiers. The upgrade test migrates a disposable SQLite database from `shop.0029` to `shop.0030`, then runs seeding and checks historical order data, an edited description, price, stock, shipping classification, variant and image.

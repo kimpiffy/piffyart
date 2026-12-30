@@ -99,12 +99,12 @@ body.community-project-page .site-content {
 
 .project-intro-grid {
   display: grid;
-  grid-template-columns: 1.03fr 0.97fr;
+  grid-template-columns: minmax(270px, 1.03fr) minmax(0, 0.97fr);
   grid-template-areas:
     "title hero"
     "metadata hero"
     "description hero";
-  column-gap: clamp(1.2rem, 4vw, 3rem);
+  column-gap: clamp(0.7rem, 2vw, 1.2rem);
   row-gap: 1.1rem;
   align-items: start;
 }
@@ -158,17 +158,92 @@ body.community-project-page .site-content {
 }
 
 .blob-frame--hero {
-  min-height: min(62vh, 620px);
-  margin-left: -15px;
-  margin-top: -15px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  align-self: stretch;
+  justify-self: center;
+  margin: 0;
+  border: 0;
   border-radius: 34px;
+  background: transparent;
+  box-shadow: none;
   overflow: hidden;
+}
+
+.hero-media.blob-frame--hero {
+  overflow: visible;
+}
+
+.blob-frame--hero img {
+  position: absolute;
+  inset: auto;
+  top: 0;
+  left: 50%;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 34px;
+  object-fit: contain;
+  transform: translateX(-50%);
+}
+
+body.project-piffy .blob-frame--hero,
+body.project-piffy .blob-frame--hero img {
+  border-radius: 0;
+}
+
+body.project-piffy .blob-frame--hero:hover {
+  box-shadow: none;
+}
+
+body.project-piffy .blob-frame--hero:focus-visible {
+  outline: 2px solid var(--community-uranium);
+  outline-offset: 3px;
+  box-shadow: none;
 }
 
 body.project-portals .blob-frame {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
+}
+
+@media (min-width: 768px) {
+  body.project-piffy .blob-frame--hero {
+    overflow: hidden;
+  }
+
+  /* The two Piffy images have different transparent margins. */
+  body.project-piffy .blob-frame--hero .gallery-swap-img--normal {
+    max-width: 113%;
+  }
+
+  body.project-piffy .blob-frame--hero .gallery-swap-img--uv {
+    max-width: 111.4%;
+  }
+
+  .project-intro-grid--landscape {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "hero"
+      "metadata"
+      "description";
+  }
+
+  .project-intro-grid--landscape .blob-frame--hero {
+    height: auto;
+    aspect-ratio: var(--hero-ratio, 16 / 10);
+    margin: 0 auto;
+  }
+
+  .project-intro-grid--landscape .project-metadata,
+  .project-intro-grid--landscape .project-description {
+    width: 100%;
+    justify-self: center;
+  }
 }
 
 .project-description,
@@ -477,22 +552,9 @@ body.modal-open {
     width: 100%;
     white-space: normal;
     overflow: visible;
-    font-size: clamp(5.4rem, 9vw, 9.9rem);
+    font-size: clamp(3rem, 5vw, 4.2rem);
     line-height: 0.82;
     margin-bottom: 1.5rem;
-  }
-
-  .project-intro-grid {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "title"
-      "hero"
-      "metadata"
-      "description";
-  }
-
-  .blob-frame--hero {
-    min-height: 46vh;
   }
 
   .gallery-grid {
@@ -556,9 +618,25 @@ body.modal-open {
   }
 
   .blob-frame--hero {
+    height: auto;
+    max-height: min(46vh, 480px);
     min-height: 0;
     aspect-ratio: var(--hero-ratio, 16 / 10);
     margin-top: 0;
+    margin-left: auto;
+    margin-right: auto;
+    box-shadow: none;
+  }
+
+  .project-intro-grid--landscape .blob-frame--hero {
+    width: min(86vw, 480px);
+    max-height: none;
+  }
+
+  .project-intro-grid--landscape .project-title,
+  .project-intro-grid--landscape .project-metadata,
+  .project-intro-grid--landscape .project-description {
+    width: min(86vw, 480px);
     margin-left: auto;
     margin-right: auto;
   }
@@ -655,6 +733,13 @@ body.modal-open {
 
   .project-back {
     font-size: clamp(1.7rem, 8vw, 2.6rem);
+  }
+
+  .project-intro-grid--landscape .blob-frame--hero,
+  .project-intro-grid--landscape .project-title,
+  .project-intro-grid--landscape .project-metadata,
+  .project-intro-grid--landscape .project-description {
+    width: min(88vw, 420px);
   }
 
   .gallery-item,
