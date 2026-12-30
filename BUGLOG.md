@@ -58,7 +58,7 @@ Cart and checkout continue to calculate prices from database records and validat
 
 The product viewer styles were not loaded on the detail page, leaving the old overlay in the page layout. The carousel also made one indicator per image, and its enlargement could use an outdated image. Product detail pages now load scoped viewer styles, show three cycling preloader-style indicators for multiple images, and open the current image in a viewport-fitted dialog. Playback pauses while open and resumes on dismissal; the dialog supports keyboard focus, Escape, backdrop and close-button dismissal. The Picnic close glyph is lowercase at rest and uppercase on interaction, without a stroke or underline. Single-image products have no indicators but can be enlarged.
 
-Verification and screenshot provenance are recorded in [TESTING.md](TESTING.md#2026-12-29-task-10-product-carousel-and-enlargement).
+Verification and limitations are recorded in [TESTING.md](TESTING.md#2026-12-29-task-10-product-carousel-and-enlargement).
 
 ## Bio glyph spacing and close-button case (30 December 2026)
 
@@ -98,7 +98,7 @@ The visible contact success modal remained `aria-hidden`, did not receive or con
 
 The approved modal colours, typography and rounded appearance are preserved. At the owner's request, the two success messages flow together on phones; the copy uses "I" and "my", the heading has more space above it, and the Close button changes to uppercase on focus without an outline or underline. Browser, accessibility-tree and regression results are in [TESTING.md](TESTING.md#2026-12-29-task-09-contact-success-dialog-accessibility). No deployment was performed.
 
-The existing Task 09 changes were reverified after the subsequent bio and account-field refinements. Focused and full Django tests passed, and fresh five-viewport screenshots confirmed the active dialog's focus, accessibility state and bounds. Chromium crashed during some larger-viewport keyboard reruns; the earlier five-viewport keyboard results remain recorded, but those reruns are outstanding.
+The existing Task 09 changes were reverified after the subsequent bio and account-field refinements. Focused and full Django tests passed, and fresh five-viewport checks confirmed the active dialog's focus, accessibility state and bounds. Chromium crashed during some larger-viewport keyboard reruns; the earlier five-viewport keyboard results remain recorded, but those reruns are outstanding.
 
 The owner also requested Aquarius, Taurus and Virgo icons on the bio modal, now positioned between the heading and description. They use Font Awesome 7.2 on the about page, since the existing 6.5 release does not provide those icons, and remain on one line.
 
@@ -126,7 +126,7 @@ Focused, full-suite and browser results are in [TESTING.md](TESTING.md#2026-12-2
 
 The Categories table required horizontal scrolling on mobile, hiding Edit and Delete. Long unbroken category content could also make the table far wider than its container on larger screens. The existing striped table now wraps long content and stacks labelled fields on narrow screens, without adding a uranium box or changing category CRUD. Category creation and editing retain their existing fields, while deletion remains POST-only; the existing Back links and footer spacing are unchanged.
 
-The focused regression and navigation tests pass, as do the full worktree and clean committed-snapshot suites. Browser measurements and before/after screenshots are recorded in [TESTING.md](TESTING.md#2026-12-29-task-05-category-management-responsiveness). No deployment was performed.
+The focused regression and navigation tests pass, as do the full worktree and clean committed-snapshot suites. Browser measurements are recorded in [TESTING.md](TESTING.md#2026-12-29-task-05-category-management-responsiveness). No deployment was performed.
 
 ## Task 04: product management and staff list pages (29 December 2026)
 
@@ -152,7 +152,7 @@ The Task 01 follow-up initially proposed using the shared staff navigation on th
 
 Staff order pages were too high and their table did not fit comfortably on mobile. The list now has rounded responsive cards, uranium backgrounds, navy table text, pink status badges, a shared Total/View row and centred contact-style back links. The detail page has a purple order heading, a rounded table and the requested control colours. The fixed footer retains clearance for the back link. Customer account history now has uranium copy and shopping link, a purple divider and order links, and a centred pink Velvelyne heading sized like the order link; the customer detail back link is centred.
 
-On short landscape screens the About orbit words were oversized. Their size is reduced while retaining the orbit; the portrait-mobile biography uses a comma instead of the forced line break. Mobile catalogue titles now use the product-detail glow. The isolated full Django suite ran **293 tests: 287 passed and six skipped**. Focused and browser checks, screenshots and limitations are recorded in [TESTING.md](TESTING.md#2026-12-29-staff-orders-and-responsive-follow-up). No deployment was performed.
+On short landscape screens the About orbit words were oversized. Their size is reduced while retaining the orbit; the portrait-mobile biography uses a comma instead of the forced line break. Mobile catalogue titles now use the product-detail glow. The isolated full Django suite ran **293 tests: 287 passed and six skipped**. Focused and browser checks and limitations are recorded in [TESTING.md](TESTING.md#2026-12-29-staff-orders-and-responsive-follow-up). No deployment was performed.
 
 The Community carousel's centre blob was too large on tablets and its side blobs too close. Tablet sizing and spacing were adjusted. Short landscape screens also use smaller blobs, a lower, smaller title and side blobs moved inward by 75% of their visible width. Desktop and mobile portrait sizing are unchanged; the existing rotate-phone message remains on narrow landscape phones.
 
