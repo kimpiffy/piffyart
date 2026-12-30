@@ -53,10 +53,6 @@
   animation: navWobbleTouch 420ms ease;
 }
 
-.staff-management .product-management-title--add {
-  color: #fff;
-}
-
 .staff-management .management-confirmation-title {
   text-align: center;
 }
@@ -288,6 +284,14 @@
 .message-delete-dialog h2 {
   color: #031624;
   text-align: center;
+}
+
+.message-delete-dialog > p {
+  text-align: center;
+}
+
+.management-confirmation {
+  margin-inline: auto;
 }
 
 .management-confirmation,

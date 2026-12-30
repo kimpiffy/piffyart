@@ -62,6 +62,8 @@ async function checkDialog(dialog, bioFontSize) {
   assert.equal(await confirm.evaluate(el => getComputedStyle(el).textTransform), "uppercase");
   assert.equal(await confirm.evaluate(el => getComputedStyle(el).animationName), "none");
   assert.equal(await dialog.evaluate(el => getComputedStyle(el).borderTopWidth), "0px");
+  for (const paragraph of await dialog.locator(":scope > p").all())
+    assert.equal(await paragraph.evaluate(el => getComputedStyle(el).textAlign), "center");
   assert(await cancel.evaluate(el => document.activeElement === el));
   await dialog.page().keyboard.press("Tab");
   assert(await confirm.evaluate(el => document.activeElement === el));
@@ -73,6 +75,17 @@ async function checkDialog(dialog, bioFontSize) {
   await dialog.page().keyboard.press("Shift+Tab");
   assert(await cancel.evaluate(el => document.activeElement === el));
   await checkHeading(heading);
+}
+
+async function checkFallback(page) {
+  const box = page.locator(".management-confirmation");
+  const alignment = await box.evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    return Math.abs((bounds.left + bounds.right) / 2 - innerWidth / 2);
+  });
+  assert(alignment < 1, "Confirmation box is not centred");
+  for (const paragraph of await box.locator(":scope > p").all())
+    assert.equal(await paragraph.evaluate(el => getComputedStyle(el).textAlign), "center");
 }
 
 (async () => {
@@ -131,7 +144,7 @@ async function checkDialog(dialog, bioFontSize) {
         assert(await heading.isVisible(), name);
         await checkHeading(heading);
         if (name === "add-product")
-          assert.equal(await heading.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+          assert.equal(await heading.evaluate(el => getComputedStyle(el).color), "rgb(255, 75, 179)");
         if (name === "order-detail") {
           assert.equal(await heading.evaluate(el => getComputedStyle(el).color), "rgb(123, 108, 246)");
           await page.mouse.move(0, 0);
@@ -205,6 +218,7 @@ async function checkDialog(dialog, bioFontSize) {
       assert(await trigger.evaluate(el => document.activeElement === el));
 
       await page.goto(`${base}/accounts/dashboard/messages/1/delete/`);
+      await checkFallback(page);
       assert.equal(await page.locator(".management-confirmation-title").evaluate(el => getComputedStyle(el).textAlign), "center");
       await checkHeading(page.locator(".management-confirmation h2"));
       assert.equal(await page.locator(".message-delete-actions").first().evaluate(el => getComputedStyle(el).alignItems), "center");
@@ -212,6 +226,7 @@ async function checkDialog(dialog, bioFontSize) {
       await capture(page, `delete-fallback-${label}`, true);
 
       await page.goto(`${base}/accounts/dashboard/newsletter/1/delete/`);
+      await checkFallback(page);
       assert.equal(await page.locator(".management-confirmation-title").evaluate(el => getComputedStyle(el).textAlign), "center");
       await checkHeading(page.locator(".management-confirmation h2"));
       await page.mouse.move(0, 0);
@@ -223,6 +238,7 @@ async function checkDialog(dialog, bioFontSize) {
       const fallback = await nojs.newPage();
       await fallback.goto(`${base}/shop/manage/products/`);
       await fallback.locator('[data-delete-description*="“Fictional artwork”"]').click();
+      await checkFallback(fallback);
       await checkHeading(fallback.locator(".management-confirmation h2"));
       assert.equal(await fallback.locator(".management-confirmation-title").evaluate(el => getComputedStyle(el).textAlign), "center");
       await fallback.mouse.move(0, 0);
