@@ -65,10 +65,21 @@
         {% block back_navigation %}{% endblock %}
     </div>
 
+    <dialog id="staff-delete-dialog" class="message-delete-dialog" aria-labelledby="staff-delete-title" aria-describedby="staff-delete-description staff-delete-warning">
+        <h2 id="staff-delete-title">Confirm deletion</h2>
+        <p id="staff-delete-description"></p>
+        <p id="staff-delete-warning"></p>
+        <div class="message-delete-actions">
+            <button type="button" class="btn management-view" id="staff-delete-cancel" autofocus>Cancel</button>
+            <button type="button" class="btn management-delete" id="staff-delete-confirm">Confirm delete</button>
+        </div>
+    </dialog>
+
     {% include "components/footer.html" %}
 
 </body>
 <!-- include Bootstrap JS (bundle includes Popper) so dropdowns work -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{% static 'js/footer-prompt.js' %}"></script>
+<script src="{% static 'js/staff-delete.js' %}" defer></script>
 </html>

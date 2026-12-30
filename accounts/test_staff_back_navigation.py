@@ -58,15 +58,14 @@ class StaffBackNavigationTests(TestCase):
                 self.assertEqual(html.count('management-back'), 1)
                 self.assertGreater(html.index('management-back'), html.rfind("</form>"))
 
-    def test_cancel_links_on_delete_confirmations_go_to_the_list(self):
-        for page, pk, parent in (
-            ("dashboard_message_delete", self.message.pk, "dashboard_messages"),
-            ("dashboard_newsletter_delete", self.subscriber.pk, "dashboard_newsletter"),
+    def test_cancel_links_on_delete_confirmations_go_to_the_parent(self):
+        for page, pk, parent, args in (
+            ("dashboard_message_delete", self.message.pk, "dashboard_message_detail", [self.message.pk]),
+            ("dashboard_newsletter_delete", self.subscriber.pk, "dashboard_newsletter", []),
         ):
             with self.subTest(page=page):
                 response = self.client.get(reverse(page, args=[pk]))
-                self.assertNotContains(response, ">Cancel</a>")
-                self.assertContains(response, f'href="{reverse(parent)}" class="contact-btn management-back"')
+                self.assertContains(response, f'href="{reverse(parent, args=args)}" class="btn management-view">Cancel</a>')
         self.assertTrue(ContactMessage.objects.filter(pk=self.message.pk).exists())
         self.assertTrue(NewsletterSubscriber.objects.filter(pk=self.subscriber.pk).exists())
 
@@ -83,4 +82,4 @@ class StaffBackNavigationTests(TestCase):
             with self.subTest(endpoint=endpoint):
                 url = reverse(endpoint, args=[pk])
                 self.assertEqual(self.client.get(url).status_code, 405)
-                self.assertRedirects(self.client.post(url), reverse(parent, args=parent_args))
+                self.assertRedirects(self.client.post(url, {"confirm_delete": "yes"}), reverse(parent, args=parent_args))

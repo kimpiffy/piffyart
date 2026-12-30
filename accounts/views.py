@@ -15,7 +15,7 @@ from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_http_methods
 import csv
 import logging
 import secrets
@@ -468,10 +468,12 @@ def dashboard_message_detail(request, pk):
 
 
 @staff_required
+@require_http_methods(["GET", "POST"])
 def dashboard_message_delete(request, pk):
     msg = get_object_or_404(ContactMessage, pk=pk)
-    if request.method == "POST":
+    if request.method == "POST" and request.POST.get("confirm_delete") == "yes":
         msg.delete()
+        messages.success(request, "Message deleted.")
         return redirect("dashboard_messages")
     return render(request, "accounts/dashboard_message_delete.html", {"msg": msg})
 
@@ -483,10 +485,12 @@ def dashboard_newsletter(request):
 
 
 @staff_required
+@require_http_methods(["GET", "POST"])
 def dashboard_newsletter_delete(request, pk):
     sub = get_object_or_404(NewsletterSubscriber, pk=pk)
-    if request.method == "POST":
+    if request.method == "POST" and request.POST.get("confirm_delete") == "yes":
         sub.delete()
+        messages.success(request, "Subscriber deleted.")
         return redirect("dashboard_newsletter")
     return render(request, "accounts/dashboard_newsletter_delete.html", {"sub": sub})
 

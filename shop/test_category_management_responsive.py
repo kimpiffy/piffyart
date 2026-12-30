@@ -51,7 +51,7 @@ class CategoryManagementTests(TestCase):
         delete = reverse("shop:delete_category", args=[category.pk])
         self.assertEqual(self.client.get(delete).status_code, 405)
         self.assertTrue(Category.objects.filter(pk=category.pk).exists())
-        self.assertRedirects(self.client.post(delete), listing)
+        self.assertRedirects(self.client.post(delete, {"confirm_delete": "yes"}), listing)
         self.assertFalse(Category.objects.filter(pk=category.pk).exists())
 
     def test_category_endpoints_reject_nonstaff(self):

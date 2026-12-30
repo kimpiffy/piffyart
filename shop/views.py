@@ -485,10 +485,16 @@ def edit_product(request, pk):
 @require_POST
 def delete_product(request, pk):
     product = get_object_or_404(Product, pk=pk)
+    if request.POST.get("confirm_delete") != "yes":
+        return render(request, "shop/manage/delete_confirmation.html", {
+            "description": f"Delete product “{product.title}”?",
+            "warning": "Its images, variants and cart entries will also be removed. Protected orders and reservations prevent deletion.",
+            "cancel_url": reverse("shop:manage_products"),
+        })
     try:
         product.delete()
     except ProtectedError:
-        messages.error(request, "Products referenced by orders cannot be deleted.")
+        messages.error(request, "Products referenced by orders cannot be deleted. Active reservations also prevent deletion.")
         return redirect("shop:manage_products")
     messages.success(request, "Product deleted.")
     return redirect("shop:manage_products")
@@ -497,13 +503,28 @@ def delete_product(request, pk):
 @staff_required
 @require_POST
 def bulk_delete(request):
-    ids = request.POST.getlist("selected_products[]")
-    try:
-        Product.objects.filter(id__in=ids).delete()
-    except ProtectedError:
-        messages.error(request, "Products referenced by orders cannot be deleted.")
-        return redirect("shop:manage_products")
-    messages.success(request, "Products deleted.")
+    raw_ids = request.POST.getlist("selected_products[]")
+    ids = [positive_integer(value, MAX_ID) for value in raw_ids]
+    if (not ids or any(value is None or raw != str(value) for raw, value in zip(raw_ids, ids))
+            or len(set(ids)) != len(ids)):
+        return HttpResponseBadRequest("Invalid product selection. No products were deleted.")
+    with transaction.atomic():
+        existing = list(Product.objects.select_for_update().filter(pk__in=ids).order_by("pk").values_list("pk", flat=True))
+        if len(existing) != len(ids):
+            return HttpResponseBadRequest("A selected product no longer exists. No products were deleted.")
+        if request.POST.get("confirm_delete") != "yes":
+            return render(request, "shop/manage/delete_confirmation.html", {
+                "description": f"Delete {len(ids)} selected product{'s' if len(ids) != 1 else ''}?",
+                "warning": "Their images, variants and cart entries will also be removed. Protected orders and reservations prevent deletion.",
+                "cancel_url": reverse("shop:manage_products"),
+                "selected_ids": existing,
+            })
+        try:
+            Product.objects.filter(pk__in=existing).delete()
+        except ProtectedError:
+            messages.error(request, "Products referenced by orders cannot be deleted. Active reservations also prevent deletion.")
+            return redirect("shop:manage_products")
+    messages.success(request, f"{len(ids)} product{'s' if len(ids) != 1 else ''} deleted.")
     return redirect("shop:manage_products")
 
 
@@ -539,6 +560,12 @@ def upload_product_image(request, product_id):
 def delete_product_image(request, image_id):
     image = get_object_or_404(ProductImage, pk=image_id)
     product_id = image.product.id
+    if request.POST.get("confirm_delete") != "yes":
+        return render(request, "shop/manage/delete_confirmation.html", {
+            "description": f"Delete image {image.pk} from “{image.product.title}”?",
+            "warning": "This removes the image from the product and cannot be undone.",
+            "cancel_url": reverse("shop:edit_product", args=[product_id]),
+        })
     image.delete()
     messages.success(request, "Image deleted.")
     return redirect("shop:edit_product", pk=product_id)
@@ -614,8 +641,18 @@ def edit_category(request, pk):
 
 @staff_required
 @require_POST
+@transaction.atomic
 def delete_category(request, pk):
-    category = get_object_or_404(Category, pk=pk)
+    category = get_object_or_404(Category.objects.select_for_update(), pk=pk)
+    if request.POST.get("confirm_delete") != "yes":
+        return render(request, "shop/manage/delete_confirmation.html", {
+            "description": f"Delete category “{category.name}”?",
+            "warning": "Categories containing products cannot be deleted. Move or remove the products first.",
+            "cancel_url": reverse("shop:manage_categories"),
+        })
+    if Product.objects.filter(category=category).exists():
+        messages.error(request, "This category contains products and cannot be deleted. Move or remove them first.")
+        return redirect("shop:manage_categories")
     try:
         category.delete()
     except ProtectedError:
@@ -697,6 +734,12 @@ def delete_variant(request, variant_id):
     variant = get_object_or_404(
         ProductVariant.objects.select_for_update(), pk=variant_id, product=product
     )
+    if request.POST.get("confirm_delete") != "yes":
+        return render(request, "shop/manage/delete_confirmation.html", {
+            "description": f"Delete variant “{variant.name}” from “{product.title}”?",
+            "warning": "Cart entries lose this variant. Active reservations prevent deletion.",
+            "cancel_url": reverse("shop:edit_product", args=[product_id]),
+        })
     try:
         variant.delete()
     except ProtectedError:

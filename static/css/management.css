@@ -250,6 +250,12 @@
   color: #031624;
 }
 
+.management-confirmation,
+#staff-delete-dialog {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
 .message-delete-actions {
   display: flex;
   flex-wrap: wrap;

@@ -28,7 +28,9 @@
                 <a href="{% url 'shop:edit_category' category.pk %}" class="btn btn-sm btn-warning">Edit</a>
                 <form method="post" class="d-inline">
                     {% csrf_token %}
-                    <button type="submit" formaction="{% url 'shop:delete_category' category.pk %}" class="btn btn-sm btn-danger">Delete</button>
+                    <button type="submit" formaction="{% url 'shop:delete_category' category.pk %}" class="btn btn-sm btn-danger"
+                            data-delete-description="Delete category “{{ category.name }}”?"
+                            data-delete-warning="Categories containing products cannot be deleted. Move or remove the products first. This cannot be undone.">Delete</button>
                 </form>
             </td>
         </tr>

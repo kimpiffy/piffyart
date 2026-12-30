@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 16: staff deletion confirmations (30 December 2026)
+
+Product, bulk product, category, variant, image, message and subscriber deletion now use the existing bulk-message dialog's branded confirmation style. The dialog identifies the selection, explains consequences and supports keyboard focus, cancellation and a server-rendered confirmation when JavaScript is unavailable. Successful and protected deletions provide feedback.
+
+The server requires staff access, POST, CSRF and explicit confirmation. Bulk selections reject invalid, duplicate or stale IDs; categories containing products cannot be deleted. Existing order-snapshot and reservation protections remain in force. See [TESTING.md](TESTING.md#2026-12-30-task-16-staff-deletion-confirmations) for results, evidence and limitations.
+
 ## Task 15: Industry Guidelines retirement (30 December 2026)
 
 The Industry Guidelines viewer was intentionally removed from scope, including its page and PDF routes, template, dedicated PDF and viewer assets. Its former routes now return the branded 404. The separate CV PDF and shared website assets remain in place; earlier restoration history and audit evidence are retained.

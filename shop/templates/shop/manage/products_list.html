@@ -36,9 +36,11 @@
 
     <button type="submit"
         class="btn btn-danger mb-3"
-        onclick="return confirmBulkDelete();">
+        data-delete-bulk
+        data-delete-warning="Their images, variants and cart entries will also be removed. Protected orders and reservations prevent deletion. This cannot be undone.">
         Delete Selected
     </button>
+    <p id="product-selection-error" role="alert" tabindex="-1" hidden>Please select at least one product to delete.</p>
 
     <div class="row g-4">
 
@@ -52,6 +54,7 @@
                     <input type="checkbox"
                            name="selected_products[]"
                            value="{{ product.id }}"
+                           aria-label="Select {{ product.title }}"
                            class="product-checkbox">
                 </div>
 
@@ -93,7 +96,8 @@
                     <button type="submit"
                        formaction="{% url 'shop:delete_product' product.id %}"
                        class="btn btn-danger btn-sm"
-                       onclick="return confirm('Delete product?');">
+                       data-delete-description="Delete product “{{ product.title }}”?"
+                       data-delete-warning="Its images, variants and cart entries will also be removed. Protected orders and reservations prevent deletion. This cannot be undone.">
                         Delete
                     </button>
 
@@ -120,8 +124,4 @@
 
 {% block back_navigation %}
 <a href="{% url 'dashboard' %}" class="contact-btn management-back">Back</a>
-{% endblock %}
-
-{% block extra_js %}
-<script src="{% static 'js/bulkdelete.js' %}"></script>
 {% endblock %}

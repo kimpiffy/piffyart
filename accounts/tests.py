@@ -288,6 +288,8 @@ class DashboardMutationSecurityTests(TestCase):
             ("dashboard_message_delete", self.message),
             ("dashboard_newsletter_delete", self.subscriber),
         ):
-            response = client.post(reverse(name, args=[obj.pk]), HTTP_X_CSRFTOKEN=token)
+            response = client.post(
+                reverse(name, args=[obj.pk]), {"confirm_delete": "yes"}, HTTP_X_CSRFTOKEN=token
+            )
             self.assertEqual(response.status_code, 302)
             self.assertFalse(type(obj).objects.filter(pk=obj.pk).exists())

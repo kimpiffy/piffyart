@@ -1,11 +1,18 @@
 {% extends "dashboard_base.html" %}
 {% block content %}
-<h2>Delete message?</h2>
-<p class="management-wrap">{{ msg.full_name }} — {{ msg.email }}</p>
-<form method="post">
-  {% csrf_token %}
-  <button type="submit" class="management-delete">Confirm delete</button>
-</form>
+<h1>Confirm deletion</h1>
+<div class="message-delete-dialog management-confirmation">
+  <h2>Delete message?</h2>
+  <p class="management-wrap">{{ msg.full_name }} — {{ msg.email }}</p>
+  <p>This permanently removes the message and its notes.</p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="message-delete-actions">
+      <a href="{% url 'dashboard_message_detail' msg.pk %}" class="btn management-view">Cancel</a>
+      <button type="submit" name="confirm_delete" value="yes" class="btn management-delete">Confirm delete</button>
+    </div>
+  </form>
+</div>
 {% endblock %}
 
 {% block back_navigation %}

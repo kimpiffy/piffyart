@@ -45,6 +45,9 @@ class StaffDeleteConfirmationTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, "Confirm delete")
                 self.assertContains(response, "Cancel")
+                self.assertContains(
+                    response, 'class="message-delete-dialog management-confirmation"'
+                )
                 self.assertTrue(model.objects.filter(pk=pk).exists())
 
     def test_confirmed_post_deletes_only_selected_record(self):
@@ -83,6 +86,38 @@ class StaffDeleteConfirmationTests(TestCase):
         )
         self.assertContains(response, "cannot be deleted")
         self.assertTrue(OrderItem.objects.filter(pk=item.pk, product=self.product).exists())
+
+    def test_completed_order_snapshot_survives_confirmed_deletion(self):
+        order = Order.objects.create(total_price="12.00")
+        item = OrderItem.objects.create(
+            order=order, product=self.product, quantity=1,
+            product_title="Purchased artwork", unit_price="12.00",
+        )
+        response = self.client.post(
+            reverse("shop:delete_product", args=[self.product.pk]), {"confirm_delete": "yes"},
+        )
+        self.assertEqual(response.status_code, 302)
+        item.refresh_from_db()
+        self.assertIsNone(item.product_id)
+        self.assertEqual((item.product_title, str(item.unit_price), item.quantity), ("Purchased artwork", "12.00", 1))
+
+    def test_bulk_fallback_preserves_selection_for_confirmation(self):
+        response = self.client.post(reverse("shop:bulk_delete"), {
+            "selected_products[]": [self.product.pk, self.other.pk],
+        })
+        self.assertContains(response, "Delete 2 selected products?")
+        for product in (self.product, self.other):
+            self.assertContains(response, f'name="selected_products[]" value="{product.pk}"')
+            self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+
+    def test_missing_individual_records_are_not_deleted(self):
+        for name, args, data, model, pk in self.cases():
+            if not args:
+                continue
+            with self.subTest(endpoint=name):
+                response = self.client.post(reverse(name, args=[999999]), {"confirm_delete": "yes"})
+                self.assertEqual(response.status_code, 404)
+                self.assertTrue(model.objects.filter(pk=pk).exists())
 
     def test_confirmation_does_not_replace_staff_or_csrf_checks(self):
         for name, args, data, model, pk in self.cases():

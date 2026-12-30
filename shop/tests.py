@@ -2039,7 +2039,9 @@ class StockManagementConcurrencyTests(TestCase):
 
     def test_reserved_variant_cannot_be_deleted(self):
         product, other, variant = self.reserved_variant()
-        response = self.client.post(reverse("shop:delete_variant", args=[variant.pk]), follow=True)
+        response = self.client.post(
+            reverse("shop:delete_variant", args=[variant.pk]), {"confirm_delete": "yes"}, follow=True
+        )
         self.assertContains(response, "cannot be deleted")
         variant.refresh_from_db()
         self.assertEqual((variant.product_id, variant.stock), (product.pk, 0))
@@ -2841,6 +2843,7 @@ class ManagementMutationSecurityTests(TestCase):
         self.assertTrue(Product.objects.filter(slug=self.product.slug + "-copy").exists())
         response = client.post(
             reverse("shop:delete_product", args=[self.product.pk]),
+            {"confirm_delete": "yes"},
             HTTP_X_CSRFTOKEN=token,
         )
         self.assertEqual(response.status_code, 302)
@@ -2849,7 +2852,7 @@ class ManagementMutationSecurityTests(TestCase):
 
     def test_bulk_delete_uses_selection_sent_by_form(self):
         response = self.client.post(
-            reverse("shop:bulk_delete"), {"selected_products[]": [self.product.pk]}
+            reverse("shop:bulk_delete"), {"selected_products[]": [self.product.pk], "confirm_delete": "yes"}
         )
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Product.objects.filter(pk=self.product.pk).exists())
@@ -2868,9 +2871,12 @@ class ManagementMutationSecurityTests(TestCase):
             ("shop:delete_category", [self.category.pk], {}),
         ):
             with self.subTest(endpoint=name):
-                response = self.client.post(reverse(name, args=args), data, follow=True)
+                response = self.client.post(reverse(name, args=args), {**data, "confirm_delete": "yes"}, follow=True)
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "referenced by orders cannot be deleted")
+                if name == "shop:delete_category":
+                    self.assertContains(response, "category contains products")
+                else:
+                    self.assertContains(response, "referenced by orders cannot be deleted")
                 item.refresh_from_db()
                 self.assertEqual((item.order_id, item.product_id, item.quantity),
                                  (self.order.pk, self.product.pk, 2))
@@ -2964,7 +2970,7 @@ class VariantManagementTests(TestCase):
             (self.variant.name, self.variant.stock, str(self.variant.price_adjust)),
             ("Framed", 7, "1.25"),
         )
-        response = self.client.post(self.delete_url)
+        response = self.client.post(self.delete_url, {"confirm_delete": "yes"})
         self.assertRedirects(response, reverse("shop:edit_product", args=[self.product.pk]))
         self.assertFalse(ProductVariant.objects.filter(pk=self.variant.pk).exists())
         self.order_item.refresh_from_db()

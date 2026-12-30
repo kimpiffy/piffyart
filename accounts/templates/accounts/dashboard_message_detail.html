@@ -34,7 +34,9 @@
 
 <form method="post" action="{% url 'dashboard_message_delete' msg.pk %}">
   {% csrf_token %}
-  <button type="submit" class="management-delete">Delete</button>
+  <button type="submit" class="management-delete"
+          data-delete-description="Delete message from {{ msg.full_name }} ({{ msg.email }})?"
+          data-delete-warning="This permanently removes the message and its notes.">Delete</button>
 </form>
 </div>
 {% endblock %}

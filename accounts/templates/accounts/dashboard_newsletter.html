@@ -17,7 +17,9 @@
       <td class="text-end">
         <form method="post" action="{% url 'dashboard_newsletter_delete' s.pk %}">
           {% csrf_token %}
-          <button type="submit" class="btn btn-sm management-delete">Delete</button>
+          <button type="submit" class="btn btn-sm management-delete"
+                  data-delete-description="Delete subscriber {{ s.email }}?"
+                  data-delete-warning="This permanently removes the subscription.">Delete</button>
         </form>
       </td>
     </tr>

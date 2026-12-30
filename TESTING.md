@@ -1,5 +1,13 @@
 # TESTING
 
+### 2026-12-30: Task 16 staff deletion confirmations
+
+**Red/green.** Regression commit `ee67eb3` preceded implementation. A further fallback-style regression failed for both message and subscriber confirmations before their server-rendered pages were aligned. The focused deletion, authorization, navigation and management checks passed **57/57** on isolated SQLite. They cover confirmation, missing confirmation, CSRF, staff access, invalid and stale IDs, protected purchases and reservations, category dependencies, selected records and preserved order snapshots.
+
+**Browser and evidence.** Headless Chromium exercised all seven dialogs at **320×700, 768×1024 and 1440×900**, including selection, Escape and Cancel, focus trapping and restoration, and viewport fit. It confirmed an individual product and bulk message deletion, and tested subscriber cancellation and deletion with JavaScript disabled. The other server-rendered fallbacks were tested through Django. [Screenshots](task16-screenshots/) contain each dialog at each viewport; three representative screenshots were visually inspected. Tests used a fresh isolated SQLite database with fictional users and records, locally substituted Bootstrap and blocked external requests. The category list also includes categories inserted by migrations. No physical devices, other browsers or assistive technology were tested.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **390 tests: 381 passed and nine skipped**, in the existing worktree with unrelated uncommitted changes present. Expected mocked checkout errors were logged. PostgreSQL-specific concurrency checks were skipped on SQLite; no PostgreSQL server was available for this run. No production data was accessed or deleted, and no deployment was performed.
+
 ### 2026-12-30: Task 15 Industry Guidelines retirement
 
 The viewer was intentionally removed from scope. Regression commit `05252b5` produced eight expected failures before removal; the focused portfolio, navigation and production-manifest static collection checks then passed **10/10**. Former page and PDF URLs, including slash variants, return the branded 404 with `DEBUG=False`. The separate CV PDF remains available.

@@ -89,7 +89,9 @@
                         <form method="post">
                             {% csrf_token %}
                             <button type="submit" formaction="{% url 'shop:delete_product_image' image.id %}"
-                                    class="btn btn-danger btn-sm">Delete</button>
+                                    class="btn btn-danger btn-sm"
+                                    data-delete-description="Delete image {{ image.pk }} from “{{ product.title }}”?"
+                                    data-delete-warning="This removes the image from the product and cannot be undone.">Delete</button>
                         </form>
                     </div>
                 </div>
@@ -137,7 +139,9 @@
                         <form method="post" class="d-inline">
                             {% csrf_token %}
                             <button type="submit" formaction="{% url 'shop:delete_variant' variant.id %}"
-                                    class="btn btn-danger btn-sm">Delete</button>
+                                    class="btn btn-danger btn-sm"
+                                    data-delete-description="Delete variant “{{ variant.name }}” from “{{ product.title }}”?"
+                                    data-delete-warning="Cart entries lose this variant. Active reservations prevent deletion. This cannot be undone.">Delete</button>
                         </form>
                     </td>
                 </tr>
