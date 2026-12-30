@@ -14,6 +14,8 @@ All provider checkout creation and retrieval were mocked. No Stripe test key or 
 
 ### 2026-12-30: Task 18A UK delivery and returns
 
+**Basket link focus refinement.** The grey focus box was replaced with a thicker underline and colour change; forced-colors mode retains the browser focus outline. The [browser regression](shop/test_cart_delivery_focus_browser.js) passed at 390×844 and 1440×900 with a fictional product in isolated SQLite, in separate Chromium runs.
+
 **Red/green.** Postage-tier tests were committed in `2a7723c`, basket/checkout tests in `8458667`, and policy/navigation tests in `e3506e5` before their corresponding implementations. Isolated tests cover all three tiers, the cap, small and mixed goods, two-unit diptychs, quantity updates and removals, guest and signed-in baskets, Stripe's GB-only address configuration and amount reconciliation, legacy snapshots, email content and customer return links. External payment calls were mocked. Migration consistency: `makemigrations --check --dry-run --settings=config.test_settings` reported no changes.
 
 **Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput`: **405 tests, 396 passed and nine skipped**. PostgreSQL-specific concurrency checks were skipped on SQLite. An earlier full run revealed a legacy fixture amount incorrectly changed during test updates; restoring the legacy amount fixed the failure.

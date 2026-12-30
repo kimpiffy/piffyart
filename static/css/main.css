@@ -1861,6 +1861,14 @@ button.buy-btn:active {
   color: var(--community-uranium);
 }
 
+@media (forced-colors: none) {
+  .cart-delivery-link:focus-visible {
+    outline: none;
+    text-decoration-thickness: 0.16em;
+    text-underline-offset: 0.2em;
+  }
+}
+
 .cart-total {
   margin: 0;
   color: var(--community-pink);
