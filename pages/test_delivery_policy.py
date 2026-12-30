@@ -42,3 +42,12 @@ class DeliveryPolicyTests(TestCase):
             response, f'<p><a href="{reverse("pages:delivery_returns")}">Delivery &amp; Returns</a></p>',
             html=True,
         )
+
+    def test_footer_policy_link_reads_returns(self):
+        response = self.client.get(reverse("pages:about"))
+        self.assertContains(
+            response,
+            f'<a class="footer-link" href="{reverse("pages:delivery_returns")}" '
+            'aria-label="Delivery and returns">RETURNS</a>',
+            html=True,
+        )
