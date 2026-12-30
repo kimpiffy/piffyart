@@ -92,8 +92,15 @@ function routeRequest(route) {
       }, width), `${label}: insufficient space above the heading`);
       const copyDisplay = await page.locator(".contact-modal-text, .contact-modal-subtext")
         .evaluateAll(elements => elements.map(element => getComputedStyle(element).display));
-      check(copyDisplay.every(display => display === (width <= 576 ? "inline" : "block")),
+      check(copyDisplay.every(display => display === "inline"),
         `${label}: success messages do not use the expected responsive flow`);
+      check(await page.locator(".contact-modal-copy").evaluate(element => {
+        const paragraphs = [...element.querySelectorAll("p")];
+        const first = paragraphs[0].getClientRects();
+        const second = paragraphs[1].getClientRects();
+        const gap = second[0].top - first[first.length - 1].bottom;
+        return gap <= parseFloat(getComputedStyle(paragraphs[0]).lineHeight);
+      }), `${label}: success messages have excess vertical spacing`);
       check(await page.locator(".contact-modal-copy").evaluate(element => {
         const style = getComputedStyle(element);
         return parseFloat(style.paddingLeft) >= 8 && parseFloat(style.paddingRight) >= 8;

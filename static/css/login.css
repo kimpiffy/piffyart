@@ -21,6 +21,33 @@ body.account-auth-page .login-shell a {
   color: var(--pink);
 }
 
+.delivery-policy {
+  color: var(--uranium);
+}
+
+.delivery-policy h2 {
+  width: fit-content;
+  color: var(--pink);
+  text-transform: lowercase;
+  transform-origin: center;
+}
+
+.delivery-policy h2:hover {
+  text-transform: uppercase;
+  animation: navWobbleTouch 420ms ease;
+}
+
+.delivery-policy a {
+  color: var(--pink);
+  font-family: "velvelyne-regular", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-policy h2:hover {
+    animation: none;
+  }
+}
+
 .contact-form.login-form {
   display: flex;
   flex-direction: column;

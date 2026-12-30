@@ -776,9 +776,10 @@ body.contact-body .navbar { position: relative; z-index: 10001; }
 
 .contact-modal .contact-modal-text,
 .contact-modal .contact-modal-subtext {
+  display: inline !important;
   font-family: "velvelyne-regular", ui-monospace, SFMono-Regular, Menlo, monospace;
   color: #031624;
-  margin: 0 0 0 0;
+  margin: 0 !important;
   font-size: 0.95rem;
   text-transform: uppercase;
 }
@@ -862,12 +863,6 @@ body.contact-body .contact-modal :is(a, button:not(.contact-modal-x)):focus {
 @media (max-width: 576px){
   .contact-modal-overlay{
     padding: 0.5rem;
-  }
-
-  .contact-modal .contact-modal-text,
-  .contact-modal .contact-modal-subtext {
-    display: inline !important;
-    margin: 0 !important;
   }
 
   body.contact-body .contact-modal .contact-modal-title {
