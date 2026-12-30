@@ -15,12 +15,17 @@ const projects = {
     "piffy", "illustration", "polycephaly", "hca", "matrascence", "simulacra"],
   community: ["wishing-tree", "imagining-a-bright-future", "elgar-at-the-asylum"],
 };
-const sizes = [
+const sizes = (process.env.HERO_EXTRA_SIZES === "1" ? [
+  ["small-mobile", 320, 700, true],
+  ["mobile-575", 575, 844, true],
+  ["mobile-576", 576, 844, true],
+  ["mobile-767", 767, 1024, true],
+] : [
   ["mobile", 390, 844, true],
   ["tablet", 768, 1024, true],
   ["ipad-pro", 1024, 1366, true],
   ["desktop", 1440, 900, false],
-].filter(([name]) => !process.env.HERO_SIZE || process.env.HERO_SIZE === name);
+]).filter(([name]) => !process.env.HERO_SIZE || process.env.HERO_SIZE === name);
 
 async function prepare(page) {
   await page.route("**/*", route => {
@@ -56,7 +61,7 @@ async function gallerySnapshot(page) {
   }));
 }
 
-async function checkHero(page, label, width, height, slug) {
+async function checkHero(page, label, width, slug) {
   const hero = page.locator(".blob-frame--hero");
   const info = await hero.evaluate((element, inspectTransparency) => {
     const style = getComputedStyle(element);
@@ -66,13 +71,18 @@ async function checkHero(page, label, width, height, slug) {
     const metadata = document.querySelector(".project-metadata").getBoundingClientRect();
     const description = document.querySelector(".project-description").getBoundingClientRect();
     const shell = document.querySelector(".community-project-shell").getBoundingClientRect();
+    const intro = document.querySelector(".project-intro-grid");
     const gallery = document.querySelector(".gallery-grid");
+    const gallerySection = document.querySelector(".project-gallery").getBoundingClientRect();
     const galleryItem = gallery.querySelector(".gallery-item").getBoundingClientRect();
     return {
       frame: frame.toJSON(), title: title.toJSON(), metadata: metadata.toJSON(),
       description: description.toJSON(), shell: shell.toJSON(),
       galleryWidth: gallery.getBoundingClientRect().width, galleryItemWidth: galleryItem.width,
+      galleryItemLeft: galleryItem.left, galleryTop: gallerySection.top,
       galleryGap: parseFloat(getComputedStyle(gallery).columnGap),
+      introGap: parseFloat(getComputedStyle(intro).rowGap),
+      titleMargin: parseFloat(getComputedStyle(titleElement).marginBottom),
       titleScrollWidth: titleElement.scrollWidth, titleClientWidth: titleElement.clientWidth,
       titleAlign: getComputedStyle(titleElement).textAlign,
       radius: parseFloat(style.borderTopLeftRadius),
@@ -105,7 +115,7 @@ async function checkHero(page, label, width, height, slug) {
         };
       }),
     };
-  }, slug === "piffy" && width >= 768);
+  }, slug === "piffy");
   assert.equal(info.border, "0px", `${label}: hero has a border`);
   assert.equal(info.background, "rgba(0, 0, 0, 0)", `${label}: hero has a background`);
   assert.equal(info.radius, slug === "piffy" ? 0 : 34, `${label}: hero frame radius`);
@@ -119,12 +129,17 @@ async function checkHero(page, label, width, height, slug) {
   }
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     `${label}: horizontal page overflow`);
+  assert(info.galleryTop >= Math.max(info.frame.bottom, info.description.bottom) - 1,
+    `${label}: hero or text overlaps the gallery`);
   const landscape = info.images[0].naturalWidth > info.images[0].naturalHeight;
   if (width >= 768 && !landscape) {
     assert(info.title.right <= info.frame.left + 1, `${label}: title is not left of hero`);
     assert(info.metadata.width >= 270, `${label}: text column is too narrow`);
-    assert(info.frame.top <= info.title.top + 1 && info.frame.bottom >= info.description.bottom - 1,
-      `${label}: hero area does not span the text`);
+    assert(Math.abs(info.frame.top - info.title.top) < 1, `${label}: hero is not aligned with the title`);
+    assert(Math.abs(info.metadata.top - info.title.bottom - info.titleMargin - info.introGap) < 1,
+      `${label}: excess space between title and metadata`);
+    assert(Math.abs(info.description.top - info.metadata.bottom - info.introGap) < 1,
+      `${label}: excess space between metadata and description`);
   } else {
     assert(info.title.bottom <= info.frame.top + 1, `${label}: title is not above hero`);
     assert(info.frame.bottom <= info.metadata.top + 1, `${label}: metadata is not below hero`);
@@ -140,8 +155,14 @@ async function checkHero(page, label, width, height, slug) {
       }
       assert(Math.abs(info.frame.left + info.frame.width / 2 - info.shell.left - info.shell.width / 2) < 1,
         `${label}: landscape hero is not centred`);
-    } else if (width < 768) {
-      assert(info.frame.height <= height * 0.46 + 1, `${label}: mobile hero is too tall`);
+    }
+  }
+  if (width < 768) {
+    for (const [name, rect] of Object.entries({
+      hero: info.frame, metadata: info.metadata, description: info.description,
+    })) {
+      assert(Math.abs(rect.width - info.galleryItemWidth) < 1 &&
+        Math.abs(rect.left - info.galleryItemLeft) < 1, `${label}: ${name} is not aligned with the gallery`);
     }
   }
   for (const image of info.images) {
@@ -161,16 +182,25 @@ async function checkHero(page, label, width, height, slug) {
       visibleTop >= info.frame.top - 0.5 && visibleBottom <= info.frame.bottom + 0.5,
     `${label}: visible artwork exceeds the hero frame`);
     const expectedScale = Math.min(
-      info.frame.width * image.maxWidth / image.naturalWidth, info.frame.height / image.naturalHeight, 1,
+      info.frame.width * image.maxWidth / image.naturalWidth, info.frame.height / image.naturalHeight,
     );
     assert(Math.abs(image.box.width - image.naturalWidth * expectedScale) < 1,
       `${label}: artwork does not fill the available hero area proportionally`);
+    const widthTolerance = slug === "piffy" ? 6 : 1;
+    assert(Math.abs(visibleRight - visibleLeft - info.frame.width) < widthTolerance,
+      `${label}: hero image does not fill the column`);
   }
-  if (slug === "piffy" && width >= 768) {
-    const normal = info.images[0];
-    const visibleLeft = normal.box.left + normal.box.width * normal.visibleBounds.left / normal.naturalWidth;
+  const normal = info.images[0];
+  const bounds = normal.visibleBounds || { left: 0, right: normal.naturalWidth };
+  const visibleLeft = normal.box.left + normal.box.width * bounds.left / normal.naturalWidth;
+  const visibleRight = normal.box.left + normal.box.width * bounds.right / normal.naturalWidth;
+  assert(Math.abs(visibleRight - visibleLeft - info.frame.width) < 1,
+    `${label}: visible hero does not fill the column`);
+  if (width >= 768 && !landscape) {
     assert(Math.abs(visibleLeft - info.description.right - info.galleryGap) < 1,
-      `${label}: Piffy gap does not match the gallery gap`);
+      `${label}: hero gap does not match the gallery gap`);
+  }
+  if (slug === "piffy") {
     assert(Math.abs(info.images[0].box.left + info.images[0].box.width / 2 -
       info.frame.left - info.frame.width / 2) < 1, `${label}: Piffy is not centred`);
   }
@@ -227,7 +257,7 @@ async function checkInteraction(page, label, width, slug, imageCount) {
           snapshots[label] = await gallerySnapshot(page);
           if (!baselineMode) {
             if (baselinePath) assert.deepEqual(snapshots[label], baseline[label], `${label}: gallery changed`);
-            const imageCount = await checkHero(page, label, width, height, slug);
+            const imageCount = await checkHero(page, label, width, slug);
             if (output) {
               await page.screenshot({ path: path.join(output, `${label}.png`) });
               await page.screenshot({

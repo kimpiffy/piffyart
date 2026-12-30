@@ -92,18 +92,29 @@
     });
 
     var hero = document.querySelector('.blob-frame--hero');
-    var heroImage = hero && hero.querySelector('img');
+    var heroImages = hero ? hero.querySelectorAll('img') : [];
+    var heroImage = heroImages[0];
     if (heroImage) {
       function applyHeroRatio() {
         if (heroImage.naturalWidth && heroImage.naturalHeight) {
+          var tallest = heroImage;
+          heroImages.forEach(function (image) {
+            if (image.naturalWidth && image.naturalHeight &&
+                image.naturalWidth / image.naturalHeight < tallest.naturalWidth / tallest.naturalHeight) {
+              tallest = image;
+            }
+          });
           hero.style.setProperty('--hero-ratio', heroImage.naturalWidth + ' / ' + heroImage.naturalHeight);
+          hero.style.setProperty('--hero-frame-ratio', tallest.naturalWidth + ' / ' + tallest.naturalHeight);
           hero.closest('.project-intro-grid').classList.toggle(
             'project-intro-grid--landscape', heroImage.naturalWidth > heroImage.naturalHeight
           );
         }
       }
-      if (heroImage.complete) applyHeroRatio();
-      else heroImage.addEventListener('load', applyHeroRatio, { once: true });
+      heroImages.forEach(function (image) {
+        if (image.complete) applyHeroRatio();
+        else image.addEventListener('load', applyHeroRatio, { once: true });
+      });
     }
 
     // Match every gallery blob to its image's natural proportions so
