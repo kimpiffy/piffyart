@@ -30,6 +30,16 @@ The admin add forms raised HTTP 500 because their generated fieldsets included `
 
 Isolated CRUD, permissions and PostgreSQL stock-lock regressions passed; no production catalogue data was changed. See [TESTING.md](TESTING.md#2026-12-29-task-12-django-admin-product-and-variant-creation) for results, evidence and limitations.
 
+## Community large-tablet layout (30 December 2026)
+
+Portrait touch viewports from 1200 to 1366 pixels now use the approved tablet-sized centre blob and outward side blobs, with the title positioned near the artwork. Existing smaller-tablet, landscape and non-touch desktop rules remain in place. See [TESTING.md](TESTING.md#2026-12-30-visual-refinement-verification) for the emulated checks and evidence.
+
+## Product image viewer refinements (30 December 2026)
+
+On tablet-sized touch screens, product-detail carousel images are now 40% narrower; phone and non-touch desktop sizes are unchanged. Product titles wrap more reliably. The enlargement close glyph stays uranium, has a transparent button without a box outline, and changes from lowercase to uppercase on hover or press. A text glow provides keyboard-focus feedback, with an outline in forced-colors mode.
+
+Carousel indicators now match the number of images, including one indicator for a single image. Their lilac, pink and uranium colours repeat, and each selects its corresponding image. This supersedes the three-indicator behaviour recorded for Task 10. Verification is in [TESTING.md](TESTING.md#2026-12-30-visual-refinement-verification).
+
 ## Task 11: product variant pricing (29 December 2026)
 
 The product detail page displayed the base product price even when a differently priced variant was selected, and allowed unavailable options to be selected. The page now selects the first purchasable variant, displays its price and updates it when the selection changes. Unavailable options are disabled; a product with no available variant cannot be added. Products without variants retain their standard price. The cart now also displays the unit price beside the selected variant.
@@ -41,6 +51,12 @@ Cart and checkout continue to calculate prices from database records and validat
 The product viewer styles were not loaded on the detail page, leaving the old overlay in the page layout. The carousel also made one indicator per image, and its enlargement could use an outdated image. Product detail pages now load scoped viewer styles, show three cycling preloader-style indicators for multiple images, and open the current image in a viewport-fitted dialog. Playback pauses while open and resumes on dismissal; the dialog supports keyboard focus, Escape, backdrop and close-button dismissal. The Picnic close glyph is lowercase at rest and uppercase on interaction, without a stroke or underline. Single-image products have no indicators but can be enlarged.
 
 Verification and screenshot provenance are recorded in [TESTING.md](TESTING.md#2026-12-29-task-10-product-carousel-and-enlargement).
+
+## Bio glyph spacing and close-button case (30 December 2026)
+
+The bio zodiac glyphs sit slightly farther below the heading. The zodiac panel's uranium close button now starts lowercase and changes to uppercase on interaction, without adding a stroke or glow. Keyboard focus remains visible.
+
+The close-button audit also added the missing active state on the art overlay and made the checkout confirmation's close glyph a case-changing `x`. The product viewer stylesheet and single-image opening were already present. Verification is in [TESTING.md](TESTING.md#2026-12-30-visual-refinement-verification).
 
 ## Task 09C: bulk message selection and deletion (29 December 2026)
 
