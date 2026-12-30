@@ -127,6 +127,9 @@ async function optimizeSvgFile(inputFile, manifest) {
 
   const { dir, name } = path.parse(inputFile);
   const outputFile = path.join(dir, `${name}.optimized.svg`);
+  if (fs.existsSync(outputFile)) {
+    return { processed: false, reason: 'target already exists', rel, originalSize };
+  }
   const raw = fs.readFileSync(inputFile, 'utf8');
   const result = optimize(raw, {
     path: inputFile,
@@ -138,7 +141,7 @@ async function optimizeSvgFile(inputFile, manifest) {
       'cleanupNumericValues',
       'convertColors',
       'removeUselessDefs',
-      'cleanupIDs',
+      'cleanupIds',
       'removeHiddenElems',
       'removeRasterImages',
       'mergePaths',
@@ -186,6 +189,9 @@ async function optimizeImageFile(inputFile, manifest) {
   if (ext === '.webp' && originalSize < MAX_IMAGE_BYTES && sourceWidth <= 2000 && sourceHeight <= 2000) {
     return { processed: false, reason: 'already web-friendly', rel, originalSize, optimizedSize: originalSize };
   }
+  if (fs.existsSync(target)) {
+    return { processed: false, reason: 'target already exists', rel, originalSize };
+  }
 
   const dims = toWebFriendlySize(sourceWidth, sourceHeight, 2000);
   ensureParentDir(target);
@@ -222,6 +228,9 @@ async function optimizeVideoFile(inputFile, manifest) {
 
   const ffmpegBin = require('ffmpeg-static');
   const output = path.join(path.dirname(inputFile), `${path.basename(inputFile, path.extname(inputFile))}-optimized.mp4`);
+  if (fs.existsSync(output)) {
+    return { processed: false, reason: 'target already exists', rel, originalSize };
+  }
   const hasAudio = hasAudioStream(inputFile);
   const ffmpegArgs = [
     '-y',
@@ -271,7 +280,7 @@ async function main() {
         report.processedImages.push(result);
         report.totals.before += result.originalSize;
         report.totals.after += result.optimizedSize;
-      } else if (result.reason === 'unchanged' || result.reason === 'already web-friendly') {
+      } else if (['unchanged', 'already web-friendly', 'target already exists'].includes(result.reason)) {
         report.skipped.push(result);
       }
     } catch (error) {
@@ -286,7 +295,7 @@ async function main() {
         report.processedVideos.push(result);
         report.totals.before += result.originalSize;
         report.totals.after += result.optimizedSize;
-      } else if (result.reason === 'unchanged') {
+      } else if (['unchanged', 'target already exists'].includes(result.reason)) {
         report.skipped.push(result);
       }
     } catch (error) {
@@ -310,7 +319,9 @@ async function main() {
   }
 
   if (report.skipped.length) {
-    console.log('\nSkipped/unchanged:');
+    console.log(`\nSkipped/unchanged: ${report.skipped.length}`);
+    const existingTargets = report.skipped.filter(item => item.reason === 'target already exists').length;
+    if (existingTargets) console.log(`Preserved ${existingTargets} existing optimization targets.`);
     for (const item of report.skipped.slice(0, 10)) {
       console.log(`- ${item.rel} (${item.reason})`);
     }
