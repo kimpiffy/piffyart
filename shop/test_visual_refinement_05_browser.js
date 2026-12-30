@@ -54,6 +54,11 @@ async function withinViewport(locator, width) {
     ]) {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
       await setup(page);
+      await go(page, "/about/");
+      await page.locator('.about-word[data-key="bio"]').dispatchEvent("click");
+      const bioContact = page.locator("#overlayContent .project-cta");
+      await bioContact.waitFor();
+      const bioContactSize = await bioContact.evaluate(el => getComputedStyle(el).fontSize);
       await go(page, "/shop/");
       assert.equal(await page.locator(".shop-stage > p a").count(), 0);
       assert.equal(await page.locator("footer a[href='/delivery-returns/']").count(), 1);
@@ -137,11 +142,21 @@ async function withinViewport(locator, width) {
         assert.equal(await modal.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 75, 179)");
         assert.equal(await modal.locator("#confirmation-message").evaluate(el => getComputedStyle(el).color), "rgb(3, 22, 36)");
         assert.equal(await modal.locator("#confirmation-message").evaluate(el => getComputedStyle(el).textAlign), "center");
+        assert.equal(await modal.locator("#confirmation-message").evaluate(el =>
+          parseFloat(getComputedStyle(el).lineHeight) / parseFloat(getComputedStyle(el).fontSize)), 1.25);
+        if (name === "pending") {
+          assert.equal(await modal.locator(".confirmation-label").count(), 0);
+          const titleBox = await modal.locator("h1").boundingBox();
+          const closeBox = await modal.locator(".confirmation-close").boundingBox();
+          assert(titleBox.y >= closeBox.y + closeBox.height, "Pending title overlaps the close control");
+        }
         assert.equal(await modal.locator("h1").evaluate(el => getComputedStyle(el).textTransform), "lowercase");
         assert.equal(await modal.locator("h1").evaluate(el => getComputedStyle(el).webkitTextStrokeWidth), "0px");
         assert.equal(await modal.locator("h1").evaluate(el => getComputedStyle(el).outlineStyle), "none");
         assert.equal(await modal.locator(".confirmation-close").evaluate(el => getComputedStyle(el).color), "rgb(0, 0, 0)");
         const continueLink = modal.locator(".confirmation-continue");
+        assert.equal(await continueLink.evaluate(el => getComputedStyle(el).fontSize), bioContactSize);
+        if (name === "pending") assert.equal(await modal.locator("h1").evaluate(el => getComputedStyle(el).fontSize), bioContactSize);
         assert.equal(await continueLink.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
         assert.equal(await continueLink.evaluate(el => getComputedStyle(el).borderTopStyle), "none");
         assert.equal(await continueLink.evaluate(el => getComputedStyle(el).textTransform), "lowercase");

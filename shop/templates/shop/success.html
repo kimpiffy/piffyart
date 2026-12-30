@@ -26,8 +26,7 @@
       {% if order.delivery_charge is not None %}<p>Delivery: £{{ order.delivery_charge }}</p>{% endif %}
       <p class="confirmation-total"><strong>Total</strong><strong>£{{ order.total_price }}</strong></p>
     {% else %}
-      <p class="confirmation-label">Checkout</p>
-      <h1 id="confirmation-title" tabindex="-1">Confirmation pending</h1>
+      <h1 class="confirmation-pending-title" id="confirmation-title" tabindex="-1">Confirmation pending</h1>
       <p id="confirmation-message">Your order confirmation is pending. Please refresh this page later or contact the studio if you need help.</p>
     {% endif %}
     <a class="confirmation-continue" href="{% url 'shop:shop_index' %}">Continue shopping</a>
