@@ -1,4 +1,5 @@
 from django.db import models
+from django.core.validators import MinValueValidator
 from django.utils.text import slugify
 from django.contrib.auth.models import User
 
@@ -41,6 +42,12 @@ class Category(models.Model):
 # PRODUCT
 # ============================
 class Product(models.Model):
+    SHIPPING_TYPES = [
+        ("small", "Small item (stickers, postcards, zines or A4 prints)"),
+        ("tshirt", "T-shirt"),
+        ("a3", "A3 print"),
+        ("hoodie", "Hoodie"),
+    ]
     title = models.CharField(max_length=255)
     slug = models.SlugField(unique=True, blank=True)
     category = models.ForeignKey(
@@ -53,6 +60,11 @@ class Product(models.Model):
     stock = models.PositiveIntegerField(default=10)
     featured = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    shipping_type = models.CharField(max_length=16, choices=SHIPPING_TYPES, default="small")
+    shipping_units = models.PositiveIntegerField(
+        default=1, validators=[MinValueValidator(1)],
+        help_text="Number of larger items included in one product (for example, 2 for an A3 diptych).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -182,6 +194,7 @@ class CheckoutCartSnapshot(models.Model):
     stripe_request = models.JSONField(null=True, blank=True)
     reservation_created_at = models.DateTimeField(null=True, blank=True)
     guest_session_key = models.CharField(max_length=40, null=True, blank=True)
+    delivery_amount = models.PositiveIntegerField(null=True, blank=True)
 
 
 class StockReservationLine(models.Model):
@@ -205,6 +218,7 @@ class Order(models.Model):
     email = models.EmailField(blank=True, null=True)
 
     total_price = models.DecimalField(max_digits=10, decimal_places=2)
+    delivery_charge = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
 
     stripe_session_id = models.CharField(
         max_length=255,
