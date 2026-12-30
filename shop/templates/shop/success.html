@@ -11,7 +11,6 @@
   <dialog class="checkout-confirmation" open aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
     <a class="confirmation-close" href="{% url 'shop:shop_index' %}" aria-label="Close confirmation and continue shopping">x</a>
     {% if order %}
-      <p class="confirmation-label">Order confirmed</p>
       <h1 id="confirmation-title" tabindex="-1">Thank you!</h1>
       <p id="confirmation-message">Payment successful. Your order has been received.</p>
       <p class="confirmation-reference">Order #{{ order.id }}</p>

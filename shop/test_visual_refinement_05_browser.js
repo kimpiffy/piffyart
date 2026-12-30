@@ -121,13 +121,16 @@ async function withinViewport(locator, width) {
         return [s.backgroundColor, s.borderTopColor, s.borderTopLeftRadius];
       }), feedbackStyle);
       await capture(page, `checkout-unavailable-${label}`, true);
-      await page.locator(".cart-remove-btn").first().click();
-      await page.locator(".cart-remove-btn").first().click();
+      await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.locator(".cart-remove-btn").first().click()]);
+      await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.locator(".cart-remove-btn").first().click()]);
       assert(await page.locator(".cart-empty").isVisible());
       assert.notEqual(await page.locator(".cart-page-title").evaluate(el => getComputedStyle(el).textShadow), "none");
       await capture(page, `basket-empty-${label}`);
 
       await go(page, "/shop/cancel/");
+      assert.equal((await page.locator(".cart-page-title").textContent()).trim(), "Payment Cancelled");
+      assert.match(await page.locator(".payment-cancelled p").textContent(), /payment has been cancelled/);
+      assert.equal((await page.locator(".payment-cancelled a").textContent()).trim(), "Back");
       assert.equal(await page.locator(".payment-cancelled p").evaluate(el => getComputedStyle(el).color), "rgb(255, 75, 179)");
       assert.equal(await page.locator(".payment-cancelled a").evaluate(el => getComputedStyle(el).color), "rgb(224, 255, 154)");
       await page.locator(".cart-page-title").hover();
@@ -144,12 +147,10 @@ async function withinViewport(locator, width) {
         assert.equal(await modal.locator("#confirmation-message").evaluate(el => getComputedStyle(el).textAlign), "center");
         assert.equal(await modal.locator("#confirmation-message").evaluate(el =>
           parseFloat(getComputedStyle(el).lineHeight) / parseFloat(getComputedStyle(el).fontSize)), 1.25);
-        if (name === "pending") {
-          assert.equal(await modal.locator(".confirmation-label").count(), 0);
-          const titleBox = await modal.locator("h1").boundingBox();
-          const closeBox = await modal.locator(".confirmation-close").boundingBox();
-          assert(titleBox.y >= closeBox.y + closeBox.height, "Pending title overlaps the close control");
-        }
+        assert.equal(await modal.locator(".confirmation-label").count(), 0);
+        const titleBox = await modal.locator("h1").boundingBox();
+        const closeBox = await modal.locator(".confirmation-close").boundingBox();
+        assert(titleBox.y >= closeBox.y + closeBox.height, "Confirmation title overlaps the close control");
         assert.equal(await modal.locator("h1").evaluate(el => getComputedStyle(el).textTransform), "lowercase");
         assert.equal(await modal.locator("h1").evaluate(el => getComputedStyle(el).webkitTextStrokeWidth), "0px");
         assert.equal(await modal.locator("h1").evaluate(el => getComputedStyle(el).outlineStyle), "none");

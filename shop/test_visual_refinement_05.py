@@ -40,6 +40,14 @@ class ShopVisualRefinementTests(TestCase):
         self.assertContains(response, "Sold out")
         self.assertContains(response, '<button class="buy-btn" disabled>')
 
+    def test_payment_cancelled_copy_and_back_link(self):
+        response = self.client.get(reverse("shop:cancel"))
+        self.assertContains(response, "Payment Cancelled")
+        self.assertContains(response, "Your payment has been cancelled.")
+        self.assertContains(response, f'href="{reverse("shop:shop_index")}">Back</a>')
+        self.assertNotContains(response, "Canceled")
+        self.assertNotContains(response, "canceled")
+
     @override_settings(STRIPE_SECRET_KEY="")
     def test_shop_feedback_keeps_success_and_error_announcement_roles(self):
         response = self.client.post(

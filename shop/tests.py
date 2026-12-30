@@ -1176,6 +1176,7 @@ class CheckoutConfirmationTests(TestCase):
             response = self.client.get(self.url, {"session_id": "cs_test_owner"})
         self.assertContains(response, 'aria-modal="true"')
         self.assertContains(response, "Payment successful", html=False)
+        self.assertNotContains(response, "Order confirmed")
         self.assertContains(response, f"Order #{self.order.pk}")
         self.assertContains(response, self.product.title)
         self.assertContains(response, "Quantity: 2")

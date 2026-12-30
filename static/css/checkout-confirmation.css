@@ -34,7 +34,7 @@
 }
 
 .checkout-confirmation h1 {
-  margin: .25rem 0 1rem;
+  margin: 1.5rem 0 1rem;
   font-size: clamp(2.5rem, 8vw, 4rem);
   line-height: 1.05;
   text-align: center;
@@ -45,7 +45,6 @@
 }
 
 .checkout-confirmation h1.confirmation-pending-title {
-  margin-top: 1.5rem;
   font-size: calc(var(--modal-button-size) * 1.2);
 }
 
@@ -63,12 +62,6 @@
   color: var(--site-ink);
   line-height: 1.25;
   text-align: center;
-}
-
-.confirmation-label {
-  margin: 0;
-  color: var(--site-ink);
-  text-transform: uppercase;
 }
 
 .confirmation-reference {
