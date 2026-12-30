@@ -630,8 +630,11 @@ body.about-page .zodiac-dialog:not(.is-pointer-opened) .zodiac-close:focus-visib
 }
 
 body.about-page .zodiac-dialog:not(.is-pointer-opened) .zodiac-close:focus-visible {
-  outline: 2px solid #e0ff9a;
-  outline-offset: 4px;
+  outline: none;
+}
+
+body.about-page .zodiac-dialog:not(.is-pointer-opened) .zodiac-close:focus-visible .picnic-interactive {
+  animation: navWobbleTouch 420ms ease;
 }
 
 body.about-page .zodiac-dialog.is-pointer-opened .zodiac-close:focus-visible {

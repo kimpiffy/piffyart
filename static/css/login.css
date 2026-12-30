@@ -122,6 +122,13 @@ body.staff-dashboard-page .site-content {
   text-transform: lowercase;
 }
 
+.staff-dashboard .contact-title,
+.staff-dashboard-group h2 {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
 .staff-dashboard .contact-title:hover,
 .staff-dashboard-group h2:hover {
   text-transform: uppercase;

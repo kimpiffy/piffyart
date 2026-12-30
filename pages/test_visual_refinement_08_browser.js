@@ -140,8 +140,18 @@ async function checkZodiac(page, label) {
   await page.keyboard.press("Enter");
   await close.waitFor({ state: "visible" });
   assert(await close.evaluate(element => element === document.activeElement && element.matches(":focus-visible")));
-  assert.notEqual(await close.evaluate(element => getComputedStyle(element).outlineStyle), "none",
-    "keyboard focus indicator is missing");
+  assert.equal(await close.evaluate(element => getComputedStyle(element).outlineStyle), "none",
+    "keyboard focus should not have a box");
+  assert.equal(await glyph.evaluate(element => getComputedStyle(element).textDecorationLine), "none",
+    "keyboard focus should not have an underline");
+  assert.equal(await close.evaluate(element => getComputedStyle(element).textTransform), "uppercase",
+    "keyboard focus should change the close glyph to uppercase");
+  assert.equal(await glyph.evaluate(element => getComputedStyle(element).animationName), "none",
+    "reduced motion should stop keyboard focus animation");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  assert.equal(await glyph.evaluate(element => getComputedStyle(element).animationName), "navWobbleTouch",
+    "keyboard focus wobble is missing");
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.keyboard.press("Escape");
   assert(await dialog.isHidden(), "Escape did not close zodiac dialog");
   assert(await trigger.evaluate(element => element === document.activeElement), "Escape did not restore focus");

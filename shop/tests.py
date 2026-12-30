@@ -2762,6 +2762,25 @@ class ProductFormValidationTests(TestCase):
             pk=self.order_item.pk, order=self.order, product=self.product,
         ).exists())
 
+    def test_save_and_return_saves_valid_edit_and_returns_to_products(self):
+        response = self.client.post(
+            reverse("shop:edit_product", args=[self.product.pk]),
+            {**self.form_data(), "save_product": "exit"},
+        )
+        self.assertRedirects(response, reverse("shop:manage_products"))
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.title, "New artwork")
+
+    def test_save_and_return_keeps_invalid_edit_on_form(self):
+        response = self.client.post(
+            reverse("shop:edit_product", args=[self.product.pk]),
+            {**self.form_data(), "title": "", "save_product": "exit"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("title", response.context["form"].errors)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.title, "Existing artwork")
+
 
 class ManagementMutationSecurityTests(TestCase):
     @classmethod

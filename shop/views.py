@@ -492,6 +492,8 @@ def edit_product(request, pk):
         if form.is_valid():
             if _save_product_form(form):
                 messages.success(request, "Product updated.")
+                if request.POST.get("save_product") == "exit":
+                    return redirect("shop:manage_products")
                 return redirect("shop:edit_product", pk=pk)
     else:
         form = ProductForm(instance=product)

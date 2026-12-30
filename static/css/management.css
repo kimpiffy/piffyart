@@ -45,6 +45,8 @@
 .staff-management .message-delete-dialog h2 {
   font-family: "picnic", sans-serif;
   text-transform: lowercase;
+  width: fit-content;
+  max-width: 100%;
 }
 
 .staff-management :is(.management-page-content, .staff-orders-detail) :is(h1, h2, h3, h4, h5, h6):hover,
@@ -55,6 +57,10 @@
 
 .staff-management .management-confirmation-title {
   text-align: center;
+}
+
+.staff-management .message-delete-dialog h2 {
+  margin-inline: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -41,6 +41,12 @@ async function checkHeading(heading) {
   }));
   assert(style.font.includes("picnic"));
   assert.equal(style.transform, "lowercase");
+  const size = await heading.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return { heading: el.getBoundingClientRect().width, text: range.getBoundingClientRect().width };
+  });
+  assert(size.heading <= size.text + 1, "heading wobble area extends beyond its text");
   await heading.hover();
   assert.equal(await heading.evaluate(el => getComputedStyle(el).textTransform), "uppercase");
 }
