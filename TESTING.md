@@ -1,5 +1,13 @@
 # TESTING
 
+### 2026-12-29: Task 14 staff access control
+
+**Red/green.** Regression commit `86ab999` produced 118 failing role/method subtests before the unified staff guard. The final focused run passed **97/97**. The [access matrix](docs/task14-access-matrix.md) records expected and actual responses for all 25 identified staff endpoints, anonymous and authenticated users, GET and POST, invalid identifiers, CSRF, unchanged records and customer-order ownership. A previous full-suite run identified seven older tests expecting redirects; those tests were updated to expect the intended branded 403.
+
+**Evidence.** Isolated `DEBUG=False` Chromium checks covered anonymous staff-login redirection, customer denial and staff access at **390×844, 768×1024 and 1440×900**. [Screenshots](task14-screenshots/) use fictional users and products; seed-generated catalogue records were removed from the isolated fixture database before final capture. External requests were blocked except locally substituted Bootstrap. Physical devices, other browsers and assistive technology were not tested.
+
+**Full suite.** `.venv/bin/python manage.py test --settings=config.test_settings --noinput` ran **381 tests: 372 passed and nine skipped**. Expected mocked checkout errors were logged. No production data was accessed or changed, and no deployment was performed.
+
 ### 2026-12-29: Task 13 branded error pages
 
 **Red/green.** Regression commit `422be5b` failed for all four error cases before implementation. Focused Django checks verify real `DEBUG=False` responses for permission denial, CSRF failure, 404 and 500, their status codes, home links and absence of exception details. The 500 test also disables database execution and makes both application context processors fail.

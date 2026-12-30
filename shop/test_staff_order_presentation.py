@@ -93,12 +93,13 @@ class StaffOrderPresentationTests(TestCase):
             ):
                 with self.subTest(user=user, url=url):
                     response = self.client.get(url)
-                    self.assertEqual(response.status_code, 302)
-                    self.assertNotContains(response, self.order.email, status_code=302)
+                    status = 403 if user else 302
+                    self.assertEqual(response.status_code, status)
+                    self.assertNotContains(response, self.order.email, status_code=status)
             response = self.client.post(
                 reverse("shop:order_detail", args=[self.order.pk]), {"status": "shipped"}
             )
-            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.status_code, 403 if user else 302)
             self.order.refresh_from_db()
             self.assertEqual(self.order.status, "paid")
 

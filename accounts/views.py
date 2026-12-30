@@ -9,7 +9,7 @@ from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import render, get_object_or_404, redirect, resolve_url
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -17,7 +17,6 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 import csv
-from functools import wraps
 import logging
 import secrets
 from datetime import timedelta
@@ -27,6 +26,7 @@ from urllib.parse import urlsplit
 from pages.models import ContactMessage, NewsletterSubscriber
 from shop.cart import MAX_ID, MAX_QUANTITY, clear_cart_snapshot, positive_integer
 from shop.models import Cart, CartItem, CheckoutCartSnapshot, Order, Product, ProductVariant
+from .decorators import staff_required
 from .forms import CustomerPasswordResetForm, CustomerSetPasswordForm, RegistrationForm
 from .models import PendingRegistration, RegistrationToken, VerifiedCustomerEmail
 from .security import allow_email_request, email_key, token_hash
@@ -162,16 +162,6 @@ class StaffLoginView(CustomerLoginView):
         if request.user.is_authenticated and request.user.is_staff:
             return redirect("dashboard")
         return super().get(request, *args, **kwargs)
-
-
-def staff_required(view_func):
-    @wraps(view_func)
-    @login_required
-    def wrapped(request, *args, **kwargs):
-        if not request.user.is_staff:
-            return HttpResponseForbidden("Staff access required.")
-        return view_func(request, *args, **kwargs)
-    return wrapped
 
 
 @never_cache

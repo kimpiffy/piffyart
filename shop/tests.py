@@ -44,8 +44,8 @@ class StaffAccessTests(TestCase):
     def test_non_staff_cannot_access_shop_management(self):
         self.client.force_login(self.user)
         response = self.client.get(reverse("shop:manage_products"))
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, "/accounts/login/")
+        self.assertEqual(response.status_code, 403)
+        self.assertTemplateUsed(response, "403.html")
 
     def test_staff_can_access_shop_management(self):
         self.client.force_login(self.staff_user)

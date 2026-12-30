@@ -62,14 +62,10 @@ class CategoryManagementTests(TestCase):
             ("shop:edit_category", [self.category.pk]),
         ):
             with self.subTest(page=name):
-                self.assertRedirects(
-                    self.client.get(reverse(name, args=args)),
-                    "/accounts/login/",
-                    fetch_redirect_response=False,
-                )
-        self.assertRedirects(
-            self.client.post(reverse("shop:delete_category", args=[self.category.pk])),
-            "/accounts/login/",
-            fetch_redirect_response=False,
-        )
+                response = self.client.get(reverse(name, args=args))
+                self.assertEqual(response.status_code, 403)
+                self.assertTemplateUsed(response, "403.html")
+        response = self.client.post(reverse("shop:delete_category", args=[self.category.pk]))
+        self.assertEqual(response.status_code, 403)
+        self.assertTemplateUsed(response, "403.html")
         self.assertTrue(Category.objects.filter(pk=self.category.pk).exists())

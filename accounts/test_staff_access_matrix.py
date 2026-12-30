@@ -12,7 +12,9 @@ class StaffAccessMatrixTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         users = get_user_model()
-        cls.staff = users.objects.create_user(username="fictional-staff", is_staff=True)
+        cls.staff = users.objects.create_user(
+            username="fictional-staff", password="fictional-password", is_staff=True,
+        )
         cls.customer = users.objects.create_user(username="fictional-customer")
         cls.other = users.objects.create_user(username="fictional-other")
         cls.category = Category.objects.create(name="Fictional category")
@@ -124,9 +126,58 @@ class StaffAccessMatrixTests(TestCase):
                 self.assertEqual(client.post(reverse(name, args=args), payload).status_code, 403)
                 self.assertEqual(self.snapshot(), baseline)
 
+    def test_valid_csrf_does_not_authorise_nonstaff_mutations(self):
+        baseline = self.snapshot()
+        for user in (None, self.customer):
+            client = Client(enforce_csrf_checks=True)
+            if user:
+                client.force_login(user)
+            client.get(reverse("pages:contact"))
+            response = client.post(
+                reverse("shop:order_detail", args=[self.order.pk]),
+                {"status": "shipped"}, HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+            )
+            self.assertEqual(response.status_code, 302 if user is None else 403)
+            if user:
+                self.assertTemplateUsed(response, "403.html")
+            self.assertEqual(self.snapshot(), baseline)
+
+    def test_manipulated_identifiers_do_not_bypass_authorisation(self):
+        baseline = self.snapshot()
+        for user in (None, self.customer):
+            client = Client()
+            if user:
+                client.force_login(user)
+            for name, args, _, _, payload in self.endpoints():
+                if not args:
+                    continue
+                url = reverse(name, args=[999999 for _ in args])
+                for method in ("get", "post"):
+                    with self.subTest(user=user, endpoint=name, method=method):
+                        response = getattr(client, method)(url, payload if method == "post" else {})
+                        self.assertEqual(response.status_code, 302 if user is None else 403)
+                        if user is None:
+                            self.assertEqual(response.url, f'{reverse("staff_login")}?next={url}')
+                        else:
+                            self.assertTemplateUsed(response, "403.html")
+        self.assertEqual(self.snapshot(), baseline)
+
+    def test_staff_login_returns_to_requested_management_page(self):
+        url = reverse("shop:manage_products")
+        response = self.client.get(url)
+        self.assertEqual(response.url, f'{reverse("staff_login")}?next={url}')
+        self.assertEqual(self.client.get(response.url).status_code, 200)
+        response = self.client.post(response.url, {
+            "username": "fictional-staff", "password": "fictional-password", "next": url,
+        })
+        self.assertRedirects(response, url)
+
     def test_shared_dashboard_and_customer_order_ownership(self):
         client = Client()
-        self.assertEqual(client.get(reverse("dashboard")).status_code, 302)
+        dashboard_url = reverse("dashboard")
+        self.assertEqual(client.get(dashboard_url).url, f'{reverse("login")}?next={dashboard_url}')
+        order_url = reverse("customer_order_detail", args=[self.order.pk])
+        self.assertEqual(client.get(order_url).url, f'{reverse("login")}?next={order_url}')
         client.force_login(self.customer)
         dashboard = client.get(reverse("dashboard"))
         self.assertTemplateUsed(dashboard, "accounts/customer_dashboard.html")

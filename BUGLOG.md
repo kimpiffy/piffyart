@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 14: staff access and permission denial (29 December 2026)
+
+Staff-only shop views previously redirected signed-in customers to customer login, while message and newsletter views returned an unbranded denial; anonymous visitors were sent to customer login. Both areas now use one server-side staff check: anonymous visitors are directed to staff login with their destination preserved, and signed-in nonstaff receive the branded 403. The shared dashboard still serves customer order history to customers and the staff dashboard to staff.
+
+The staff footer link was removed without removing the login route. Customer order ownership and management mutations were checked with isolated fictional records. Staff accounts retain the existing shared `is_staff` access rather than per-feature roles. See [TESTING.md](TESTING.md#2026-12-29-task-14-staff-access-control) and the [access matrix](docs/task14-access-matrix.md).
+
 ## Task 13: branded error pages (29 December 2026)
 
 The site now shows consistent branded pages for permission-denied and CSRF failures, missing pages and server errors. The recovery link reads “home” without the previous underline and retains a visible keyboard focus indicator. CSRF reasons and exception details are not shown.
