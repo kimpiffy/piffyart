@@ -684,6 +684,7 @@ button.nav-x {
   text-align: center;
   display: inline-block;
   transform: translate(3px, 2px);
+  white-space: nowrap;
 }
 
 .nav-x__upper .nav-x__Y {

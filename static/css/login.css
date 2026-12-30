@@ -192,6 +192,11 @@ body.staff-dashboard-page .site-content {
   line-height: 1;
 }
 
+body.account-auth-page .error-page .error-home {
+  color: var(--uranium);
+  display: inline-block;
+}
+
 .error-page .error-home,
 .error-page .error-home:hover,
 .error-page .error-home:focus-visible,
@@ -199,10 +204,16 @@ body.staff-dashboard-page .site-content {
   text-decoration: none;
 }
 
-.error-page .error-home:hover,
-.error-page .error-home:focus-visible,
-.error-page .error-home:active {
-  color: #ff4bb3;
+body.account-auth-page .error-page .error-home:hover,
+body.account-auth-page .error-page .error-home:focus,
+body.account-auth-page .error-page .error-home:active {
+  color: var(--modal-pink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .error-page .error-home {
+    animation: none;
+  }
 }
 
 @media (max-height: 500px) {

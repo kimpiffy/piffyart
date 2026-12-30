@@ -33,9 +33,10 @@ export function createEdgeWarp(blobLayer) {
     blobVisuals = [];
   }
 
-  function start() {
+  function start(speed = 1) {
     stop();
     running = true;
+    const startedAt = performance.now();
 
     function frame(now) {
       if (!running) return;
@@ -46,7 +47,7 @@ export function createEdgeWarp(blobLayer) {
         return;
       }
 
-      const t = now * 0.001;
+      const t = (startedAt + (now - startedAt) * speed) * 0.001;
       for (const bv of blobVisuals) {
         const d = computePathFromModel(bv.model, t);
         bv.pathEl.setAttributeNS(null, "d", d);

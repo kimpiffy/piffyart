@@ -36,6 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const edgeWarp = createEdgeWarp(blobLayer);
   const desktopDrift = createDesktopDrift();
   const mobileDrift = createMobileDrift();
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // state
   let setIndex = 0;
@@ -123,10 +124,10 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       // edge warp animates the blob path
-      edgeWarp.start();
+      if (!reducedMotion.matches) edgeWarp.start(0.45);
 
       // mobile drift animates inner element position (safe vs slide transform)
-      mobileDrift.start(blobLayer, innerEl);
+      if (!reducedMotion.matches) mobileDrift.start(blobLayer, innerEl);
 
       return;
     }
@@ -139,8 +140,10 @@ document.addEventListener("DOMContentLoaded", () => {
       onProjectClick
     });
 
-    edgeWarp.start();
-    desktopDrift.start(blobLayer, particles);
+    if (!reducedMotion.matches) {
+      edgeWarp.start();
+      desktopDrift.start(blobLayer, particles);
+    }
   }
 
   bindControls({
@@ -176,6 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   mqTablet.addEventListener?.("change", () => render(0));
+  reducedMotion.addEventListener?.("change", () => render(0));
   window.addEventListener("resize", () => render(0));
 
   render(0);

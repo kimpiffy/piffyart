@@ -252,21 +252,36 @@ body.people-page .blob-svg path[id$="_outline"] {
 
 @media (min-width: 1200px) and (max-width: 1366px) and (orientation: portrait) and (pointer: coarse) {
   .people-carousel {
-    --people-center-size: min(69.6vw, 950.4px, calc(100dvh - var(--footer-bar-h, 52px) - 1rem));
+    --people-center-size: min(69.6vw, 600px, calc(100vh - var(--footer-bar-h, 52px) - 1rem));
+    --people-side-size: min(53.125vw, 480px);
   }
 
   .people-carousel__slot--left {
-    left: -17vw;
+    left: -20vw;
     transform: translate(0, -50%) scale(0.72);
   }
 
   .people-carousel__slot--right {
-    right: -17vw;
+    right: -20vw;
     transform: translate(0, -50%) scale(0.72);
   }
 
   .project-title-wrap {
-    bottom: max(calc(var(--footer-bar-h, 48px) + 35px), calc(50% + 48px - min(34.8vw, 475.2px)));
+    bottom: max(calc(var(--footer-bar-h, 48px) + 35px), calc(50% + 48px - min(34.8vw, 300px)));
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1199.98px) and (orientation: portrait) {
+  .people-carousel {
+    --people-center-size: min(69.6vw, 600px, calc(100vh - var(--footer-bar-h, 52px) - 1rem));
+    --people-side-size: min(53.125vw, 480px);
+  }
+
+  .people-carousel__slot--left { left: -20vw; }
+  .people-carousel__slot--right { right: -20vw; }
+
+  .project-title-wrap {
+    bottom: max(calc(var(--footer-bar-h, 48px) + 35px), calc(50% + 48px - min(34.8vw, 300px)));
   }
 }
 

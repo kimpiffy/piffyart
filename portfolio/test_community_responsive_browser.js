@@ -87,8 +87,9 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
         await page.screenshot({ path: path.join(output, `${before ? "before" : "after"}-${label}.png`) });
       }
       if (!before) {
+        const largePortrait = tablet && height > width && width >= 992;
         const expected = tablet
-          ? Math.min(width * 0.696, 950.4, height - layout.footerHeight - layout.rootSize)
+          ? Math.min(width * 0.696, largePortrait ? 600 : 950.4, height - layout.footerHeight - layout.rootSize)
           : Math.min(width * 0.87, 1188);
         assert(Math.abs(layout.center.width - expected) < 1, `${label}: ${JSON.stringify(layout)}`);
         if (tablet && height > 500) {
@@ -99,7 +100,7 @@ const bootstrap = path.dirname(require.resolve("bootstrap/package.json"));
         }
         assert(Math.abs(layout.title.x + layout.title.width / 2 - width / 2) < 2, `${label}: title not centered`);
         assert(layout.arrows.bottom <= layout.footer.top, `${label}: arrows obstructed by footer`);
-        if (label === "large-tablet" || label === "large-tablet-max") {
+        if (largePortrait) {
           assert(Math.abs(layout.title.bottom - (layout.center.bottom - 8)) < 2, `${label}: title too far from artwork`);
         }
         if (label === "large-tablet" || label === "ipad-pro-13") {

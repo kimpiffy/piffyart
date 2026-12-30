@@ -1213,14 +1213,14 @@ body.art-page .portfolio-cell:active {
 
   body.art-page .showcase {
     position: fixed !important;
-    inset: var(--site-header-h, 92px) 0 var(--footer-bar-h, 48px) !important;
+    inset: 80px 0 var(--footer-bar-h, 48px) !important;
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     padding: 0 !important;
     display: flex !important;
     flex-direction: column !important;
-    justify-content: center !important;
+    justify-content: flex-start !important;
     align-items: center !important;
     gap: 0.7rem !important;
   }
