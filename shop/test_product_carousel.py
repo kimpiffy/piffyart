@@ -29,10 +29,10 @@ class ProductCarouselPresentationTests(TestCase):
         self.assertContains(response, "Test option")
         self.assertContains(response, "Add to Cart")
 
-    def test_single_image_omits_indicators(self):
+    def test_single_image_has_indicator(self):
         self.product.images.exclude(position=0).delete()
         response = self.client.get(reverse("shop:product_detail", args=[self.product.slug]))
-        self.assertNotContains(response, 'class="carousel-dots"')
+        self.assertContains(response, 'class="carousel-dots"')
         self.assertContains(response, 'aria-label="Open product image"')
 
     def test_product_without_images_does_not_render_empty_enlargement(self):

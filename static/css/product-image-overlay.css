@@ -61,6 +61,7 @@
   height: auto;
   border: none;
   background: transparent;
+  box-shadow: none;
   cursor: pointer;
   font-family: "picnic", sans-serif;
   font-size: clamp(1.8rem, 3vw, 2.6rem);
@@ -69,6 +70,8 @@
   -webkit-text-stroke: 0;
   text-decoration: none;
   text-shadow:
+    0 0 3px rgba(9, 23, 40, 0.95),
+    0 0 8px rgba(9, 23, 40, 0.9),
     0 0 8px rgba(123, 108, 246, 0.7),
     0 0 16px rgba(123, 108, 246, 0.42);
   text-transform: lowercase;
@@ -77,11 +80,10 @@
 }
 
 .product-image-overlay__close:hover,
-.product-image-overlay__close:focus,
-.product-image-overlay__close:focus-visible,
 .product-image-overlay__close:active {
-  color: var(--pink);
   text-shadow:
+    0 0 3px rgba(9, 23, 40, 0.95),
+    0 0 8px rgba(9, 23, 40, 0.9),
     0 0 10px rgba(124, 108, 247, 0.85),
     0 0 20px rgba(124, 108, 247, 0.6),
     0 0 30px rgba(124, 108, 247, 0.4);
@@ -96,6 +98,7 @@ body.shop-page:has(.product-image-overlay[open]) {
 
 body.shop-page .product-carousel .carousel-dots {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 0.9rem;
@@ -115,15 +118,31 @@ body.shop-page .product-carousel .carousel-dot.active {
   opacity: 1;
 }
 
-body.shop-page .product-carousel .carousel-dot:disabled {
-  opacity: 0.2;
-  cursor: default;
-}
-
-body.shop-page .product-carousel .carousel-dot:focus-visible,
-body.shop-page .product-image-overlay__close:focus-visible {
+body.shop-page .product-carousel .carousel-dot:focus-visible {
   outline: 2px solid #e0ff9a;
   outline-offset: 4px;
+}
+
+body.shop-page .product-image-overlay__close:focus-visible {
+  outline: none;
+  transition: none;
+  text-shadow: 0 0 3px rgba(9, 23, 40, 0.95), 0 0 8px rgba(9, 23, 40, 0.9),
+    0 0 12px var(--uranium), 0 0 22px var(--pink);
+}
+
+@media (forced-colors: active) {
+  body.shop-page .product-image-overlay__close:focus-visible {
+    outline: 2px solid ButtonText;
+    outline-offset: 4px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1366px) and (min-height: 600px) and (pointer: coarse) {
+  body.shop-page .product-carousel {
+    width: 60%;
+    margin-left: auto;
+    margin-right: auto;
+  }
 }
 
 @media (max-width: 576px) {

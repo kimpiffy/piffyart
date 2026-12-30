@@ -28,9 +28,9 @@
                              loading="lazy">
                     </div>
 
-                    {% if images|length > 1 %}
-                        <div class="carousel-dots"></div>
+                    <div class="carousel-dots"></div>
                         
+                    {% if images|length > 1 %}
                         <!-- Hidden image data for carousel -->
                         <div class="carousel-images-data" style="display: none;">
                             {% for img in images %}

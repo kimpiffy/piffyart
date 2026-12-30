@@ -17,23 +17,12 @@ function initProductCarousel() {
   const dots = [];
   const colors = ["lilac", "pink", "uranium"];
 
-  function nextIndexFor(position) {
-    for (let offset = 1; offset <= images.length; offset++) {
-      const index = (currentIndex + offset) % images.length;
-      if (index % 3 === position) return index;
-    }
-    return null;
-  }
-
   function update() {
     mainImage.src = images[currentIndex].src;
     mainImage.alt = images[currentIndex].alt;
-    dots.forEach((dot, position) => {
-      const target = nextIndexFor(position);
-      dot.disabled = target === null;
-      dot.classList.toggle("active", currentIndex % 3 === position);
-      if (target !== null) dot.setAttribute("aria-label", `Show image ${target + 1} of ${images.length}`);
-      dot.setAttribute("aria-pressed", String(currentIndex % 3 === position));
+    dots.forEach((dot, index) => {
+      dot.classList.toggle("active", currentIndex === index);
+      dot.setAttribute("aria-pressed", String(currentIndex === index));
     });
   }
 
@@ -53,14 +42,13 @@ function initProductCarousel() {
   }
 
   if (dotsContainer) {
-    colors.forEach((color, position) => {
+    images.forEach((_, index) => {
       const dot = document.createElement("button");
       dot.type = "button";
-      dot.className = `carousel-dot site-preloader__dot site-preloader__dot--${color}`;
+      dot.className = `carousel-dot site-preloader__dot site-preloader__dot--${colors[index % colors.length]}`;
+      dot.setAttribute("aria-label", `Show image ${index + 1} of ${images.length}`);
       dot.addEventListener("click", () => {
-        const target = nextIndexFor(position);
-        if (target === null) return;
-        currentIndex = target;
+        currentIndex = index;
         update();
         startPlayback();
       });
