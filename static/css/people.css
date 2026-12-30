@@ -250,6 +250,26 @@ body.people-page .blob-svg path[id$="_outline"] {
   pointer-events: none;
 }
 
+@media (min-width: 1200px) and (max-width: 1366px) and (orientation: portrait) and (pointer: coarse) {
+  .people-carousel {
+    --people-center-size: min(69.6vw, 950.4px, calc(100dvh - var(--footer-bar-h, 52px) - 1rem));
+  }
+
+  .people-carousel__slot--left {
+    left: -17vw;
+    transform: translate(0, -50%) scale(0.72);
+  }
+
+  .people-carousel__slot--right {
+    right: -17vw;
+    transform: translate(0, -50%) scale(0.72);
+  }
+
+  .project-title-wrap {
+    bottom: max(calc(var(--footer-bar-h, 48px) + 35px), calc(50% + 48px - min(34.8vw, 475.2px)));
+  }
+}
+
 .project-title-chip {
   pointer-events: auto;
   appearance: none;
