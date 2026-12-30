@@ -619,16 +619,23 @@ body.about-page .zodiac-close {
   font-size: 2rem;
   line-height: 1;
   text-transform: lowercase;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
   cursor: pointer;
 }
 
-body.about-page .zodiac-close:is(:hover, :focus-visible, :active) {
+body.about-page .zodiac-close:is(:hover, :active),
+body.about-page .zodiac-dialog:not(.is-pointer-opened) .zodiac-close:focus-visible {
   text-transform: uppercase;
 }
 
-body.about-page .zodiac-close:focus-visible {
+body.about-page .zodiac-dialog:not(.is-pointer-opened) .zodiac-close:focus-visible {
   outline: 2px solid #e0ff9a;
   outline-offset: 4px;
+}
+
+body.about-page .zodiac-dialog.is-pointer-opened .zodiac-close:focus-visible {
+  outline: none;
 }
 
 body.about-page .zodiac-details {

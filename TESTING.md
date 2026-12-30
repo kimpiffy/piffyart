@@ -2,6 +2,12 @@
 
 Historical testing screenshots were removed from the repository after an owner-confirmed backup. The written results and automated tests below are retained.
 
+### 2026-12-30: Visual Refinement 08 transitions and zodiac close
+
+The incoming preloader used to be removed after loading, leaving no outgoing cover. In sampled real navigations the fixed footer stayed at the viewport bottom, so the intermittent reported jump was not reproduced. The preloader is now reused as an immediate opaque departure cover, with back-navigation and interrupted-navigation recovery. WebKit also showed the zodiac close button's keyboard focus outline after a pointer opened the dialog; pointer opening no longer shows that outline, while keyboard focus retains it. The shared close glyph explicitly has no text stroke.
+
+The [browser regression](pages/test_visual_refinement_08_browser.js) sampled 335 animation frames across 24 actual footer-link and About-word navigations from short and long pages at 390×844, 768×1024, 1024×1366 and 1440×900 in Chromium and WebKit. The sampled footer stayed at the viewport bottom. The checks covered the departure cover, back navigation, interrupted-navigation recovery, all three zodiac sections, default and hover states, keyboard focus, Escape and reduced motion. The existing Bio, About close-control and Task 07 hero regressions passed. The full Django suite ran **414 tests: 405 passed and nine PostgreSQL row-locking tests skipped**. Temporary screenshots and frame traces were captured for review; physical devices and Safari itself were not tested.
+
 ### 2026-12-30: Final deployment preparation
 
 The full isolated SQLite suite ran **414 tests: 405 passed and nine PostgreSQL row-locking tests skipped**. Django system and migration consistency checks passed. A production-style configuration check and isolated WhiteNoise manifest collection passed with test credentials and SQLite; these do not verify Render's actual environment or database.

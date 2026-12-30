@@ -39,11 +39,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const trigger = event.target.closest(".bio-zodiac");
     if (!trigger) return;
     zodiacTrigger = trigger;
+    zodiacDialog.classList.toggle("is-pointer-opened", event.detail > 0);
     zodiacDialog.showModal();
     zodiacClose.focus();
   });
   zodiacClose.addEventListener("click", () => zodiacDialog.close());
   zodiacDialog.addEventListener("keydown", event => {
+    zodiacDialog.classList.remove("is-pointer-opened");
     if (event.key === "Escape") event.stopPropagation();
   });
   zodiacDialog.addEventListener("close", () => {
