@@ -36,12 +36,12 @@
   cancel.addEventListener("click", () => dialog.close());
   dialog.addEventListener("keydown", event => {
     if (event.key !== "Tab") return;
-    if (event.shiftKey && document.activeElement === cancel) {
-      event.preventDefault();
-      confirm.focus();
-    } else if (!event.shiftKey && document.activeElement === confirm) {
+    if (event.shiftKey && document.activeElement === confirm) {
       event.preventDefault();
       cancel.focus();
+    } else if (!event.shiftKey && document.activeElement === cancel) {
+      event.preventDefault();
+      confirm.focus();
     }
   });
   dialog.addEventListener("close", () => {

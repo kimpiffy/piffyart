@@ -10,6 +10,7 @@
   const dialog = document.getElementById("bulk-delete-dialog");
   const description = document.getElementById("bulk-delete-description");
   const cancel = document.getElementById("cancel-message-delete");
+  const confirm = dialog.querySelector('button[type="submit"]');
   const error = document.getElementById("message-selection-error");
 
   const displayed = () => checkboxes.filter(box => box.closest("tr").getClientRects().length > 0);
@@ -50,6 +51,16 @@
     cancel.focus();
   });
   cancel.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("keydown", event => {
+    if (event.key !== "Tab") return;
+    if (event.shiftKey && document.activeElement === confirm) {
+      event.preventDefault();
+      cancel.focus();
+    } else if (!event.shiftKey && document.activeElement === cancel) {
+      event.preventDefault();
+      confirm.focus();
+    }
+  });
   dialog.addEventListener("close", () => trigger.focus());
   form.addEventListener("submit", event => {
     if (!dialog.open || !checkboxes.some(box => box.checked)) event.preventDefault();

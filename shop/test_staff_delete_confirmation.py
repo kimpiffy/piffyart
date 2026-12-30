@@ -43,7 +43,7 @@ class StaffDeleteConfirmationTests(TestCase):
             with self.subTest(endpoint=name):
                 response = self.client.post(reverse(name, args=args), data)
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "Confirm delete")
+                self.assertContains(response, 'name="confirm_delete" value="yes" class="btn management-delete">Delete</button>')
                 self.assertContains(response, "Cancel")
                 self.assertContains(
                     response, 'class="message-delete-dialog management-confirmation"'

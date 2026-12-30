@@ -118,6 +118,21 @@ body.staff-dashboard-page .site-content {
 
 .staff-dashboard-group h2 {
   color: var(--pink);
+  font-family: "picnic", sans-serif;
+  text-transform: lowercase;
+}
+
+.staff-dashboard .contact-title:hover,
+.staff-dashboard-group h2:hover {
+  text-transform: uppercase;
+  animation: navWobbleTouch 420ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-dashboard .contact-title:hover,
+  .staff-dashboard-group h2:hover {
+    animation: none;
+  }
 }
 
 .staff-dashboard-group ul {

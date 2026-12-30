@@ -56,7 +56,7 @@ async function login(page) {
         const dialog = page.locator("#staff-delete-dialog");
         const trigger = page.locator(selector).first();
         const cancel = dialog.getByRole("button", { name: "Cancel" });
-        const confirm = dialog.getByRole("button", { name: "Confirm delete" });
+        const confirm = dialog.getByRole("button", { name: "Delete", exact: true });
         assert(!(await dialog.isVisible()), "closed dialog must be hidden");
         if (name === "bulk") {
           await trigger.click();
@@ -72,9 +72,9 @@ async function login(page) {
         assert(await dialog.isVisible(), `${name}: dialog did not open`);
         assert.match(await dialog.innerText(), expected);
         assert(await cancel.evaluate(element => document.activeElement === element));
-        await page.keyboard.press("Shift+Tab");
-        assert(await confirm.evaluate(element => document.activeElement === element));
         await page.keyboard.press("Tab");
+        assert(await confirm.evaluate(element => document.activeElement === element));
+        await page.keyboard.press("Shift+Tab");
         assert(await cancel.evaluate(element => document.activeElement === element));
         const box = await dialog.boundingBox();
         assert(box && box.x >= -1 && box.x + box.width <= width + 1 && box.y >= 0 && box.y + box.height <= height + 1);
@@ -107,7 +107,7 @@ async function login(page) {
         await page.getByRole("button", { name: "Delete selected" }).click();
         await Promise.all([
           page.waitForURL("**/accounts/dashboard/messages/"),
-          bulkMessages.getByRole("button", { name: "Confirm delete" }).click(),
+          bulkMessages.getByRole("button", { name: "Delete", exact: true }).click(),
         ]);
         assert.match(await page.locator('[role="alert"]').first().innerText(), /1 message deleted/i);
       }
@@ -120,11 +120,11 @@ async function login(page) {
         const fallback = await nojs.newPage();
         await fallback.goto(`${base}/accounts/dashboard/newsletter/`);
         await fallback.getByRole("button", { name: "Delete", exact: true }).click();
-        assert.match(await fallback.locator("body").innerText(), /Confirm delete/i);
+        assert.match(await fallback.locator("body").innerText(), /Confirm deletion/i);
         await fallback.getByRole("link", { name: "Cancel", exact: true }).click();
         assert.equal(await fallback.getByRole("button", { name: "Delete", exact: true }).count(), 1);
         await fallback.getByRole("button", { name: "Delete", exact: true }).click();
-        await fallback.getByRole("button", { name: "Confirm delete", exact: true }).click();
+        await fallback.getByRole("button", { name: "Delete", exact: true }).click();
         assert.match(await fallback.locator('[role="alert"]').first().innerText(), /Subscriber deleted/i);
         await nojs.close();
       }

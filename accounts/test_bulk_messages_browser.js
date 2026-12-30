@@ -55,7 +55,7 @@ async function bounds(locator, width, height, footer = false) {
       const count = page.locator("#selected-message-count");
       const dialog = page.getByRole("dialog", { name: "Delete messages?" });
       const cancel = dialog.getByRole("button", { name: "Cancel" });
-      const confirm = dialog.getByRole("button", { name: "Confirm delete" });
+      const confirm = dialog.getByRole("button", { name: "Delete", exact: true });
 
       assert.equal(await boxes.count(), 3);
       const remainingId = await boxes.nth(1).inputValue();

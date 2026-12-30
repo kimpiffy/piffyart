@@ -1,6 +1,6 @@
 {% extends "dashboard_base.html" %}
 {% block content %}
-<h1>Confirm deletion</h1>
+<h1 class="management-confirmation-title">Confirm deletion</h1>
 <div class="message-delete-dialog management-confirmation">
   <h2>{{ description }}</h2>
   <p>{{ warning }}</p>
@@ -9,8 +9,8 @@
     {% csrf_token %}
     {% for id in selected_ids %}<input type="hidden" name="selected_products[]" value="{{ id }}">{% endfor %}
     <div class="message-delete-actions">
+      <button type="submit" name="confirm_delete" value="yes" class="btn management-delete">Delete</button>
       <a href="{{ cancel_url }}" class="btn management-view">Cancel</a>
-      <button type="submit" name="confirm_delete" value="yes" class="btn management-delete">Confirm delete</button>
     </div>
   </form>
 </div>
