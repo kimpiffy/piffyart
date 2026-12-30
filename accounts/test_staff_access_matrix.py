@@ -43,6 +43,7 @@ class StaffAccessMatrixTests(TestCase):
         product_data = {
             "title": "Changed product", "category": category.pk, "price": "14.00",
             "stock": 7, "stock_at_load": product.stock, "is_active": "on",
+            "shipping_type": "small", "shipping_units": 1,
         }
         variant_data = {"name": "Changed variant", "stock": 2, "stock_at_load": variant.stock, "price_adjust": "1.00"}
         # name, args, staff GET, staff POST, attempted POST payload

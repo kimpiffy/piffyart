@@ -11,6 +11,7 @@
 
 {% block content %}
 <div class="shop-stage">
+  <p><a class="shop-back" href="{% url 'pages:delivery_returns' %}">Delivery &amp; Returns</a></p>
   <div class="shop-grid" id="shopGrid">
     {% for product in products %}
       {% with imgs=product.images.all|slice:"0:2" %}

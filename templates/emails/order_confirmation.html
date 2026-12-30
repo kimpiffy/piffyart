@@ -10,6 +10,7 @@
     <ul style="padding-left:20px;">
       {% for item in items %}<li>{{ item.product_title|default:item.product.title }}{% if item.variant_description %} ({{ item.variant_description }}){% endif %} — Quantity: {{ item.quantity }}{% if item.unit_price is not None %} — £{{ item.unit_price }} each{% endif %}</li>{% endfor %}
     </ul>
+    {% if order.delivery_charge is not None %}<p>Delivery: £{{ order.delivery_charge }}</p>{% endif %}
     <p style="border-top:1px solid #7b6cf6;padding-top:16px;"><strong>Total: £{{ order.total_price }}</strong></p>
     {% if order.shipping_name or order.shipping_address1 or order.shipping_city or order.shipping_postcode or order.shipping_country %}
     <h2 style="font-size:18px;color:#e0ff9a;">Delivery information</h2>
@@ -20,6 +21,15 @@
       {% if order.shipping_city %}{{ order.shipping_city }} {% endif %}{{ order.shipping_postcode|default_if_none:"" }}<br>
       {{ order.shipping_country|default_if_none:"" }}
     </p>
+    {% endif %}
+    {% if order.delivery_charge is not None %}
+    <h2 style="font-size:18px;color:#e0ff9a;">Delivery and returns</h2>
+    <p>UK delivery is by Royal Mail Tracked 48. Orders are dispatched in 2–5 working days.</p>
+    <p>For eligible online orders you may cancel without giving a reason until 14 days after receipt (or receipt of the last item). Notify us by email or post, then return any goods received within 14 days. You pay the direct cost of a change-of-mind return; your rights for faulty or misdescribed goods are unaffected. For an eligible cancellation of the whole order we refund the goods and standard delivery without undue delay, no later than 14 days after receiving the goods or earlier evidence of return, or 14 days after cancellation if goods were not supplied. A deduction may apply for handling beyond what is necessary to inspect the goods. Certain exceptions apply, including goods made to your specifications or clearly personalised.</p>
+    <p>Contact: <a href="mailto:piffyinfo@gmail.com" style="color:#e0ff9a;">piffyinfo@gmail.com</a><br>
+      Return address: Kim Piffy, Barn Out Back, Great Catley, Bosbury, Ledbury, HR8 1QN</p>
+    <p><a href="{{ delivery_policy_url }}" style="color:#e0ff9a;">Delivery and returns policy, including an optional cancellation form</a></p>
+    <p>Optional cancellation form: I wish to cancel my order for ____. Ordered on / received on ____. Customer name and address ____. Signature (paper only) ____. Date ____.</p>
     {% endif %}
     <p>Thank you for supporting Piffy Studio.</p>
   </div>

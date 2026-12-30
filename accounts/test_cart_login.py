@@ -49,7 +49,7 @@ class CartLoginTests(TestCase):
         return process_verified_checkout(snapshot.stripe_session_id, {
             "id": snapshot.stripe_session_id,
             "client_reference_id": snapshot.reservation_key,
-            "mode": "payment", "currency": "gbp", "amount_total": 2400,
+            "mode": "payment", "currency": "gbp", "amount_total": 2750,
             "payment_status": "paid", "customer_details": {"email": "guest@example.test"},
         }, "checkout.session.completed")
 
@@ -145,7 +145,7 @@ class PostgreSQLCartLoginConcurrencyTests(TransactionTestCase):
                 snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id=session_id)
                 checkout = {
                     "id": session_id, "client_reference_id": snapshot.reservation_key,
-                    "mode": "payment", "currency": "gbp", "amount_total": 2000,
+                    "mode": "payment", "currency": "gbp", "amount_total": 2350,
                     "payment_status": "paid", "customer_details": {"email": "guest@example.test"},
                 }
                 locked, release = Event(), Event()

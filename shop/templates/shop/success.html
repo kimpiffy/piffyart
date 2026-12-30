@@ -23,6 +23,7 @@
           <li>Item details are not available yet.</li>
         {% endfor %}
       </ul>
+      {% if order.delivery_charge is not None %}<p>Delivery: £{{ order.delivery_charge }}</p>{% endif %}
       <p class="confirmation-total"><strong>Total</strong><strong>£{{ order.total_price }}</strong></p>
     {% else %}
       <p class="confirmation-label">Checkout</p>

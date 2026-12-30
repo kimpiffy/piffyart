@@ -21,6 +21,7 @@ from shop.cart import (
     clear_cart_snapshot, clear_purchased_cart, clear_stored_guest_cart, item_error, positive_integer,
 )
 from shop.forms import CategoryForm, ProductForm, VariantForm
+from shop.delivery import calculate_delivery
 from shop.order_email import send_order_confirmation
 from shop.reservations import (
     ReservationUnavailable, create_provider_session, release_reservation, reserve_checkout,
@@ -267,9 +268,21 @@ def cancel(request):
 
 def cart_view(request):
     items = cart_items(request)
+    subtotal = cart_total(items)
+    delivery = None
+    delivery_error = ""
+    if items and not any(item["error"] for item in items):
+        try:
+            delivery = Decimal(calculate_delivery(items)) / 100
+        except ValueError as exc:
+            logger.error("Invalid delivery configuration: %s", exc)
+            delivery_error = "Delivery is unavailable for an item. Please contact the studio."
     return render(request, "shop/cart.html", {
         "items": items,
-        "total": cart_total(items),
+        "subtotal": subtotal,
+        "delivery": delivery,
+        "delivery_error": delivery_error,
+        "total": subtotal + delivery if delivery is not None else None,
         "seo": build_seo(
             request,
             title="Cart | Kim Piffy",
@@ -830,9 +843,10 @@ def process_verified_checkout(session_id, checkout, event_type):
             logger.error("Stripe checkout does not match its reservation")
             return 503
         if snapshot.reservation_key:
+            delivery_amount = snapshot.delivery_amount if snapshot.delivery_amount is not None else 0
             if not valid_purchase_lines(snapshot.lines) or sum(
                 line["unit_amount"] * line["quantity"] for line in snapshot.lines
-            ) != amount:
+            ) + delivery_amount != amount:
                 logger.error("Checkout amount does not match the reservation")
                 return 503
             if pending_association:
@@ -875,7 +889,8 @@ def process_verified_checkout(session_id, checkout, event_type):
         if not valid_purchase_lines(snapshot.lines):
             logger.error("Paid checkout lacks reliable purchase-time details")
             return 503
-        if sum(line["unit_amount"] * line["quantity"] for line in snapshot.lines) != amount:
+        delivery_amount = snapshot.delivery_amount if snapshot.delivery_amount is not None else 0
+        if sum(line["unit_amount"] * line["quantity"] for line in snapshot.lines) + delivery_amount != amount:
             logger.error("Paid checkout amount does not match the checkout snapshot")
             return 503
         products = Product.objects.in_bulk({line["product"] for line in snapshot.lines})
@@ -890,6 +905,7 @@ def process_verified_checkout(session_id, checkout, event_type):
             user_id=snapshot.user_id,
             email=customer_details.get("email"),
             total_price=Decimal(amount) / 100,
+            delivery_charge=Decimal(delivery_amount) / 100 if snapshot.delivery_amount is not None else None,
             stripe_session_id=session_id,
             stripe_payment_intent=checkout.get("payment_intent"),
             shipping_name=shipping_details.get("name") or customer_details.get("name"),

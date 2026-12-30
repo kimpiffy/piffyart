@@ -95,6 +95,15 @@ def about(request):
     )
 
 
+def delivery_returns(request):
+    return render(request, "pages/delivery_returns.html", {
+        "seo": build_seo(
+            request, title="Delivery & Returns | Kim Piffy",
+            description="UK delivery charges and returns information.",
+        ),
+    })
+
+
 def contact_client_address(request):
     if settings.CONTACT_BEHIND_PROXY and not settings.CONTACT_TRUSTED_IP_HEADER:
         logger.warning("Contact IP rate limiting unavailable: trusted proxy header is not configured.")

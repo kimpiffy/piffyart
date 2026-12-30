@@ -7,6 +7,8 @@ Order #{{ order.id }}
 Items:
 {% for item in items %}- {{ item.product_title|default:item.product.title }}{% if item.variant_description %} ({{ item.variant_description }}){% endif %} — Quantity: {{ item.quantity }}{% if item.unit_price is not None %} — £{{ item.unit_price }} each{% endif %}
 {% endfor %}
+{% if order.delivery_charge is not None %}Delivery: £{{ order.delivery_charge }}
+{% endif %}
 Total: £{{ order.total_price }}
 {% if order.shipping_name or order.shipping_address1 or order.shipping_city or order.shipping_postcode or order.shipping_country %}
 Delivery information:
@@ -16,5 +18,16 @@ Delivery information:
 {% endif %}{% if order.shipping_city %}{{ order.shipping_city }} {% endif %}{% if order.shipping_postcode %}{{ order.shipping_postcode }}
 {% endif %}{% if order.shipping_country %}{{ order.shipping_country }}
 {% endif %}{% endif %}
+{% if order.delivery_charge is not None %}
+Delivery is UK-only by Royal Mail Tracked 48. Orders are dispatched in 2–5 working days.
+
+For eligible online orders you may cancel without giving a reason until 14 days after receipt (or receipt of the last item in the order). Notify us by email or post, then return any goods received within 14 days. You pay the direct cost of a change-of-mind return; your rights for faulty or misdescribed goods are unaffected. For an eligible cancellation of the whole order we refund the goods and standard delivery without undue delay, no later than 14 days after receiving the goods or earlier evidence of return, or 14 days after cancellation if goods were not supplied. A deduction may apply for handling beyond what is necessary to inspect the goods. Certain exceptions apply, including goods made to your specifications or clearly personalised.
+
+Contact: piffyinfo@gmail.com
+Return address: Kim Piffy, Barn Out Back, Great Catley, Bosbury, Ledbury, HR8 1QN
+Delivery and returns policy, including an optional cancellation form: {{ delivery_policy_url }}
+
+Optional cancellation form: I wish to cancel my order for ____. Ordered on / received on ____. Customer name and address ____. Signature (paper only) ____. Date ____.
+{% endif %}
 Thank you for supporting Piffy Studio.
 {% endautoescape %}

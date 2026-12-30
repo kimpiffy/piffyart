@@ -1501,7 +1501,7 @@ class CheckoutCartClearanceTests(TestCase):
         }
         checkout = {
             "id": "cs_webhook", "payment_status": "paid", "mode": "payment",
-            "currency": "gbp", "amount_total": 2000, "customer_details": {},
+            "currency": "gbp", "amount_total": 2350, "customer_details": {},
             "client_reference_id": CheckoutCartSnapshot.objects.get(
                 stripe_session_id="cs_webhook"
             ).reservation_key,
@@ -1527,7 +1527,7 @@ class CheckoutCartClearanceTests(TestCase):
         snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id="cs_guest_abandoned")
         checkout = {
             "id": "cs_guest_abandoned", "payment_status": "paid", "mode": "payment",
-            "currency": "gbp", "amount_total": 2000, "customer_details": {},
+            "currency": "gbp", "amount_total": 2350, "customer_details": {},
             "client_reference_id": snapshot.reservation_key,
         }
         event = {"type": "checkout.session.completed", "data": {"object": {"id": checkout["id"]}}}
@@ -1554,7 +1554,7 @@ class CheckoutCartClearanceTests(TestCase):
         snapshot = CheckoutCartSnapshot.objects.get(stripe_session_id="cs_guest_now")
         checkout = {
             "id": snapshot.stripe_session_id, "payment_status": "paid", "mode": "payment",
-            "currency": "gbp", "amount_total": 2000, "customer_details": {},
+            "currency": "gbp", "amount_total": 2350, "customer_details": {},
             "client_reference_id": snapshot.reservation_key,
         }
         event = {"type": "checkout.session.completed", "data": {"object": {"id": checkout["id"]}}}
@@ -1664,7 +1664,7 @@ class CheckoutReservationTests(TestCase):
         checkout = {
             "id": snapshot.stripe_session_id, "payment_status": payment_status,
             "status": status, "mode": "payment", "currency": "gbp",
-            "amount_total": 1000, "client_reference_id": snapshot.reservation_key,
+            "amount_total": 1350, "client_reference_id": snapshot.reservation_key,
             "customer_details": {"email": "buyer@example.test"},
         }
         with patch("shop.views.stripe.Webhook.construct_event", return_value=event), \
@@ -1808,7 +1808,7 @@ class CheckoutReservationTests(TestCase):
         checkout = {
             "id": snapshot.stripe_session_id, "payment_status": "unpaid",
             "status": "expired", "mode": "payment", "currency": "gbp",
-            "amount_total": 1000, "client_reference_id": snapshot.reservation_key,
+            "amount_total": 1350, "client_reference_id": snapshot.reservation_key,
         }
         with patch("shop.reservations.stripe.checkout.Session.retrieve", return_value=checkout):
             call_command("reconcile_checkouts", stdout=io.StringIO())
@@ -1863,7 +1863,7 @@ class CheckoutReservationTests(TestCase):
         snapshot.save(update_fields=["reservation_created_at"])
         checkout = {
             "id": "cs_manually_found", "payment_status": "unpaid", "status": "expired",
-            "mode": "payment", "currency": "gbp", "amount_total": 1000,
+            "mode": "payment", "currency": "gbp", "amount_total": 1350,
             "client_reference_id": snapshot.reservation_key,
         }
         with patch("shop.reservations.stripe.checkout.Session.retrieve", return_value=checkout), \
@@ -1957,7 +1957,7 @@ class PostgreSQLCheckoutConcurrencyTests(TransactionTestCase):
         snapshot = CheckoutCartSnapshot.objects.get()
         checkout = {
             "id": snapshot.stripe_session_id, "payment_status": "paid", "status": "complete",
-            "mode": "payment", "currency": "gbp", "amount_total": 1000,
+            "mode": "payment", "currency": "gbp", "amount_total": 1350,
             "client_reference_id": snapshot.reservation_key,
             "customer_details": {"email": "buyer@example.test"},
         }
@@ -2039,7 +2039,8 @@ class StockManagementConcurrencyTests(TestCase):
                                 "price_adjust": "0", "product": product.pk}
                     else:
                         data = {"title": "Changed", "slug": product.slug, "category": category.pk,
-                                "price": "10.00", "stock": "1", "stock_at_load": "1"}
+                                "price": "10.00", "stock": "1", "stock_at_load": "1",
+                                "shipping_type": "small", "shipping_units": "1"}
                     response = self.client.post(url, data)
                     self.assertEqual(response.status_code, 200)
                     self.assertContains(response, "Stock changed")
@@ -2134,7 +2135,7 @@ class OrderConfirmationEmailTests(TestCase):
         ).first()
         return {
             "id": "cs_mail_fixture", "payment_status": payment_status,
-            "mode": "payment", "currency": "gbp", "amount_total": 2750,
+            "mode": "payment", "currency": "gbp", "amount_total": 3100,
             "client_reference_id": snapshot.reservation_key if snapshot else None,
             "payment_intent": "pi_fixture",
             "customer_details": {"email": email, "name": "Buyer"},
@@ -2176,7 +2177,7 @@ class OrderConfirmationEmailTests(TestCase):
         self.assertEqual(response.status_code, 200)
         order = Order.objects.get(stripe_session_id="cs_mail_fixture")
         self.assertEqual(order.user_id, self.user.pk if authenticated else None)
-        self.assertEqual(str(order.total_price), "27.50")
+        self.assertEqual(str(order.total_price), "31.00")
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
         self.assertEqual(message.to, ["buyer@example.test"])
@@ -2185,7 +2186,7 @@ class OrderConfirmationEmailTests(TestCase):
         self.assertIn(str(order.pk), message.subject)
         for content in (
             f"Order #{order.pk}", "Print <One>", "2", "Studio card", "1",
-            "27.50", "Buyer", "1 Fixture Street", "Flat 2", "London",
+            "31.00", "Buyer", "1 Fixture Street", "Flat 2", "London",
             "SW1A 1AA", "GB",
         ):
             self.assertIn(content, message.body)
@@ -2193,7 +2194,7 @@ class OrderConfirmationEmailTests(TestCase):
         html, mime_type = message.alternatives[0]
         self.assertEqual(mime_type, "text/html")
         self.assertIn("Print &lt;One&gt;", html)
-        self.assertIn("27.50", html)
+        self.assertIn("31.00", html)
         self.assertIn("#031624", html)
         self.assertEqual(order.items.count(), 2)
 
@@ -2245,7 +2246,7 @@ class OrderConfirmationEmailTests(TestCase):
         variant.save()
 
         checkout = self.checkout_data()
-        checkout["amount_total"] = 2500
+        checkout["amount_total"] = 2850
         self.assertEqual(self.notify(checkout).status_code, 200)
         item = Order.objects.get(stripe_session_id="cs_mail_fixture").items.get()
         self.assertEqual(
@@ -2656,6 +2657,8 @@ class ProductFormValidationTests(TestCase):
             "stock": "2",
             "stock_at_load": "3",
             "featured": "on",
+            "shipping_type": "small",
+            "shipping_units": "1",
         }
 
     def test_invalid_create_and_edit_preserve_values_errors_and_records(self):
@@ -3231,7 +3234,7 @@ class CartValidationTests(TestCase):
                         (line["price_data"]["unit_amount"], line["quantity"])
                         for line in create_session.call_args.kwargs["line_items"]
                     )
-                    self.assertEqual(prices, [(900, 1), (1250, 2)])
+                    self.assertEqual(prices, [(350, 1), (900, 1), (1250, 2)])
 
     def test_invalid_variant_and_quantity_do_not_mutate_carts(self):
         for user in (None, self.user):

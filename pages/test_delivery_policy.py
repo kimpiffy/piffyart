@@ -35,3 +35,10 @@ class DeliveryPolicyTests(TestCase):
         self.assertContains(detail, f'{reverse("pages:contact")}?return_order={order.pk}')
         response = self.client.get(reverse("pages:contact"), {"return_order": order.pk})
         self.assertContains(response, f"request a return for order #{order.pk}")
+
+    def test_customer_login_has_policy_link_in_page_content(self):
+        response = self.client.get(reverse("login"))
+        self.assertContains(
+            response, f'<p><a href="{reverse("pages:delivery_returns")}">Delivery &amp; Returns</a></p>',
+            html=True,
+        )

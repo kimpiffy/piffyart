@@ -1836,6 +1836,24 @@ button.buy-btn:active {
   margin-top: 2rem;
 }
 
+.cart-summary > p {
+  color: var(--community-uranium);
+}
+
+.cart-delivery-link {
+  color: var(--community-lilac);
+  font-family: "velvelyne-regular", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: underline;
+}
+
+.cart-delivery-link:hover,
+.cart-delivery-link:focus-visible {
+  color: var(--community-uranium);
+}
+
 .cart-total {
   margin: 0;
   color: var(--community-pink);

@@ -7,7 +7,9 @@ from django.core.exceptions import ValidationError
 from django.core.mail import BadHeaderError, EmailMultiAlternatives
 from django.core.validators import validate_email
 from django.template.loader import render_to_string
+from django.urls import reverse
 
+from pages.seo import canonical_base_url
 from .models import CheckoutCartSnapshot
 
 
@@ -22,7 +24,10 @@ def send_order_confirmation(snapshot_id):
     try:
         validate_email(order.email or "")
         validate_email(parseaddr(settings.DEFAULT_FROM_EMAIL or "")[1])
-        context = {"order": order, "items": order.items.select_related("product")}
+        context = {
+            "order": order, "items": order.items.select_related("product"),
+            "delivery_policy_url": canonical_base_url() + reverse("pages:delivery_returns"),
+        }
         message = EmailMultiAlternatives(
             subject=f"Your Piffy Studio order #{order.pk}",
             body=render_to_string("emails/order_confirmation.txt", context),

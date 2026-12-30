@@ -10,6 +10,7 @@
   <p>Signed in as {{ user.email|default:user.username }}.</p>
   {% if user.is_staff %}<p><a href="{% url 'dashboard' %}">Staff dashboard</a></p>{% endif %}
   <p><a href="{% url 'shop:shop_index' %}">Continue shopping</a></p>
+  <p><a href="{% url 'pages:delivery_returns' %}">Delivery &amp; Returns</a></p>
   <h2 class="customer-history-heading">Order history</h2>
   {% for order in orders %}
     <article class="account-order">

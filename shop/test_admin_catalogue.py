@@ -46,7 +46,8 @@ class AdminCatalogueTests(TestCase):
         return {
             "title": "Fictional product", "slug": "fictional-product",
             "category": str(self.category.pk), "description": "Fictional description",
-            "price": "12.50", "stock": "4", "is_active": "on", **overrides,
+            "price": "12.50", "stock": "4", "is_active": "on",
+            "shipping_type": "small", "shipping_units": "1", **overrides,
         }
 
     def variant_data(self, **overrides):

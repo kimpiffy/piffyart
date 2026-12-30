@@ -36,6 +36,7 @@
             <h5>Order Info</h5>
             <p class="mb-1">
                 Placed: {{ order.created_at|date:"Y-m-d H:i" }}<br>
+                Delivery: {% if order.delivery_charge is not None %}£{{ order.delivery_charge }}{% else %}Not recorded{% endif %}<br>
                 Total: <strong>£{{ order.total_price }}</strong><br>
                 Stripe Session: {{ order.stripe_session_id }}<br>
                 Payment Intent: {{ order.stripe_payment_intent }}<br>

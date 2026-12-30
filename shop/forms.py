@@ -55,7 +55,9 @@ class ProductForm(StockSafeModelForm):
             'description',
             'price',
             'stock',
-            'featured'
+            'featured',
+            'shipping_type',
+            'shipping_units',
         ]
 
     def clean_title(self):

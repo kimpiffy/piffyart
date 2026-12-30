@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from config import settings
 from .cart import checkout_cart_lines, item_error
+from .delivery import calculate_delivery
 from .models import CartItem, CheckoutCartSnapshot, Product, ProductVariant, StockReservationLine
 
 
@@ -72,6 +73,12 @@ def reserve_checkout(request, items):
             if not model.objects.filter(pk=pk, stock__gte=quantity).update(stock=F("stock") - quantity):
                 raise ReservationUnavailable("The requested quantity is no longer available.")
 
+        try:
+            delivery_amount = calculate_delivery(items)
+        except ValueError as exc:
+            logger.error("Invalid delivery configuration: %s", exc)
+            raise ReservationUnavailable("Delivery is unavailable for an item. Please contact the studio.") from exc
+
         lines = checkout_cart_lines(request, items)
         line_items = []
         for item in items:
@@ -85,6 +92,14 @@ def reserve_checkout(request, items):
                 },
                 "quantity": item["quantity"],
             })
+        line_items.append({
+            "price_data": {
+                "currency": "gbp",
+                "product_data": {"name": "Royal Mail Tracked 48 delivery"},
+                "unit_amount": delivery_amount,
+            },
+            "quantity": 1,
+        })
         created_at = timezone.now()
         payload = {
             "payment_method_types": ["card"], "mode": "payment",
@@ -103,6 +118,7 @@ def reserve_checkout(request, items):
             user=request.user if request.user.is_authenticated else None,
             lines=lines, reservation_key=key, reservation_status="creating",
             stripe_request=payload, reservation_created_at=created_at,
+            delivery_amount=delivery_amount,
             guest_session_key=request.session.session_key if not request.user.is_authenticated else None,
         )
         for (product_id, variant_id), quantity in sorted(totals.items()):

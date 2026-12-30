@@ -7,7 +7,6 @@
 <div class="cart-page-shell">
 
     <h1 class="cart-page-title">Your Cart</h1>
-
     {% include "components/messages.html" %}
 
     {% if items %}
@@ -70,7 +69,11 @@
     </div>
 
     <div class="cart-summary">
-        <h3 class="cart-total">Total: £{{ total }}</h3>
+        <p>Subtotal: £{{ subtotal|floatformat:2 }}</p>
+        {% if delivery is not None %}
+        <p>Royal Mail Tracked 48 delivery (UK): £{{ delivery|floatformat:2 }}</p>
+        <h3 class="cart-total">Total: £{{ total|floatformat:2 }}</h3>
+        <a class="cart-delivery-link" href="{% url 'pages:delivery_returns' %}">Delivery &amp; Returns</a>
 
         <form action="{% url 'shop:create_checkout_session' %}" method="POST" class="cart-checkout-form">
             {% csrf_token %}
@@ -78,6 +81,9 @@
                 checkout
             </button>
         </form>
+        {% else %}
+        <p role="alert">{{ delivery_error|default:"Please resolve your cart items before checkout." }}</p>
+        {% endif %}
     </div>
 
     <p class="shop-back-row cart-back-row">
