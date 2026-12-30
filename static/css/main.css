@@ -101,6 +101,15 @@ body {
   transform: scale(1.03);
 }
 
+.site-preloader.is-leaving {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none;
+  transform: none;
+  transition: none;
+  background-color: #031624;
+}
+
 .site-preloader__dots {
   display: flex;
   align-items: center;
@@ -793,6 +802,14 @@ a.shop-back:active,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .site-preloader {
+    transition: none;
+  }
+
+  .site-preloader .site-preloader__dot {
+    animation: none;
+  }
+
   .picnic-interactive,
   .nav-action,
   .nav-action--top,

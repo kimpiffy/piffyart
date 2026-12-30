@@ -68,14 +68,36 @@
     (function () {
       const preloader = document.getElementById('site-preloader');
       if (!preloader) return;
+      let leaving = false;
+      let recoveryTimer;
 
       const startHide = () => {
+        if (leaving) return;
         preloader.classList.add('is-hidden');
         document.body.classList.add('preloader-complete');
-        window.setTimeout(() => {
-          preloader.remove();
-        }, 650);
       };
+
+      window.addEventListener('beforeunload', () => {
+        window.clearTimeout(recoveryTimer);
+        leaving = true;
+        preloader.classList.add('is-leaving');
+        preloader.classList.remove('is-hidden');
+        recoveryTimer = window.setTimeout(() => {
+          if (document.visibilityState === 'visible') {
+            leaving = false;
+            preloader.classList.remove('is-leaving');
+            startHide();
+          }
+        }, 5000);
+      });
+
+      window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        window.clearTimeout(recoveryTimer);
+        leaving = false;
+        preloader.classList.remove('is-leaving');
+        startHide();
+      });
 
       const hideWhenReady = () => {
         if (document.fonts && document.fonts.ready) {
