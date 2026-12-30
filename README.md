@@ -114,7 +114,6 @@ These are implementation details, not an accessibility or responsive pass result
 | Art | `/work/art/` | Art portfolio and project details. |
 | Digital | `/work/digital/` | Digital work portfolio and project interactions. |
 | Community | `/work/people/` | Community/creative-health work and project details. |
-| Industry | `/work/industry/` | Brand-guidelines/document viewer. |
 
 Named routes are maintained in `pages/urls.py` and `portfolio/urls.py`. Community project detail routes are registered at `/community/<slug>/`.
 
@@ -176,7 +175,7 @@ Authenticated routes under `/accounts/` include a dashboard, contact-message and
 | Django app | Responsibility |
 |---|---|
 | `pages` | Home, About, Contact, contact/newsletter models, SEO metadata, sitemap and robots support. |
-| `portfolio` | Art, Digital, Community and Industry portfolio views and project data. |
+| `portfolio` | Art, Digital and Community portfolio views and project data. |
 | `shop` | Catalogue, cart, orders, product media, likes, Stripe integration and staff shop management. |
 | `accounts` | Customer verification, login/logout, order history, rate limiting, dashboard and staff administration. |
 | `interactions` | Creative-prompt API endpoint and generation/fallback logic. |
@@ -248,7 +247,7 @@ These items come from the code and the read-only Gateway Qualifications assessme
 
 ### Functional and payment limitations
 
-- **Styles publication retired:** The standalone InDesign publication was intentionally removed after production-equivalent static collection reproduced a missing-font failure. Its old route and assets are no longer part of the application. The separate Industry brand-guidelines viewer and its original PDF asset have been preserved. Regression and collection evidence is recorded in [TESTING.md](TESTING.md).
+- **Publications retired:** The standalone Styles publication and the Industry brand-guidelines viewer are no longer part of the application. Historical regression and collection evidence is recorded in [TESTING.md](TESTING.md).
 - **Legacy and uncertain checkouts:** Old snapshots cannot establish purchase-time totals; reconcile existing sessions before deployment and review any remaining legacy or uncertain sessions manually. Live provider behavior is not verified.
 - **Stock and cart clearance:** Reservation safety requires PostgreSQL row locking and controlled inventory edits. Direct database writes can invalidate stock; other session backends may require a guest's next visit for clearance. Lost sessions cannot be cleared.
 - **Webhook and email reliability:** New snapshot-backed notifications are deduplicated; failed or uncertain email attempts require manual review, not automatic retry. Exactly-once inbox delivery is not guaranteed.

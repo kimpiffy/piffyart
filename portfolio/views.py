@@ -1,10 +1,7 @@
-from pathlib import Path
-
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.safestring import mark_safe
-from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from pages.seo import build_seo
 
@@ -855,64 +852,6 @@ def people(request):
             "section_h1": "Creative Health and Participatory Practice",
         },
     )
-
-
-def industry(request):
-    title = "Industry Brand Guidelines | Kim Piffy"
-    description = "View Kim Piffy's industry brand guidelines."
-    return render(
-        request,
-        "portfolio/industry.html",
-        {
-            "pdf_url": reverse("portfolio:industry_brand_guidelines_pdf"),
-            "seo": build_seo(
-                request,
-                title=title,
-                description=description,
-                og_title=title,
-                og_description=description,
-                twitter_title=title,
-                twitter_description=description,
-            ),
-            "section_h1": "Industry Brand Guidelines",
-        },
-    )
-
-
-@xframe_options_sameorigin
-def industry_brand_guidelines_pdf(request):
-    project_root = Path(__file__).resolve().parent.parent
-
-    preferred_candidates = [
-        project_root / "KIM PIFFY WEBSITE - BRAND GUIDLINES.pdf",
-        project_root / "KIM PIFFY WEBSITE - BRAND GUIDELINES.pdf",
-        project_root / "static" / "docs" / "brand-guidelines.pdf",
-        project_root / "kim piffy website guidlines pdf",
-        project_root / "kim piffy website guidelines pdf",
-    ]
-
-    pdf_path = next((path for path in preferred_candidates if path.exists()), None)
-
-    if pdf_path is None:
-        # Last-resort fallback: pick the most recently modified PDF in project root/static/docs.
-        fallback_pdfs = []
-        for folder in (project_root, project_root / "static" / "docs"):
-            if not folder.exists():
-                continue
-            fallback_pdfs.extend(
-                p for p in folder.glob("*.pdf")
-                if p.is_file() and "cv" not in p.name.lower()
-            )
-
-        if fallback_pdfs:
-            pdf_path = max(fallback_pdfs, key=lambda p: p.stat().st_mtime)
-
-    if pdf_path is None:
-        raise Http404("Brand guidelines PDF not found")
-
-    response = FileResponse(pdf_path.open("rb"), content_type="application/pdf")
-    response["Content-Disposition"] = 'inline; filename="kim-piffy-website-brand-guidelines.pdf"'
-    return response
 
 
 def community_project_detail(request, slug):

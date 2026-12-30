@@ -157,7 +157,6 @@
 ./portfolio/templates/portfolio/community_project_detail.html
 ./portfolio/templates/portfolio/community_wishing_tree.html
 ./portfolio/templates/portfolio/digital.html
-./portfolio/templates/portfolio/industry.html
 ./portfolio/templates/portfolio/people.html
 ./portfolio/tests.py
 ./portfolio/urls.py
@@ -222,7 +221,6 @@
 ./shot.js
 ./static/css/about.css
 ./static/css/art.css
-./static/css/brand-guidelines.css
 ./static/css/community-project.css
 ./static/css/contact.css
 ./static/css/dashboard.css
@@ -233,7 +231,6 @@
 ./static/css/people.css
 ./static/css/project.css
 ./static/css/shop.css
-./static/docs/brand-guidelines.pdf
 ./static/fonts/PicNic.woff
 ./static/fonts/PicNic.woff2
 ./static/fonts/Velvelyne-Regular.woff
@@ -497,7 +494,6 @@
 ./static/js/art/ui/renderDesktop.js
 ./static/js/art/ui/renderMobile.js
 ./static/js/art/utils.js
-./static/js/brand-guidelines.js
 ./static/js/bulkdelete.js
 ./static/js/contact.js
 ./static/js/contactmodal.js

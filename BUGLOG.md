@@ -1,5 +1,11 @@
 # Piffy Studio Development and Bug Log
 
+## Task 15: Industry Guidelines retirement (30 December 2026)
+
+The Industry Guidelines viewer was intentionally removed from scope, including its page and PDF routes, template, dedicated PDF and viewer assets. Its former routes now return the branded 404. The separate CV PDF and shared website assets remain in place; earlier restoration history and audit evidence are retained.
+
+See [TESTING.md](TESTING.md#2026-12-30-task-15-industry-guidelines-retirement) for regression, link and static-file checks.
+
 ## Task 14: staff access and permission denial (29 December 2026)
 
 Staff-only shop views previously redirected signed-in customers to customer login, while message and newsletter views returned an unbranded denial; anonymous visitors were sent to customer login. Both areas now use one server-side staff check: anonymous visitors are directed to staff login with their destination preserved, and signed-in nonstaff receive the branded 403. The shared dashboard still serves customer order history to customers and the staff dashboard to staff.

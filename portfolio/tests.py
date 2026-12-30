@@ -25,6 +25,7 @@ class RetiredStylesPublicationTests(TestCase):
     @override_settings(DEBUG=False)
     def test_industry_routes_are_removed_and_show_branded_404(self):
         for path in (
+            "/work/industry",
             "/work/industry/",
             "/work/industry/brand-guidelines.pdf",
             "/work/industry/brand-guidelines.pdf/",

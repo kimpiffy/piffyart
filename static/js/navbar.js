@@ -411,7 +411,6 @@
       'digital-page',
       'people-page',
       'community-project-page',
-      'brand-guidelines-page',
       'contact-body',
       'account-page'
     ];

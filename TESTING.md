@@ -1,5 +1,13 @@
 # TESTING
 
+### 2026-12-30: Task 15 Industry Guidelines retirement
+
+The viewer was intentionally removed from scope. Regression commit `05252b5` produced eight expected failures before removal; the focused portfolio, navigation and production-manifest static collection checks then passed **10/10**. Former page and PDF URLs, including slash variants, return the branded 404 with `DEBUG=False`. The separate CV PDF remains available.
+
+An isolated rendered-page check covered seven public pages, 21 unique local link paths and 20 referenced static assets: no broken links or missing assets were found in that scope. The production-equivalent manifest collection test also passed. Historical audit and prior restoration records remain unchanged.
+
+The full suite ran **381 tests: 372 passed and nine skipped** using `config.test_settings`. Expected mocked checkout errors were logged. No deployment was performed.
+
 ### 2026-12-29: Task 14 staff access control
 
 **Red/green.** Regression commit `86ab999` produced 118 failing role/method subtests before the unified staff guard. The final focused run passed **97/97**. The [access matrix](docs/task14-access-matrix.md) records expected and actual responses for all 25 identified staff endpoints, anonymous and authenticated users, GET and POST, invalid identifiers, CSRF, unchanged records and customer-order ownership. A previous full-suite run identified seven older tests expecting redirects; those tests were updated to expect the intended branded 403.
@@ -323,8 +331,8 @@ These configuration tests were added in Task 002; they run the settings module i
 | `AUTO-HOME-NAV-001` | `pages.tests.HomepageNavigationTests.test_homepage_bio_modal_keeps_live_links_without_styles` | Keeps the Art, Digital, Community, Shop and Contact links, verifies their destinations return 200, and ensures no Styles route/CTA remains in the homepage data or desktop/mobile bio scripts. | PASS — 2026-12-09 |
 | `AUTO-HOME-NAV-002` | `pages.tests.HomepageNavigationTests.test_footer_navigation_contains_requested_links` | Confirms footer navigation contains About, Shop, Contact and Login in order. | PASS — 2026-12-09 |
 | `AUTO-PORT-002` | `portfolio.tests.RetiredStylesPublicationTests.test_styles_publication_route_is_removed` | Confirms both the retired publication route and its old PDF alias return 404. | PASS — Task 002A |
-| `AUTO-PORT-003` | `portfolio.tests.RetiredStylesPublicationTests.test_industry_route_still_renders_brand_guidelines` | Confirms the Industry page renders its own brand-guidelines viewer rather than redirecting to Styles. | PASS — Task 002A |
-| `AUTO-PORT-004` | `portfolio.tests.RetiredStylesPublicationTests.test_industry_pdf_route_serves_repository_guidelines_pdf` | Confirms the Industry PDF endpoint serves the repository's exact brand-guidelines asset, not an arbitrary PDF. | PASS — Task 002A |
+| `AUTO-PORT-003` | `portfolio.tests.RetiredStylesPublicationTests.test_industry_routes_are_removed_and_show_branded_404` | Confirms the retired Industry routes render the branded 404 and no longer reverse. | PASS — Task 15 |
+| `AUTO-PORT-004` | `portfolio.tests.RetiredStylesPublicationTests.test_retired_assets_are_removed_without_removing_cv` | Confirms the retired viewer assets are absent and the separate CV PDF remains available. | PASS — Task 15 |
 
 ### Task 003: management mutation regressions
 
@@ -957,7 +965,6 @@ No comprehensive manual test record or browser screenshots were found in the rep
 | `MAN-BROWSER-002` | About | TODO | Exercise desktop/mobile interactions; inspect text, images and navigation. | Content remains readable and controls usable at tested sizes. | TODO | TODO — not evidenced | TODO |
 | `MAN-BROWSER-003` | Art and Digital portfolios | TODO | Navigate projects, open/close overlays, resize and rotate. | Project content, overlays and scrolling work as intended. | TODO | TODO — not evidenced | TODO |
 | `MAN-BROWSER-004` | Community/project details | TODO | Open a project, use gallery controls and return to project list; check keyboard and touch input. | Project navigation and gallery controls work for tested input methods. | TODO | TODO — not evidenced | TODO |
-| `MAN-BROWSER-005` | Industry brand-guidelines viewer | TODO | Open the viewer, use page controls/fallback links, resize and test mobile scrolling. | The Industry document and fallback remain usable at tested sizes; the retired Styles publication is not linked. | TODO | TODO — not evidenced | TODO |
 | `MAN-BROWSER-006` | Contact and footer | TODO | Submit valid/invalid forms, open/close success feedback, operate footer links/touch controls. | Validation and feedback are understandable; controls work with tested input methods. | TODO | TODO — not evidenced | TODO |
 | `MAN-BROWSER-007` | Shop, cart and product details | TODO | Browse products, open details, add/update/remove cart items, check totals and galleries. | Correct products, quantities, totals and images are shown through the cart flow. | TODO | TODO — not evidenced | TODO |
 | `MAN-BROWSER-008` | Login and staff dashboard | TODO | Check sign-in/out and staff-only routes with staff and non-staff accounts. | Authentication and authorization match the intended permissions. | TODO | TODO — not evidenced | TODO |

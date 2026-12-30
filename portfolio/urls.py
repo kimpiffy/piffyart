@@ -1,5 +1,5 @@
 # portfolio/urls.py
-from django.urls import path, re_path
+from django.urls import path
 from . import views
 
 app_name = 'portfolio'  # Define the namespace for portfolio app
@@ -9,10 +9,4 @@ urlpatterns = [
     path('digital/', views.digital, name='digital'),  # Corrected name
     path('art/', views.art, name='art'),  # Corrected name
     path('art/<slug:slug>/', views.art_project_detail, name='art_project_detail'),
-    path('industry/', views.industry, name='industry'),
-    re_path(
-        r'^industry/brand-guidelines\.pdf/?$',
-        views.industry_brand_guidelines_pdf,
-        name='industry_brand_guidelines_pdf',
-    ),
 ]
