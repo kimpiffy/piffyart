@@ -1,8 +1,6 @@
-import hashlib
-from pathlib import Path
-
-from django.test import TestCase
-from django.urls import reverse
+from django.contrib.staticfiles import finders
+from django.test import TestCase, override_settings
+from django.urls import NoReverseMatch, reverse
 
 
 class CommunityProjectTests(TestCase):
@@ -24,31 +22,24 @@ class RetiredStylesPublicationTests(TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 404)
 
-    def test_industry_route_still_renders_brand_guidelines(self):
-        response = self.client.get(reverse("portfolio:industry"))
+    @override_settings(DEBUG=False)
+    def test_industry_routes_are_removed_and_show_branded_404(self):
+        for path in (
+            "/work/industry/",
+            "/work/industry/brand-guidelines.pdf",
+            "/work/industry/brand-guidelines.pdf/",
+        ):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 404)
+                self.assertTemplateUsed(response, "404.html")
+                self.assertContains(response, 'href="/"', status_code=404)
+        for name in ("portfolio:industry", "portfolio:industry_brand_guidelines_pdf"):
+            with self.subTest(name=name), self.assertRaises(NoReverseMatch):
+                reverse(name)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Brand guidelines")
-
-    def test_industry_pdf_route_serves_repository_guidelines_pdf(self):
-        guidelines_pdf = (
-            Path(__file__).resolve().parent.parent
-            / "static"
-            / "docs"
-            / "brand-guidelines.pdf"
-        )
-        self.assertTrue(guidelines_pdf.is_file())
-        if not guidelines_pdf.is_file():
-            return
-
-        expected_digest = hashlib.sha256(guidelines_pdf.read_bytes()).digest()
-        response = self.client.get(
-            reverse("portfolio:industry_brand_guidelines_pdf")
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Content-Type"], "application/pdf")
-        actual_digest = hashlib.sha256(
-            b"".join(response.streaming_content)
-        ).digest()
-        self.assertEqual(actual_digest, expected_digest)
+    def test_retired_assets_are_removed_without_removing_cv(self):
+        for asset in ("docs/brand-guidelines.pdf", "css/brand-guidelines.css", "js/brand-guidelines.js"):
+            with self.subTest(asset=asset):
+                self.assertIsNone(finders.find(asset))
+        self.assertIsNotNone(finders.find("kimpiffycv.pdf"))
