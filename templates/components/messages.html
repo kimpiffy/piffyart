@@ -1,3 +1,7 @@
 {% for message in messages %}
+{% if shop_feedback %}
+<div class="feedback-banner" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}"><span class="feedback-banner__text">{{ message }}</span></div>
+{% else %}
 <div class="alert alert-secondary" role="alert">{{ message }}</div>
+{% endif %}
 {% endfor %}

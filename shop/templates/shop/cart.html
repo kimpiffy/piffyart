@@ -7,7 +7,7 @@
 <div class="cart-page-shell">
 
     <h1 class="cart-page-title">Your Cart</h1>
-    {% include "components/messages.html" %}
+    {% include "components/messages.html" with shop_feedback=True %}
 
     {% if items %}
     <div class="cart-table-wrap">
@@ -38,12 +38,12 @@
                         </div>
                     </td>
 
-                    <td>
+                    <td class="cart-quantity-cell">
                         {% if item.id %}
                         <form id="update-form-{{ item.id }}" method="POST" action="{% url 'shop:update_cart_item' item.id %}" class="cart-qty-form">
                             {% csrf_token %}
                             <div class="cart-qty-wrap">
-                                <input type="number" name="quantity" value="{{ item.quantity }}" min="1" class="cart-qty-input">
+                                <input type="number" name="quantity" value="{{ item.quantity }}" min="1" class="cart-qty-input" aria-label="Quantity for {{ item.product.title|default:item.title }}{% if item.variant %}, {{ item.variant.name }}{% endif %}">
                             </div>
                         </form>
                         {% endif %}

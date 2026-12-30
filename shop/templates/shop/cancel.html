@@ -4,9 +4,9 @@
 {% block body_class %}shop-page{% endblock %}
 
 {% block content %}
-<div class="cart-page-shell">
+<div class="cart-page-shell payment-cancelled">
   <h1 class="cart-page-title">Payment Canceled</h1>
   <p>Your payment has been canceled. If you have any issues, please contact support.</p>
-  <a href="{% url 'shop:shop_index' %}">Back to Shop</a>
+  <a class="shop-back" href="{% url 'shop:shop_index' %}">Back to Shop</a>
 </div>
 {% endblock %}

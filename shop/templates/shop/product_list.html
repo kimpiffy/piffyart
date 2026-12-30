@@ -11,7 +11,6 @@
 
 {% block content %}
 <div class="shop-stage">
-  <p><a class="shop-back" href="{% url 'pages:delivery_returns' %}">Delivery &amp; Returns</a></p>
   <div class="shop-grid" id="shopGrid">
     {% for product in products %}
       {% with imgs=product.images.all|slice:"0:2" %}
@@ -39,6 +38,9 @@
 
         <div class="meta-row">
           <div class="price">£{{ product.price }}</div>
+          {% if product.has_variants and not product.has_stocked_variants or not product.has_variants and product.stock == 0 %}
+            <span class="product-sold-out">Sold out</span>
+          {% endif %}
 
           <button class="like" type="button" data-product="{{ product.id }}" aria-label="Like {{ product.title }}">
             <span class="like-heart" aria-hidden="true">♡</span>

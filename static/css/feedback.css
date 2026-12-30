@@ -1,0 +1,25 @@
+.feedback-banner {
+  position: fixed;
+  left: 50%;
+  top: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 12000;
+  width: min(640px, calc(100vw - 2rem));
+  background: rgba(123, 108, 246, 0.96);
+  border: 1px solid rgba(255, 75, 179, 0.9);
+  border-radius: 999px;
+  box-shadow: 0 10px 28px rgba(3, 22, 36, 0.25);
+  padding: 0.8rem 1.2rem;
+  pointer-events: none;
+}
+
+.feedback-banner__text {
+  display: block;
+  margin: 0;
+  text-align: center;
+  color: #031624;
+  font-family: "velvelyne-regular", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}

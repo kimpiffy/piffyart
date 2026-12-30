@@ -53,7 +53,7 @@
 
                  <p class="product-description">{{ product.description|linebreaks }}</p>
 
-                {% include "components/messages.html" %}
+                {% include "components/messages.html" with shop_feedback=True %}
                 <form method="POST" action="{% url 'shop:add_to_cart' product.id %}">
                     {% csrf_token %}
                 {% if variants %}
@@ -65,9 +65,10 @@
                     <noscript><p>The price of your selected option will be shown in your cart.</p></noscript>
                 {% endif %}
 
-                <div class="product-price" id="productPrice" aria-live="polite" aria-atomic="true">{% if selected_variant %}£{{ selected_variant.final_price|floatformat:2 }}{% elif variants %}Unavailable{% else %}£{{ product.price|floatformat:2 }}{% endif %}</div>
+                <div class="product-price" id="productPrice" aria-live="polite" aria-atomic="true">{% if selected_variant %}£{{ selected_variant.final_price|floatformat:2 }}{% elif sold_out and sold_out_price is not None %}{% if variants %}From {% endif %}£{{ sold_out_price|floatformat:2 }}{% elif variants %}Unavailable{% else %}£{{ product.price|floatformat:2 }}{% endif %}</div>
+                {% if sold_out %}<p class="product-sold-out">Sold out</p>{% endif %}
 
-                    <button class="buy-btn"{% if variants and not selected_variant %} disabled{% endif %}>
+                    <button class="buy-btn"{% if sold_out or variants and not selected_variant %} disabled{% endif %}>
                         Add to Cart
                     </button>
                 </form>

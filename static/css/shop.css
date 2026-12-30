@@ -201,6 +201,12 @@ body.shop-page .nav-panel {
   .shop-grid{ --shop-card-size: 350px; }
 }
 
+@media (min-width: 577px) and (max-width: 991.98px) {
+  .shop-grid .product-image-link {
+    width: 85%;
+  }
+}
+
 .product-card{
   display: flex;
   flex-direction: column;
@@ -216,6 +222,10 @@ body.shop-page .nav-panel {
   font-size: 13px;
   letter-spacing: 1px;
   opacity: .92;
+}
+
+.product-sold-out {
+  color: var(--pink);
 }
 
 .product-title{

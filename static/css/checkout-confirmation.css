@@ -8,10 +8,10 @@
   margin: auto;
   padding: clamp(1.5rem, 5vw, 3rem);
   overflow: auto;
-  border: 2px solid var(--pink);
+  border: 0;
   border-radius: 28px;
-  background: var(--site-ink);
-  color: var(--community-cream);
+  background: var(--modal-pink);
+  color: var(--site-ink);
   box-shadow: 0 0 32px rgba(255, 75, 179, .3);
   font-family: "velvelyne-regular", ui-monospace, monospace;
   font-size: 1rem;
@@ -23,13 +23,25 @@
   background: rgba(3, 22, 36, .72);
 }
 
+.checkout-confirmation h1,
+.checkout-confirmation h2 {
+  color: var(--site-ink);
+  font-family: picnic, sans-serif;
+  text-transform: lowercase;
+  -webkit-text-stroke: 0;
+  text-stroke: 0;
+  transform-origin: center;
+}
+
 .checkout-confirmation h1 {
   margin: .25rem 0 1rem;
-  color: var(--uranium);
-  font-family: picnic, sans-serif;
   font-size: clamp(2.5rem, 8vw, 4rem);
   line-height: 1.05;
   text-align: center;
+}
+
+.checkout-confirmation h1:focus {
+  outline: none;
 }
 
 .checkout-confirmation h2 {
@@ -37,14 +49,24 @@
   font-size: 1.1rem;
 }
 
+.checkout-confirmation :is(h1, h2):hover {
+  text-transform: uppercase;
+  animation: navWobbleTouch 420ms ease;
+}
+
+#confirmation-message {
+  color: var(--site-ink);
+  text-align: center;
+}
+
 .confirmation-label {
   margin: 0;
-  color: var(--pink);
+  color: var(--site-ink);
   text-transform: uppercase;
 }
 
 .confirmation-reference {
-  color: var(--uranium);
+  color: var(--site-ink);
 }
 
 .confirmation-items {
@@ -60,7 +82,7 @@
   justify-content: space-between;
   gap: .25rem 1rem;
   padding: .75rem 0;
-  border-bottom: 1px solid var(--lilac);
+  border-bottom: 1px solid var(--site-ink);
 }
 
 .confirmation-items li span:first-child {
@@ -76,7 +98,8 @@
   position: absolute;
   top: 1rem;
   right: 1.25rem;
-  color: var(--community-cream);
+  color: #000;
+  font-family: picnic, sans-serif;
   font-size: 2rem;
   line-height: 1;
   text-decoration: none;
@@ -85,6 +108,7 @@
 
 .confirmation-close:is(:hover, :focus-visible, :active) {
   text-transform: uppercase;
+  animation: navWobbleTouch 420ms ease;
 }
 
 .confirmation-continue {
@@ -92,12 +116,28 @@
   width: fit-content;
   max-width: 100%;
   margin: 1rem auto 0;
+  color: inherit;
+  font-family: picnic, sans-serif;
+  font-size: clamp(1.6rem, 2.6vw, 2.5rem);
+  line-height: 1.1;
   text-align: center;
   text-decoration: none;
+  text-transform: lowercase;
+}
+
+.confirmation-continue:is(:hover, :focus-visible, :active) {
+  text-transform: uppercase;
 }
 
 .confirmation-close:focus-visible,
 .confirmation-continue:focus-visible {
-  outline: 3px solid var(--uranium);
+  outline: 3px solid var(--site-ink);
   outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkout-confirmation :is(h1, h2):hover,
+  .confirmation-close:is(:hover, :focus-visible, :active) {
+    animation: none;
+  }
 }

@@ -10,6 +10,7 @@ from accounts.decorators import staff_required
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef
 from django.db.models.deletion import ProtectedError
 from django.utils.html import strip_tags
 import stripe
@@ -64,7 +65,11 @@ def get_session_cart(request):
 # ===========================================================
 
 def product_list(request):
-    products = Product.objects.filter(is_active=True).order_by('-created_at')
+    variants = ProductVariant.objects.filter(product_id=OuterRef("pk"))
+    products = Product.objects.filter(is_active=True).annotate(
+        has_variants=Exists(variants),
+        has_stocked_variants=Exists(variants.filter(stock__gt=0)),
+    ).order_by('-created_at')
     title = "Shop Artwork and Editions | Kim Piffy"
     description = (
         "Browse artworks, editions and available pieces by Kim Piffy."
@@ -95,6 +100,11 @@ def product_detail(request, slug):
         (variant for variant in variants if variant.stock > 0 and variant.final_price >= 0),
         None,
     )
+    sold_out = all(variant.stock == 0 for variant in variants) if variants else product.stock == 0
+    valid_prices = [variant.final_price for variant in variants if variant.final_price >= 0]
+    sold_out_price = min(valid_prices) if variants and valid_prices else (
+        product.price if not variants and product.price >= 0 else None
+    )
 
     description = strip_tags(product.description or "Artwork by Kim Piffy")
     description = " ".join(description.split())[:240]
@@ -106,6 +116,8 @@ def product_detail(request, slug):
         "images": images,
         "variants": variants,
         "selected_variant": selected_variant,
+        "sold_out": sold_out,
+        "sold_out_price": sold_out_price,
         "seo": build_seo(
             request,
             title=title,

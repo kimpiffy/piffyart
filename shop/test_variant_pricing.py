@@ -44,10 +44,11 @@ class VariantPricingTests(TestCase):
         self.assertContains(response, f'value="{self.other.pk}" data-price="£23.75"')
         self.assertContains(response, 'aria-atomic="true">£12.50</div>')
 
-    def test_all_unavailable_variants_do_not_show_a_purchasable_price(self):
+    def test_all_sold_out_variants_show_a_reference_price_without_enabling_purchase(self):
         self.product.variants.update(stock=0)
         response = self.detail(self.product)
-        self.assertContains(response, 'aria-atomic="true">Unavailable</div>')
+        self.assertContains(response, 'aria-atomic="true">From £12.50</div>')
+        self.assertContains(response, "Sold out")
         self.assertContains(response, '<button class="buy-btn" disabled>')
 
     def test_invalid_negative_variant_price_is_unavailable(self):

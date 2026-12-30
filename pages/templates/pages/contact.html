@@ -120,8 +120,8 @@
 
   {% if request.method == "GET" %}{% for message in messages %}
     {% if 'contact-success' in message.tags %}
-      <div class="contact-success-banner" aria-live="polite">
-        <p class="contact-success-banner__text">{{ message }}</p>
+      <div class="contact-success-banner feedback-banner" aria-live="polite">
+        <p class="contact-success-banner__text feedback-banner__text">{{ message }}</p>
       </div>
 
       <div class="contact-modal-overlay"

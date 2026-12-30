@@ -1696,6 +1696,7 @@ button.buy-btn:active {
   text-transform: lowercase;
   color: var(--community-uranium);
   -webkit-text-stroke: 0.8px var(--community-pink);
+  text-shadow: var(--nav-glow);
 }
 
 .cart-table-wrap {
@@ -1815,6 +1816,11 @@ button.buy-btn:active {
   transition: background-color 160ms ease, color 160ms ease, transform 160ms ease, border-color 160ms ease;
 }
 
+.cart-remove-btn {
+  color: var(--community-pink);
+  border-color: var(--community-pink);
+}
+
 .cart-remove-btn:hover,
 .cart-remove-btn:focus,
 .cart-remove-btn:active,
@@ -1902,6 +1908,25 @@ button.buy-btn:active {
   text-transform: uppercase;
 }
 
+.payment-cancelled {
+  text-align: center;
+}
+
+.payment-cancelled p {
+  color: var(--community-pink);
+}
+
+.payment-cancelled .cart-page-title:hover {
+  text-transform: uppercase;
+  animation: navWobbleTouch 420ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .payment-cancelled .cart-page-title:hover {
+    animation: none;
+  }
+}
+
 .shop-back-row {
   position: fixed;
   left: 50%;
@@ -1943,6 +1968,68 @@ a.shop-back:active {
 }
 
 @media (max-width: 767px) {
+  .cart-page-shell {
+    width: calc(100% - 2rem);
+  }
+
+  .cart-table-wrap,
+  .cart-table,
+  .cart-table tbody,
+  .cart-table tr {
+    display: block;
+  }
+
+  .cart-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cart-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid rgba(224, 255, 154, 0.35);
+  }
+
+  .cart-table td {
+    display: block;
+    min-width: 0;
+  }
+
+  .cart-product-cell,
+  .cart-action-cell {
+    grid-column: 1 / -1;
+  }
+
+  .cart-product-meta {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .cart-product-meta > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cart-quantity-cell::before,
+  .cart-line-total::before {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: var(--community-lilac);
+  }
+
+  .cart-quantity-cell::before { content: "Quantity"; }
+  .cart-line-total::before { content: "Total"; }
+
+  .cart-action-group {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
   .product-container {
     width: min(100%, calc(100vw - clamp(20px, 5vw, 36px)));
     padding: clamp(5.625rem, 20vw, 7.5rem) 0 clamp(5.625rem, 20vw, 7.5rem);
