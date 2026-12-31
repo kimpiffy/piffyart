@@ -15,10 +15,22 @@
 }
 
 .staff-management .management-nav .navbar-brand {
+  display: inline-grid;
   font-family: "picnic", sans-serif;
   font-weight: 700;
   color: var(--lilac, #7b6cf6) !important;
   text-transform: lowercase;
+}
+
+.staff-management .management-nav .navbar-brand span,
+.staff-management .management-nav .navbar-brand::after {
+  grid-area: 1 / 1;
+}
+
+.staff-management .management-nav .navbar-brand::after {
+  content: "DASHBOARD";
+  text-transform: uppercase;
+  visibility: hidden;
 }
 
 .staff-management .management-nav .navbar-nav {

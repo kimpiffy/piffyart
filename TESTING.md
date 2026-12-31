@@ -1,6 +1,10 @@
 # TESTING
 
-Historical testing screenshots were removed from the repository after an owner-confirmed backup. The written results and automated tests below are retained.
+### 2026-12-31: Staff footer and navigation
+
+The staff-management footer now uses the main site's 14px type size between 992px and 1199.98px, avoiding the iPad Pro footer overlap. The Dashboard brand reserves space for its uppercase form so the adjacent navigation stays in place on hover and keyboard focus.
+
+The [browser regression](accounts/test_staff_footer_navigation_browser.js) passed in Chromium and WebKit at widths from 320px to 1440px, including 992, 1024, 1032 and 1199px. It checks footer credit/link overlap, footer link bounds and staff navigation positions. The existing [transition regression](pages/test_visual_refinement_08_browser.js) also passed in both engines at 390, 768, 1024 and 1440px. The user still observes a footer jump on a physical iPad Pro using Chrome; it was not reproduced in emulation and investigation is deferred at the user's request. No transition fix or physical-device verification is claimed.
 
 ### 2026-12-30: Visual Refinement 08 transitions and zodiac close
 

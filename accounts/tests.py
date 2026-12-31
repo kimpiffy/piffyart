@@ -153,7 +153,7 @@ class DashboardMutationSecurityTests(TestCase):
                     self.assertContains(response, f'aria-labelledby="{dropdown_id}"')
                 self.assertContains(
                     response,
-                    f'<a class="navbar-brand" href="{reverse("dashboard")}">Dashboard</a>',
+                    f'<a class="navbar-brand" href="{reverse("dashboard")}"><span>Dashboard</span></a>',
                     html=True,
                 )
                 for destination, label in (

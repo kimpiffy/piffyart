@@ -244,6 +244,12 @@ body.art-page .site-footer {
   color: var(--lilac, #7B6CF6);
 }
 
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .staff-management .site-footer {
+    --menu-item-font-size: 0.875rem;
+  }
+}
+
 @media (max-width: 1024px) {
   :root {
     --footer-bar-h: 48px;
